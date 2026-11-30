@@ -156,6 +156,8 @@ class SnapshotTests(unittest.TestCase):
                 "/summon/weapon",
                 "/tower-infinity/end-stage",
                 "/tower-infinity/save-formation",
+                "/training-room/join/v2",
+                "/training-room/leave",
                 "/user/add-character-experience",
                 "/user/bless-character",
                 "/user/bless-character-all",
