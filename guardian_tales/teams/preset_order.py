@@ -6,10 +6,13 @@ import json
 from .presets import (
     DKA_PRESET_COUNT,
     MAX_REVISION,
+    ORBITAL_PRESET_TYPE,
     RAID_PRESET_COUNT,
+    STOCK_ORBITAL_PRESET_COUNT,
     TETIS_PRESET_COUNT,
     current_group,
     integer,
+    orbital_slot_count,
     write_group,
 )
 
@@ -17,7 +20,7 @@ ROUTE = "/preset/reorder-preset"
 # Native PresetCount/GetBasePresetId map Guild War (18) to Raid (7),
 # including its slot count. Tetis has a separate 15-slot character-list roster.
 SLOT_COUNTS = {
-    4: 5,
+    ORBITAL_PRESET_TYPE: STOCK_ORBITAL_PRESET_COUNT,
     7: RAID_PRESET_COUNT,
     13: DKA_PRESET_COUNT,
     17: TETIS_PRESET_COUNT,
@@ -36,7 +39,7 @@ def reorder(account, body, operation_id):
         or type(body["PresetType"]) is not int
         or body["PresetType"] not in SLOT_COUNTS
         or not isinstance(body["Order"], list)
-        or len(body["Order"]) != SLOT_COUNTS[body["PresetType"]]
+        or not 1 <= len(body["Order"]) <= 100
         or any(not integer(value) or value >= len(body["Order"]) for value in body["Order"])
         or not isinstance(operation_id, str)
         or not 1 <= len(operation_id) <= 200
@@ -57,6 +60,10 @@ def reorder(account, body, operation_id):
         return {response_field: group}
     base = 700 if body["PresetType"] == 18 else body["PresetType"] * 100
     count = SLOT_COUNTS[body["PresetType"]]
+    if body["PresetType"] == ORBITAL_PRESET_TYPE:
+        count = orbital_slot_count(account.references, fallback=count)
+    if len(body["Order"]) != count:
+        raise ValueError("Reorder existing slots for the selected preset type")
     if any(not isinstance(row, dict) or not integer(row.get("Id")) for row in group["Presets"]):
         raise ValueError("Invalid saved party preset identities")
     teams = [row for row in group["Presets"] if base <= row["Id"] < base + 100]

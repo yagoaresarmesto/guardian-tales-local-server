@@ -375,16 +375,16 @@ unchanged.
 
 The Apply button also sends `/preset/set-presets` with `SetSelected=true`. An
 observed pending request targeted an unsaved ID with `Order=999`, matching the
-native empty-slot builder. A missing definition now requires a matching external
-`orbital_preset_catalog.json` and a valid unused slot within its count. Native
-`PresetCountS3` lookup gives five Orbital slots in the prepared data. The local
-ordering policy appends after the highest saved Orbital order, retaining other
-teams. Creation, optional selection and the existing edit receipt commit together.
+native empty-slot builder. The backend serves a 15-slot Orbital limit through
+`PresetCountS3[3]` in the matching static data. Creation and reordering use the
+same count. A derived `orbital_preset_catalog.json` still supplies a count for
+older installations. New teams are appended after the highest saved Orbital
+order. Creation, optional selection and the edit receipt commit together.
 Old save retries cannot resurrect a deleted team; old delete retries cannot remove
 a recreated team. The APK subsequently persisted two creations and two deletions;
 their history reproduced the current group, selection and revisions with unrelated
-profile and captured reads intact. Reordering, other modes and Orbital result
-writes remain unsupported.
+profile and captured reads intact. The expanded range is covered by backend tests
+for creation, selection, reordering and stage entry.
 
 `/lobby-village/harvest-all` collects configured gold and soul-point production
 from the preserved village. Inn production uses separate saved resource clocks

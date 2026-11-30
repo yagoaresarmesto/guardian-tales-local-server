@@ -88,6 +88,10 @@ Use the Solo Expedition district map to select a gate and browse its stages. Dra
 
 ### Orbital Lift
 
+The in-game preset editor has 15 team slots when the backend serves the matching
+3.57.0 static data. Existing teams keep their IDs. Fully reopen the game after
+updating and restarting the backend to load the new limit.
+
 - **Explore the tower.** Scroll the Tetis shaft up from floor 1 to 1,000, or follow the Colony shaft down from 1,001 to 1,500. The arrow keys move one cabin while the tower has focus. **Go to floor** jumps to a number. **Current location** recenters on saved progress.
 - **Open a formation.** Click a cabin or press Enter to load its **Enemy board**. The board has four columns and five rows. Click a cell to choose an enemy by portrait, name, ID or element. Drag to reposition, or use **Move or swap**. The crown identifies bosses.
 - **Edit difficulty.** Apply a global enemy level, or set **Floor enemy level** for an individual floor. An explicit floor level overrides the global setting. The EU editor supports levels 1–200. A blank floor field follows the global or original level. Select an occupied cell to edit an elite modifier offered for that enemy. Moving an enemy carries its modifier.

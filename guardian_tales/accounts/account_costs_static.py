@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Apply free local account costs in one pass over the effective client tables."""
+"""Apply local account costs and preset limits in one pass over the client tables."""
 
 import json
 from functools import lru_cache
@@ -8,6 +8,7 @@ from guardian_tales.content.static_cache import prepare_static
 from guardian_tales.inventory.inventory_expansion import expansion_rows
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
 from guardian_tales.settlement.village import integer
+from guardian_tales.teams.presets import ORBITAL_PRESET_TYPE, local_orbital_slot_count
 
 
 @lru_cache(maxsize=2)
@@ -19,6 +20,10 @@ def prepare(body):
     constants = json.loads(items["constants"][1]) if "constants" in items else {}
     if not isinstance(constants, dict):
         raise ValueError("Invalid nickname constants table")
+    count = local_orbital_slot_count(constants)
+    expand_orbital = (
+        count is not None and constants["PresetCountS3"][ORBITAL_PRESET_TYPE - 1] != count
+    )
     equipment = json.loads(items["weaponenhance"][1]) if "weaponenhance" in items else {}
     compose_steps = equipment.get("WeaponCompose", []) if isinstance(equipment, dict) else []
     evolve_steps = equipment.get("WeaponEvolve", []) if isinstance(equipment, dict) else []
@@ -29,6 +34,7 @@ def prepare(body):
         and not compose_steps
         and not evolve_steps
         and not myth_steps
+        and not expand_orbital
     ):
         return None
     cost = constants.get("ChangeNickCost", 0)
@@ -51,6 +57,9 @@ def prepare(body):
                 changes["weaponenhance"] = equipment
     if cost:
         constants["ChangeNickCost"] = 0
+        changes["constants"] = constants
+    if expand_orbital:
+        constants["PresetCountS3"][ORBITAL_PRESET_TYPE - 1] = count
         changes["constants"] = constants
     if "inventoryexpansion" in items:
         rows = expansion_rows(items["inventoryexpansion"][1])
@@ -86,7 +95,10 @@ def prepare(body):
         name: json.dumps(table, ensure_ascii=False, separators=(",", ":"))
         for name, table in changes.items()
     }
-    revision = max(items[name][2] for name in (*values, "__checksum__")) + 1
+    # Earlier backends already published a revision with their account-cost changes.
+    revision = max(items[name][2] for name in (*values, "__checksum__")) + (
+        2 if expand_orbital else 1
+    )
     if not integer(revision):
         raise ValueError("Local account cost revision exceeds the native integer range")
     checksum = digest(

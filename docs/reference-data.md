@@ -1031,7 +1031,7 @@ not fetch missing bootstrap files from an official service.
 | `guild_meteor_entry_catalog.json` | Fresh guild meteor menu | Pinned client, explicit fresh-local policy and distinct positive season IDs with timezone-aware start dates |
 | `orbital_completion_catalog.json` | Opt-in Orbital victory progress without rewards | Matching client and explicit Boolean no-reward policy; uses the separate entry floor catalog |
 | `stamina_regen_catalog.json` | Natural stamina recharge | Matching client, base charged-stamina maximum and interval in minutes |
-| `orbital_preset_catalog.json` | Creating/applying an unused Orbital slot | Matching client and mode slot count |
+| `orbital_preset_catalog.json` | Orbital preset count for installations without the full static data | Matching client and mode slot count |
 | `village_harvest_catalog.json` | Inn/facility gold and soul-point collection | Matching production/storage constants, building effects and follower bonuses |
 | `village_gift_mock_catalog.json` | Princess gift acknowledgment without rewards | Matching client and explicit local cooldown; no reward pool is read |
 | `village_obstacle_mock_catalog.json` | Regenerating obstacle acknowledgment without rewards/payment | Matching client and explicit regenerating obstacle specs/intervals |
@@ -1176,7 +1176,8 @@ the existing `[700,730)` Raid slots and their order; it has no separate 1800-ID
 definitions. Native `GetBasePresetId` returns 700 for type 18, and `PresetCount`
 reads the Raid count, 30, instead of the zero at `PresetCountS3[17]`.
 The native request contains exactly `PresetType` and `Order`: integer arrays of
-5 entries for Orbital or 30 for Raid/Guild War. **The array contains positions,
+15 entries for Orbital with the matching static data, or 30 for Raid/Guild War.
+**The array contains positions,
 not preset IDs**:
 `Order[PresetId % 100]` gives the saved team's new zero-based position. Saved
 teams must occupy distinct positions `0..N-1`; unsaved slots remain zero.
@@ -1194,22 +1195,24 @@ Selecting, editing and deleting teams continues to use their original IDs in
 both modes. Fully close the game and restart the backend after this update;
 CDN and bridge can remain running.
 
-Creating a missing definition through `/preset/set-presets` additionally requires
-`orbital_preset_catalog.json` with the same pinned `client` object and integer
-`count` in `[1,100]`. The file is limited to 4 KiB. The inspected `PresetCount`
-helper indexes `PresetCountS3` by mode minus one; the matching constants give
-Orbital five slots, IDs `[400,405)`. The native list builds missing IDs within
-that range and `CreateEmptyPartyPreset` assigns `Order=999`. A populated empty
-slot can be saved and selected together by the Apply button.
+The client reads the Orbital slot count from `PresetCountS3[3]`. With the
+matching 3.57.0 static data, the local backend serves 15 slots (IDs 400–414) and
+uses the same count for creation and reordering. Reopen the game after updating
+the backend so the client refreshes the constants. The existing APK and
+resource pack supply the rest of the data.
+
+Installations with only a derived catalog can still create slots using
+`orbital_preset_catalog.json` with the pinned `client` object and integer
+`count` in `[1,100]`. The file is limited to 4 KiB. The native list builds
+empty IDs within the configured range and assigns `Order=999`. A populated
+empty slot can be saved and selected together by the Apply button.
 
 The handler accepts that native empty order for a new ID and appends its saved
 order after the highest existing Orbital order, preserving all other definitions.
 That ordering is an explicit local policy; no official creation response was
 captured. Creation uses the existing name/member/equipment validation and atomic
 group/selection/receipt transaction. Retries use current state, even after delete
-and recreation. Missing catalogs disable only new definitions, not existing edits
-or known receipt replays. The prepared catalog stays external and is additional
-to the previously published 19-reference-file pack.
+and recreation. Existing edits and receipt replays work with older setups.
 
 The optional `stamina_regen_catalog.json` contains `client` with the same pinned
 version/code/region object, `base_max` and `interval_minutes`. The prepared

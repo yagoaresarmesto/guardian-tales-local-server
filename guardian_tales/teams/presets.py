@@ -5,6 +5,7 @@ import json
 
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
 from guardian_tales.modes.expedition.expedition import enabled as expedition_enabled
+from guardian_tales.modes.guild.raid_static import source_tables
 
 GEAR_FIELDS = ("Weapon1", "Weapon2", "Accessory", "Orb1", "Orb2", "Merch", "Relic")
 MAX_REVISION = 0x7FFFFFFFFFFFFFFF
@@ -16,6 +17,9 @@ SELECTION_FIELDS = {
     1700: "RogueChess",
 }
 # Pinned 3.57.0 EU constants: PresetCountS3[mode - 1].
+ORBITAL_PRESET_TYPE = 4
+STOCK_ORBITAL_PRESET_COUNT = 5
+ORBITAL_PRESET_COUNT = 15
 COLOSSEUM_PRESET_COUNT = 30
 RAID_PRESET_COUNT = 30
 DKA_PRESET_COUNT = 7
@@ -208,10 +212,34 @@ def set_selected(account, body, operation_id):
     return {"User": selection_resource(user)}
 
 
-def orbital_slot_count(references):
+def local_orbital_slot_count(constants):
+    counts = constants.get("PresetCountS3") if isinstance(constants, dict) else None
+    if isinstance(counts, list) and len(counts) >= ORBITAL_PRESET_TYPE:
+        stock = counts[ORBITAL_PRESET_TYPE - 1]
+        if type(stock) is int and stock in (STOCK_ORBITAL_PRESET_COUNT, ORBITAL_PRESET_COUNT):
+            return ORBITAL_PRESET_COUNT
+    return None
+
+
+def orbital_slot_count(references, *, fallback=None):
+    source = references.directory / "static_data_get.bin"
+    if source.is_file():
+        try:
+            constants = source_tables(references.read_bytes(source.name)).get("constants")
+            if constants is not None:
+                count = local_orbital_slot_count(json.loads(constants[1]))
+                if count is not None:
+                    return count
+        except ValueError:
+            # Older setups may only have the small derived preset catalog.
+            pass
     path = references.directory / "orbital_preset_catalog.json"
-    if not path.is_file() or path.stat().st_size > 4096:
+    if not path.is_file():
+        if fallback is not None:
+            return fallback
         raise ValueError("Creating an Orbital preset requires a matching external catalog")
+    if path.stat().st_size > 4096:
+        raise ValueError("Invalid Orbital preset catalog")
     catalog = references.json(path.name)
     if (
         not isinstance(catalog, dict)

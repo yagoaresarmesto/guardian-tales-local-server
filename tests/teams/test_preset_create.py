@@ -7,7 +7,9 @@ import sqlite3
 import unittest
 
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
+from guardian_tales.modes.guild.raid_static import compress, digest, source_tables
 from guardian_tales.teams.presets import MAX_REVISION, current_group
+from tests.account.test_snapshots import request
 from tests.teams.test_preset_edit import PresetFixture
 
 
@@ -21,6 +23,59 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
         body = self.body(selected=selected)
         body["PartyPreset"].update(Id=ident, Name="New team", Order=999)
         return body
+
+    def test_matching_static_data_expands_native_slots_and_preset_writes_to_fifteen(self):
+        reorder = "/preset/reorder-preset"
+        legacy_order = {"PresetType": 4, "Order": [0, 1, 0, 0, 0]}
+        previous = self.call(legacy_order, reorder, sequence=40)
+        self.reject_without_writes(self.new_body(414))
+
+        counts = [2, 6, 1, 5, 6, 30, 30]
+        constants = {
+            "PresetCountS3": counts,
+            "PresetCountS4": [20, 100, 15, 5, 1],
+            "ChangeNickCost": 1,
+        }
+        contents = {"constants": json.dumps(constants), "__checksum__": "stock"}
+        source = compress(
+            "".join(f"{k}\n{v}\n7\n{digest(v.encode())}\n" for k, v in contents.items()).encode()
+        )
+        path = self.references / "static_data_get.bin"
+        path.write_bytes(source)
+
+        tables = source_tables(self.session.handle(request("/static-data/get", {})).body)
+        expected = dict(constants, PresetCountS3=[2, 6, 1, 15, 6, 30, 30], ChangeNickCost=0)
+        self.assertEqual(json.loads(tables["constants"][1]), expected)
+        self.assertGreater(tables["constants"][2], 8)
+        checksum = tables["__checksum__"][1]
+        self.assertFalse(self.call({"Checksum": "stock"}, "/static-data/check-update")["UpToDate"])
+        self.assertTrue(self.call({"Checksum": checksum}, "/static-data/check-update")["UpToDate"])
+        self.assertEqual(self.call(legacy_order, reorder, sequence=40), previous)
+        self.reject_without_writes(legacy_order, reorder)
+        self.reject_without_writes(self.new_body(415))
+
+        source_presets = current_group(self.db)["Presets"]
+        applied = self.call(self.new_body(414))
+        self.assertEqual(applied["User"]["SelectedPresetId"]["InfiniteTower"], 414)
+        self.assertEqual(applied["UserPartyPreset2"]["Presets"][:-1], source_presets)
+        self.assertEqual(
+            self.call({"floor": 1, "presetId": 414}, "/tower-infinity/start-stage"), {}
+        )
+        order = [0] * 15
+        order[1], order[2] = 1, 2
+        after = self.call({"PresetType": 4, "Order": order}, reorder, sequence=41)
+        self.assertEqual(after["UserPartyPreset2"]["Presets"][-1]["Order"], 0)
+        self.assertEqual(after["UserPartyPreset2"]["Presets"][0], source_presets[0])
+
+        self.db.close()
+        self.db = sqlite3.connect(self.state / "server.sqlite3")
+        self.open_session(True)
+        self.assertEqual(current_group(self.db), after["UserPartyPreset2"])
+        self.assertEqual(
+            self.store.account.profile()["User"]["SelectedPresetId"]["InfiniteTower"], 414
+        )
+        self.assertEqual(path.read_bytes(), source)
+        self.assertEqual(json.loads(self.catalog.read_bytes())["count"], 5)
 
     def test_apply_creates_one_team_and_changes_only_selection_and_revisions(self):
         before = self.store.account.profile()
