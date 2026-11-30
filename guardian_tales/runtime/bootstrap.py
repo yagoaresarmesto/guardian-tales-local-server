@@ -124,6 +124,8 @@ HERO_MUTATION_HANDLERS = {
     hero_reset.ROUTE: hero_reset.reset,
     training_room.JOIN: training_room.join,
     training_room.LEAVE: training_room.leave,
+    training_room.REACTIVATE: training_room.reactivate_legacy,
+    training_room.REACTIVATE_V2: training_room.reactivate,
 }
 
 BOOTSTRAP_ROUTES = (

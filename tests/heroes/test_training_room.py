@@ -10,7 +10,14 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from guardian_tales.heroes.training_room import BOOST_FIELDS, JOIN, LEAVE, ROUTE
+from guardian_tales.heroes.training_room import (
+    BOOST_FIELDS,
+    JOIN,
+    LEAVE,
+    REACTIVATE,
+    REACTIVATE_V2,
+    ROUTE,
+)
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -219,8 +226,8 @@ class TrainingRoomTests(unittest.TestCase):
             JOIN,
             LEAVE,
             "/training-room/unlock",
-            "/training-room/reactivate",
-            "/training-room/reactivate/v2",
+            REACTIVATE,
+            REACTIVATE_V2,
         ):
             before = list(self.db.iterdump())
             with self.assertRaises(PacketError):
@@ -398,4 +405,59 @@ class TrainingRoomTests(unittest.TestCase):
         ):
             with self.subTest(slot=slot, kind=kind, ident=ident), self.assertRaises(PacketError):
                 self.call({"SlotId": slot, "SlotType": kind, "Id": ident}, JOIN, sequence=601)
+        self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_all_slot_types_reactivate_and_allow_join_with_inventory_untouched(self):
+        profile = self.assignment_fixture()
+        user = profile["User"]
+        user["ItemWeapons"] = [{"Id": 91, "ItemId": 100, "Amount": 1, "Experience": 100}]
+        user["ItemMiscs"] = [{"Id": 92, "ItemId": 200, "Amount": 1}]
+        for slot in (4, 2, 3):
+            user["TrainingSlots"][str(slot)].update(
+                CharacterId=0, ItemId=0, NextReactivateTime="2099-02-03T04:05:06+00:00"
+            )
+        self.save(profile)
+        for index, (slot, kind, ident, route, method) in enumerate(
+            (
+                (4, "Hero", 200, REACTIVATE_V2, {"UseTicket": False}),
+                (2, "Weapon", 91, REACTIVATE_V2, {"UseTicket": True}),
+                (3, "Merch", 92, REACTIVATE, {}),
+            )
+        ):
+            with self.subTest(slot=slot):
+                seq = 700 + 10 * index
+                join = {"SlotId": slot, "SlotType": kind, "Id": ident}
+                body = {"SlotId": slot, **method}
+                with self.assertRaisesRegex(PacketError, "cooling down"):
+                    self.call(join, JOIN, sequence=seq + 1)
+                ready = self.call(body, route, sequence=seq)
+                new_stamp = ready["User"]["TrainingSlots"][str(slot)]["NextReactivateTime"]
+                self.assertLessEqual(datetime.fromisoformat(new_stamp), datetime.now(timezone.utc))
+                saved = user["TrainingSlots"][str(slot)]
+                saved["NextReactivateTime"] = new_stamp
+                user["Cas"] += 1
+                self.assertEqual(self.store.account.profile(), profile)
+                self.assertEqual(self.call(body, route, sequence=seq + 4), ready)
+                self.call(join, JOIN, sequence=seq + 1)
+                left = self.call({"SlotId": slot}, LEAVE, sequence=seq + 2)
+                self.open_session()
+                self.assertEqual(self.call(body, route, sequence=seq), left)
+                with self.assertRaisesRegex(PacketError, "cooling down"):
+                    self.call(join, JOIN, sequence=seq + 3)
+                saved.update(left["User"]["TrainingSlots"][str(slot)])
+                user["Cas"] += 2
+                self.assertEqual(self.store.account.profile(), profile)
+
+    def test_reactivation_rejects_malformed_occupied_or_unavailable_slots(self):
+        self.assignment_fixture()
+        before = list(self.db.iterdump())
+        for body in (
+            {"SlotId": 4},
+            {"SlotId": 4, "UseTicket": 1},
+            {"SlotId": 7, "UseTicket": False},
+            {"SlotId": 1, "UseTicket": False},
+            {"SlotId": 2, "UseTicket": True},
+        ):
+            with self.subTest(body=body), self.assertRaises(PacketError):
+                self.call(body, REACTIVATE_V2, sequence=801)
         self.assertEqual(list(self.db.iterdump()), before)

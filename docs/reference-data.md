@@ -605,6 +605,10 @@ boosts and preserves base progression. Removal starts the cooldown defined
 for that slot type in the installed catalog. The backend checks ownership,
 item eligibility, duplicate assignments, occupied slots and active cooldowns
 before saving. Successful requests and retries return the current slot map.
+**Reactivate** ends the cooldown on an empty hero, weapon or merch slot
+immediately. The local server accepts the client's gem and ticket options
+without deducting either resource. The client may still display its standard
+confirmation.
 After updating, close the game and restart the backend to load these handlers.
 
 ## Hero Reset

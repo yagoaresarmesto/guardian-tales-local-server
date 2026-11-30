@@ -74,6 +74,8 @@ IMPORTED_MUTATIONS = frozenset(
         "/tower-infinity/save-formation",
         "/training-room/join/v2",
         "/training-room/leave",
+        "/training-room/reactivate",
+        "/training-room/reactivate/v2",
         "/preset/set-selected-preset",
         "/preset/set-presets",
         "/preset/set-character-list-preset",

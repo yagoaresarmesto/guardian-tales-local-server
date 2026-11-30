@@ -244,6 +244,8 @@ ACCOUNT_ROUTES = (
     TRAINING_ROOM_ENTRY,
     training_room.JOIN,
     training_room.LEAVE,
+    training_room.REACTIVATE,
+    training_room.REACTIVATE_V2,
     REPRESENTATIVE_CHARACTER_ROUTE,
     ACCOUNT_NAME_ROUTE,
     inventory_expansion.ROUTE,

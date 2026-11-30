@@ -14,6 +14,8 @@ from .characters import hero_transaction, owned_character
 ROUTE = "/training-room/enter"
 JOIN = "/training-room/join/v2"
 LEAVE = "/training-room/leave"
+REACTIVATE = "/training-room/reactivate"
+REACTIVATE_V2 = "/training-room/reactivate/v2"
 SLOT_RULES = {
     "Hero": ("CharacterId", "ItemId", "ReactivateSec"),
     "Weapon": ("ItemId", "CharacterId", "ReactivateWeaponSec"),
@@ -162,16 +164,37 @@ def join(account, request, operation_id):
         or not (integer(request["SlotType"]) or request["SlotType"] in ("Hero", "Weapon", "Merch"))
     ):
         raise ValueError("Choose an owned hero or item and a Training Room slot")
-    return update_assignment(account, request, operation_id, request["Id"])
+    return update_slot(account, request, operation_id, assignment_id=request["Id"])
 
 
 def leave(account, request, operation_id):
     if not isinstance(request, dict) or request.keys() != {"SlotId"}:
         raise ValueError("Choose the Training Room slot to leave")
-    return update_assignment(account, request, operation_id, 0)
+    return update_slot(account, request, operation_id, assignment_id=0)
 
 
-def update_assignment(account, request, operation_id, assignment_id):
+def reactivate_legacy(account, request, operation_id):
+    if not isinstance(request, dict) or request.keys() != {"SlotId"}:
+        raise ValueError("Choose the Training Room slot to reactivate")
+    return reactivate(account, {**request, "UseTicket": False}, operation_id)
+
+
+def reactivate(account, request, operation_id):
+    if (
+        not isinstance(request, dict)
+        or request.keys() != {"SlotId", "UseTicket"}
+        or type(request["UseTicket"]) is not bool
+    ):
+        raise ValueError("Choose a Training Room slot and reactivation method")
+    return update_slot(account, request, operation_id)
+
+
+def cooling_down(slot, now):
+    stamp = slot.get("NextReactivateTime")
+    return stamp is not None and datetime.fromisoformat(stamp) > now
+
+
+def update_slot(account, request, operation_id, *, assignment_id=None):
     slot_id = request["SlotId"]
     if not integer(slot_id, minimum=1) or account.needs_prologue():
         raise ValueError("Select a saved Training Room slot after completing the prologue")
@@ -200,27 +223,36 @@ def update_assignment(account, request, operation_id, assignment_id):
         declared_type = request.get("SlotType")
         if slot.get(other_field, 0) or (isinstance(declared_type, str) and declared_type != kind):
             raise ValueError("The assignment does not match the Training Room slot")
+        now = datetime.now(timezone.utc)
         current = slot.get(field, 0)
-        if assignment_id and current != assignment_id:
-            if kind == "Hero":
-                owned_character(user, assignment_id)
+        changes = {}
+        if assignment_id is None:
+            if current:
+                raise ValueError("Remove the current assignment before reactivating the slot")
+            # Both native payment choices clear cooldowns for free on the local server.
+            if cooling_down(slot, now):
+                changes["NextReactivateTime"] = now.replace(microsecond=0).isoformat()
+        elif current != assignment_id:
+            if assignment_id:
+                if kind == "Hero":
+                    owned_character(user, assignment_id)
+                else:
+                    validate_item(user, body, kind, assignment_id, minimum_levels.get(slot_id))
+                if current or any(s.get(field) == assignment_id for s in slots.values()):
+                    raise ValueError(
+                        "The slot is occupied or the selected hero or item is already training"
+                    )
+                if cooling_down(slot, now):
+                    raise ValueError("The Training Room slot is still cooling down")
             else:
-                validate_item(user, body, kind, assignment_id, minimum_levels.get(slot_id))
-            if current or any(s.get(field) == assignment_id for s in slots.values()):
-                raise ValueError(
-                    "The slot is occupied or the selected hero or item is already training"
-                )
-            stamp = slot.get("NextReactivateTime")
-            if stamp is not None and datetime.fromisoformat(stamp) > datetime.now(timezone.utc):
-                raise ValueError("The Training Room slot is still cooling down")
-        if current != assignment_id:
+                changes["NextReactivateTime"] = (
+                    now.replace(microsecond=0) + timedelta(seconds=cooldown)
+                ).isoformat()
+            changes[field] = assignment_id
+        if changes:
             if not integer(user["Cas"], MAX_REVISION - 1):
                 raise ValueError("Training Room revision overflow")
-            slot[field] = assignment_id
-            if assignment_id == 0:
-                slot["NextReactivateTime"] = (
-                    datetime.now(timezone.utc).replace(microsecond=0) + timedelta(seconds=cooldown)
-                ).isoformat()
+            slot.update(changes)
             user["Cas"] += 1
             db.execute(
                 "UPDATE local_account SET profile=? WHERE id=1",
