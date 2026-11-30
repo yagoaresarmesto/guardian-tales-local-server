@@ -7,6 +7,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from guardian_tales.heroes.training_room import BOOST_FIELDS, JOIN, LEAVE, ROUTE
@@ -244,26 +245,44 @@ class TrainingRoomTests(unittest.TestCase):
             self.assertEqual(account.read(ROUTE)["User"]["TrainingSlots"], {})
 
     def assignment_fixture(self):
-        data = json.dumps(
-            {
-                "Constants": {"ReactivateSec": 86400},
+        tables = {
+            "trainingroom": {
+                "Constants": {
+                    "ReactivateSec": 86400,
+                    "ReactivateWeaponSec": 432000,
+                    "ReactivateMerchSec": 86400,
+                },
                 "SlotOptions": [
                     {"SlotId": 1, "SlotType": "Hero"},
-                    {"SlotId": 2, "SlotType": "Weapon"},
+                    {"SlotId": 2, "SlotType": "Weapon", "Type": "WeaponItemLevel", "Value": 1},
+                    {"SlotId": 3, "SlotType": "Merch"},
                     {"SlotId": 4, "SlotType": "Hero"},
-                    {"SlotId": 6, "SlotType": "Hero"},
+                    {"SlotId": 5, "SlotType": "Weapon"},
+                    {"SlotId": 6, "SlotType": "Merch"},
                     {"SlotId": 7, "SlotType": "Hero"},
                 ],
-            }
-        ).encode()
+            },
+            "items": [
+                {"Id": 100, "Type": "weapon", "ExclusiveCharacterId": 7},
+                {"Id": 101, "Type": "weapon"},
+                {"Id": 200, "Type": "merch"},
+                {"Id": 201, "Type": "merchenhance"},
+            ],
+            "weaponenhance": {"LevelExps": [{"Level": 0, "TotalExps": 100}]},
+        }
         (self.root / "static_data_get.bin").write_bytes(
-            compress(b"trainingroom\n" + data + b"\n1\n" + digest(data).encode() + b"\n")
+            compress(
+                "".join(
+                    f"{key}\n{data}\n1\n{digest(data.encode())}\n"
+                    for key, value in tables.items()
+                    for data in (json.dumps(value),)
+                ).encode()
+            )
         )
         profile = self.store.account.profile()
         user = profile["User"]
         user["Characters"].append(dict(user["Characters"][0], Id=200))
         user["TrainingSlots"]["4"]["NextReactivateTime"] = "2020-01-01T00:00:00Z"
-        user["TrainingSlots"]["6"]["ItemId"] = 0
         self.save(profile)
         return profile
 
@@ -310,9 +329,73 @@ class TrainingRoomTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(PacketError):
                 self.call(dict(body, **changes), JOIN, sequence=401)
         with self.assertRaises(PacketError):
-            self.call({"SlotId": 2}, LEAVE, sequence=402)
+            self.call({"SlotId": 7}, LEAVE, sequence=402)
         self.assertEqual(list(self.db.iterdump()), before)
         self.session.signed_in = False
         with self.assertRaises(PacketError):
             self.call(body, JOIN, sequence=401)
+        self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_weapon_and_merch_use_the_right_inventory_and_cooldown(self):
+        for slot, kind, inventory, spec, cooldown in (
+            (2, "Weapon", "ItemWeapons", 100, 432000),
+            (3, "Merch", "ItemMiscs", 200, 86400),
+        ):
+            with self.subTest(kind=kind):
+                profile = self.assignment_fixture()
+                user = profile["User"]
+                user[inventory] = [{"Id": 99, "ItemId": spec, "Amount": 1, "Experience": 100}]
+                saved = user["TrainingSlots"][str(slot)]
+                saved.update(ItemId=0, NextReactivateTime=None)
+                self.save(profile)
+                body = {"SlotType": kind, "SlotId": slot, "Id": 99}
+                joined = self.call(body, JOIN, sequence=slot * 100)
+                saved["ItemId"] = 99
+                user["Cas"] += 1
+                self.assertEqual(joined["User"]["TrainingSlots"], user["TrainingSlots"])
+                self.assertEqual(self.store.account.profile(), profile)
+                before = datetime.now(timezone.utc).replace(microsecond=0)
+                left = self.call({"SlotId": slot}, LEAVE, sequence=slot * 100 + 1)
+                after = datetime.now(timezone.utc)
+                stamp = datetime.fromisoformat(
+                    left["User"]["TrainingSlots"][str(slot)]["NextReactivateTime"]
+                )
+                self.assertLessEqual(before + timedelta(seconds=cooldown), stamp)
+                self.assertLessEqual(stamp, after + timedelta(seconds=cooldown))
+                saved.update(ItemId=0, NextReactivateTime=stamp.isoformat())
+                user["Cas"] += 1
+                self.assertEqual(self.store.account.profile(), profile)
+                self.assertEqual(self.call(body, JOIN, sequence=slot * 100), left)
+                with self.assertRaisesRegex(PacketError, "cooling down"):
+                    self.call(body, JOIN, sequence=slot * 100 + 2)
+
+    def test_item_training_rejects_unowned_ineligible_and_already_assigned_copies(self):
+        profile = self.assignment_fixture()
+        user = profile["User"]
+        user["ItemWeapons"] = [
+            {"Id": 91, "ItemId": 100, "Amount": 1, "Experience": 100},
+            {"Id": 92, "ItemId": 100, "Amount": 1, "Experience": 99},
+            {"Id": 93, "ItemId": 101, "Amount": 1, "Experience": 100},
+        ]
+        user["ItemMiscs"] = [
+            {"Id": 94, "ItemId": 201, "Amount": 1},
+            {"Id": 95, "ItemId": 200, "Amount": 1},
+        ]
+        user["TrainingSlots"]["2"].update(ItemId=0, NextReactivateTime=None)
+        user["TrainingSlots"]["5"]["ItemId"] = 91
+        user["TrainingSlots"]["6"]["ItemId"] = 95
+        self.save(profile)
+        before = list(self.db.iterdump())
+        for slot, kind, ident in (
+            (2, "Weapon", 91),
+            (2, "Weapon", 92),
+            (2, "Weapon", 93),
+            (2, "Weapon", 99),
+            (3, "Merch", 94),
+            (3, "Merch", 95),
+            (2, "Merch", 93),
+            (6, "Merch", 91),
+        ):
+            with self.subTest(slot=slot, kind=kind, ident=ident), self.assertRaises(PacketError):
+                self.call({"SlotId": slot, "SlotType": kind, "Id": ident}, JOIN, sequence=601)
         self.assertEqual(list(self.db.iterdump()), before)

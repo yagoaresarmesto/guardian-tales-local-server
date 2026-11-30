@@ -599,12 +599,12 @@ gems, inventory, profile revision or other account data change. No new catalog
 is required for this read. Slot identity, assignment/flag types, saved revision
 and explicit timestamp timezones are checked without repairing malformed state.
 
-Assign an owned hero to a saved, empty hero slot from the Training Room.
-The assignment uses the slot's temporary boosts and preserves the hero's base
-progression. Removing the hero starts the cooldown defined by the installed
-catalog. Duplicates, occupied slots and active cooldowns are checked before
-saving. The mutation returns the current slot map, including after a retry.
-Backend verification covers the hero slots. APK confirmation is pending.
+Assign an owned hero, eligible exclusive weapon or merch copy to the
+corresponding saved, empty slot. The assignment applies the slot's temporary
+boosts and preserves base progression. Removal starts the cooldown defined
+for that slot type in the installed catalog. The backend checks ownership,
+item eligibility, duplicate assignments, occupied slots and active cooldowns
+before saving. Successful requests and retries return the current slot map.
 After updating, close the game and restart the backend to load these handlers.
 
 ## Hero Reset

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read saved slots and manage local Training Room hero assignments."""
+"""Read saved slots and manage local Training Room assignments."""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -14,6 +14,11 @@ from .characters import hero_transaction, owned_character
 ROUTE = "/training-room/enter"
 JOIN = "/training-room/join/v2"
 LEAVE = "/training-room/leave"
+SLOT_RULES = {
+    "Hero": ("CharacterId", "ItemId", "ReactivateSec"),
+    "Weapon": ("ItemId", "CharacterId", "ReactivateWeaponSec"),
+    "Merch": ("ItemId", "CharacterId", "ReactivateMerchSec"),
+}
 BOOST_FIELDS = (
     "IsEvolve",
     "IsAwakening",
@@ -81,23 +86,72 @@ def enter(account, request):
 
 
 @lru_cache(maxsize=2)
-def hero_slots(body):
+def slot_catalog(body):
     record = source_tables(body).get("trainingroom")
     if record is None:
-        raise ValueError("Hero training requires the matching Training Room catalog")
+        raise ValueError("Training requires the matching Training Room catalog")
     table = json.loads(record[1])
-    duration = table["Constants"]["ReactivateSec"]
+    constants = table["Constants"]
     options = table["SlotOptions"]
-    if not integer(duration, minimum=1) or not isinstance(options, list):
+    if not isinstance(options, list):
         raise ValueError("Invalid Training Room catalog")
-    kinds = {}
+    slots = {}
+    minimum_levels = {}
     for option in options:
         slot_id, kind = option["SlotId"], option["SlotType"]
-        if not integer(slot_id, minimum=1) or kind not in ("Hero", "Weapon", "Merch"):
+        if not integer(slot_id, minimum=1) or kind not in SLOT_RULES:
             raise ValueError("Invalid Training Room slot definition")
-        if kinds.setdefault(slot_id, kind) != kind:
+        duration = constants.get(SLOT_RULES[kind][2])
+        if not integer(duration, minimum=1) or slots.setdefault(slot_id, (kind, duration)) != (
+            kind,
+            duration,
+        ):
             raise ValueError("Conflicting Training Room slot types")
-    return frozenset(slot for slot, kind in kinds.items() if kind == "Hero"), duration
+        if kind == "Weapon" and option.get("Type") == "WeaponItemLevel":
+            level = option.get("Value")
+            if not integer(level) or minimum_levels.setdefault(slot_id, level) != level:
+                raise ValueError("Invalid Training Room weapon level requirement")
+    return slots, minimum_levels
+
+
+@lru_cache(maxsize=2)
+def item_specs(body):
+    record = source_tables(body).get("items")
+    if record is None:
+        raise ValueError("Item training requires the matching item catalog")
+    return {row["Id"]: row for row in json.loads(record[1])}
+
+
+def validate_item(user, body, kind, ident, minimum_level):
+    inventory = "ItemWeapons" if kind == "Weapon" else "ItemMiscs"
+    rows = user.get(inventory)
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid saved Training Room item inventory")
+    matches = [row for row in rows if row.get("Id") == ident]
+    if (
+        len(matches) != 1
+        or not integer(matches[0].get("Id"), minimum=1)
+        or not integer(matches[0].get("ItemId"), minimum=1)
+        or not integer(matches[0].get("Amount"), 1, 1)
+    ):
+        raise ValueError("Select one owned item for the Training Room")
+    item = matches[0]
+    spec = item_specs(body).get(item.get("ItemId"), {})
+    if spec.get("Type") != kind.lower():
+        raise ValueError("Select an item matching the Training Room slot")
+    if kind == "Weapon":
+        if not integer(spec.get("ExclusiveCharacterId"), minimum=1):
+            raise ValueError("Training requires an exclusive weapon")
+        if minimum_level:
+            record = source_tables(body).get("weaponenhance")
+            levels = json.loads(record[1]).get("LevelExps", []) if record else []
+            # The slot's level is zero-based. The previous XP threshold unlocks it.
+            if len(levels) < minimum_level or not integer(
+                item.get("Experience"), minimum=levels[minimum_level - 1]["TotalExps"]
+            ):
+                raise ValueError(
+                    f"Training requires an exclusive weapon at level {minimum_level + 1}"
+                )
 
 
 def join(account, request, operation_id):
@@ -105,19 +159,19 @@ def join(account, request, operation_id):
         not isinstance(request, dict)
         or request.keys() != {"SlotId", "SlotType", "Id"}
         or not integer(request["Id"], minimum=1)
-        or not (request["SlotType"] == "Hero" or integer(request["SlotType"]))
+        or not (integer(request["SlotType"]) or request["SlotType"] in ("Hero", "Weapon", "Merch"))
     ):
-        raise ValueError("Choose an owned hero and a Training Room slot")
+        raise ValueError("Choose an owned hero or item and a Training Room slot")
     return update_assignment(account, request, operation_id, request["Id"])
 
 
 def leave(account, request, operation_id):
     if not isinstance(request, dict) or request.keys() != {"SlotId"}:
-        raise ValueError("Choose the hero slot to leave")
+        raise ValueError("Choose the Training Room slot to leave")
     return update_assignment(account, request, operation_id, 0)
 
 
-def update_assignment(account, request, operation_id, character_id):
+def update_assignment(account, request, operation_id, assignment_id):
     slot_id = request["SlotId"]
     if not integer(slot_id, minimum=1) or account.needs_prologue():
         raise ValueError("Select a saved Training Room slot after completing the prologue")
@@ -135,25 +189,35 @@ def update_assignment(account, request, operation_id, character_id):
                 raise ValueError("Training Room request identity was used for a different action")
             return resource(user)
 
-        # The static catalog classifies the slot. A wire enum cannot turn a
-        # weapon or merch slot into a hero slot, even if owned IDs overlap.
-        valid_slots, cooldown = hero_slots(account.references.read_bytes("static_data_get.bin"))
+        # The slot catalog determines which inventory applies to a numeric wire enum.
+        body = account.references.read_bytes("static_data_get.bin")
+        catalog, minimum_levels = slot_catalog(body)
         slot = slots.get(str(slot_id))
-        if slot_id not in valid_slots or slot is None or slot.get("ItemId", 0):
-            raise ValueError("Choose an unlocked Training Room hero slot")
-        current = slot.get("CharacterId", 0)
-        if character_id and current != character_id:
-            owned_character(user, character_id)
-            if current or any(s.get("CharacterId") == character_id for s in slots.values()):
-                raise ValueError("The slot is occupied or the hero is already training")
+        if slot is None or slot_id not in catalog:
+            raise ValueError("Choose an unlocked Training Room slot")
+        kind, cooldown = catalog[slot_id]
+        field, other_field, _ = SLOT_RULES[kind]
+        declared_type = request.get("SlotType")
+        if slot.get(other_field, 0) or (isinstance(declared_type, str) and declared_type != kind):
+            raise ValueError("The assignment does not match the Training Room slot")
+        current = slot.get(field, 0)
+        if assignment_id and current != assignment_id:
+            if kind == "Hero":
+                owned_character(user, assignment_id)
+            else:
+                validate_item(user, body, kind, assignment_id, minimum_levels.get(slot_id))
+            if current or any(s.get(field) == assignment_id for s in slots.values()):
+                raise ValueError(
+                    "The slot is occupied or the selected hero or item is already training"
+                )
             stamp = slot.get("NextReactivateTime")
             if stamp is not None and datetime.fromisoformat(stamp) > datetime.now(timezone.utc):
                 raise ValueError("The Training Room slot is still cooling down")
-        if current != character_id:
+        if current != assignment_id:
             if not integer(user["Cas"], MAX_REVISION - 1):
                 raise ValueError("Training Room revision overflow")
-            slot["CharacterId"] = character_id
-            if character_id == 0:
+            slot[field] = assignment_id
+            if assignment_id == 0:
                 slot["NextReactivateTime"] = (
                     datetime.now(timezone.utc).replace(microsecond=0) + timedelta(seconds=cooldown)
                 ).isoformat()
