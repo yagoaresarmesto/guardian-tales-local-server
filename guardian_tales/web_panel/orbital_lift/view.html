@@ -104,7 +104,7 @@
         <p id="feedback" role="status" hidden></p>
       </section>
       <section class="surface enemy-levels" aria-labelledby="enemy-heading">
-        <header class="panel-heading"><span class="section-icon sliders" aria-hidden="true"></span><h2 id="enemy-heading">Enemy levels</h2></header>
+        <header class="panel-heading"><span class="section-icon sliders" aria-hidden="true"></span><h2 id="enemy-heading">Enemy settings</h2></header>
         <form id="level-editor">
           <p id="level-status" aria-live="polite"></p>
           <fieldset id="level-controls" disabled>
@@ -115,6 +115,10 @@
               <button type="submit" id="apply-level" class="primary-action" disabled>Apply to all floors</button>
               <button type="button" id="restore-level" disabled>Restore original levels</button>
             </div>
+            <label class="armor-option" for="colony-armor">
+              <input type="checkbox" id="colony-armor" aria-describedby="armor-help">Use Colony armor growth
+            </label>
+            <small id="armor-help">Enemies from floors 1–1000 gain 0.5% armor defense per level, including on custom floors. Their original rate is 2%.</small>
           </fieldset>
           <p id="level-feedback" role="status" hidden></p>
         </form>

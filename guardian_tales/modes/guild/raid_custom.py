@@ -114,7 +114,7 @@ def binary_name_hash(name):
         from xxhash import xxh3_64_intdigest
     except ImportError as error:
         raise ValueError(
-            'Custom monster elements need xxhash. Install it with python -m pip install ".[raid-custom]"'
+            'Custom monster variants need xxhash. Install it with python -m pip install ".[raid-custom]"'
         ) from error
     return xxh3_64_intdigest(name.encode())
 

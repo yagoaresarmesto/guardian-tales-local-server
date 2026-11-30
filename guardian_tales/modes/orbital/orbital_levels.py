@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Serve a uniform enemy level for Orbital Lift floors without changing the save."""
+"""Serve Orbital Lift enemy levels, formations and armor settings."""
 
 import json
 from functools import lru_cache
 
 from guardian_tales.modes.guild.punchking_static import atomic_write
-from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
+from guardian_tales.modes.guild.raid_static import compress, decode, digest, record_bytes, records
 from guardian_tales.runtime.state_lock import StateLock
 from guardian_tales.settlement.village import integer
 
 from .orbital import LAST_SELECTABLE_FLOOR
+from .orbital_armor import TABLES as ARMOR_TABLES
+from .orbital_armor import armor_updates
 
 SELECTION = "orbital_enemy_level.json"
 TABLE = "infinitytowerfloors"
@@ -28,7 +30,10 @@ def settings(references):
     data = json.loads(path.read_bytes())
     if (
         not isinstance(data, dict)
-        or set(data) not in ({"level", "revision"}, {"level", "revision", "boards"})
+        or not {"level", "revision"}
+        <= data.keys()
+        <= {"level", "revision", "boards", "colonyArmor"}
+        or not isinstance(data.get("colonyArmor", False), bool)
         or not isinstance(data.get("boards", {}), dict)
         or not integer(data["revision"], minimum=1)
         or data["level"] is not None
@@ -49,11 +54,12 @@ def bootstrap_selection(references):
     return (
         data["level"],
         json.dumps(data["boards"], sort_keys=True) if data["boards"] else "",
+        data.get("colonyArmor"),
     ), data["revision"]
 
 
 def prepare_selection(source, value, revision):
-    return prepare(source, value[0], revision, value[1])
+    return prepare(source, value[0], revision, value[1], value[2])
 
 
 def floor_data(tables):
@@ -93,17 +99,28 @@ def check_level(level, maximum):
 
 def state(references):
     maximum = max_level(references.read_bytes("static_data_get.bin"))
-    level, revision = selection(references)
-    check_level(level, maximum)
-    return {"level": level, "maxLevel": maximum, "revision": revision}
+    data = settings(references)
+    check_level(data["level"], maximum)
+    return {
+        "level": data["level"],
+        "maxLevel": maximum,
+        "revision": data["revision"],
+        "colonyArmor": data.get("colonyArmor", False),
+    }
 
 
 @lru_cache(maxsize=2)
-def prepare(source, level, revision, boards=""):
+def prepare(source, level, revision, boards="", colony_armor=None):
     lines, tables = records(decode(source))
     floors, maximum = floor_data(tables)
     check_level(level, maximum)
     content = tables[TABLE][1]
+    updates = {}
+    if colony_armor:
+        updates = armor_updates(tables, floors)
+    elif colony_armor is False:
+        # A client that cached the variants must reload all four parent tables.
+        updates = {name: tables[name][1] for name in ARMOR_TABLES}
     if level is not None or boards:
         for row in floors:
             if level is not None and row["Floor"] <= LAST_SELECTABLE_FLOOR:
@@ -113,17 +130,20 @@ def prepare(source, level, revision, boards=""):
 
             apply_overrides(floors, json.loads(boards), tables, maximum)
         content = json.dumps(floors, ensure_ascii=False, separators=(",", ":"))
+    updates[TABLE] = content
     checksum = digest(
         f"orbital-enemy-level-v1/{revision}/{tables['__checksum__'][1]}\n".encode()
         + content.encode()
+        + (b"/colony-armor-on" if colony_armor else b"")
     )
-    for name, value in ((TABLE, content), ("__checksum__", checksum)):
+    updates["__checksum__"] = checksum
+    for name, value in updates.items():
         at, _, base_revision = tables[name]
         version = base_revision + revision
         if not integer(version, minimum=1):
             raise ValueError("Orbital Lift enemy level revision exceeds the native range.")
         lines[at : at + 4] = [
-            f"{part}\n" for part in (name, value, version, digest(value.encode()))
+            f"{part}\n" for part in (name, value, version, digest(record_bytes(name, value)))
         ]
     return compress("".join(lines).encode()), checksum
 
@@ -131,7 +151,7 @@ def prepare(source, level, revision, boards=""):
 def publish(references, source, data):
     data["revision"] += 1
     boards = json.dumps(data["boards"], sort_keys=True) if data["boards"] else ""
-    prepare(source, data["level"], data["revision"], boards)
+    prepare(source, data["level"], data["revision"], boards, data.get("colonyArmor"))
     atomic_write(
         references.directory / SELECTION, json.dumps(data, separators=(",", ":")).encode() + b"\n"
     )
@@ -140,17 +160,21 @@ def publish(references, source, data):
 def apply(references, body):
     if (
         not isinstance(body, dict)
-        or set(body) != {"level", "revision"}
+        or set(body) not in ({"level", "revision"}, {"colonyArmor", "revision"})
         or not integer(body["revision"])
+        or not isinstance(body.get("colonyArmor", False), bool)
     ):
-        raise ValueError("Choose a level or restore the original enemy levels.")
-    level = body["level"]  # null restores the individual floors' original levels.
+        raise ValueError("Choose an enemy level or a valid armor growth setting.")
     with StateLock(references.directory, filename=".orbital_enemy_level.lock"):
         data = settings(references)
         if body["revision"] != data["revision"]:
-            raise LevelChanged("Enemy levels changed. Reload before applying.")
+            raise LevelChanged("Enemy settings changed. Reload before applying.")
         source = references.read_bytes("static_data_get.bin")
-        check_level(level, max_level(source))
-        if level != data["level"]:
-            data["level"] = level
+        if "level" in body:
+            check_level(body["level"], max_level(source))
+            changed = body["level"] != data["level"]
+        else:
+            changed = body["colonyArmor"] != data.get("colonyArmor", False)
+        if changed:
+            data.update(body)
             publish(references, source, data)

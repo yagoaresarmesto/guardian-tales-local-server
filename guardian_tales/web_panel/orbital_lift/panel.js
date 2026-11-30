@@ -64,6 +64,7 @@ load().then(() => startBoard(saved?.nextFloor, () => loadLevels().catch(error =>
 
 const levelEndpoint = endpoint + "/enemy-level";
 const levelInput = $("enemy-level");
+const armorInput = $("colony-armor");
 let levelState;
 
 function showLevelMessage(text, error = false) {
@@ -78,14 +79,15 @@ function levelButtons() {
   $("restore-level").disabled = levelState.level == null;
 }
 
-async function loadLevels() {
+async function loadLevels(levelDraft) {
   $("level-controls").disabled = true;
   const response = await fetch(levelEndpoint, {cache: "no-store"});
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Could not load enemy levels.");
   levelState = data;
   levelInput.max = data.maxLevel;
-  levelInput.value = data.level ?? "";
+  levelInput.value = levelDraft ?? data.level ?? "";
+  armorInput.checked = data.colonyArmor;
   $("level-range").textContent = "1–" + data.maxLevel;
   $("level-status").textContent = data.level == null
     ? "Default: each floor’s original level."
@@ -94,29 +96,33 @@ async function loadLevels() {
   $("level-controls").disabled = false;
 }
 
-async function saveLevel(level) {
+async function saveEnemySettings(change) {
   if ($("level-controls").disabled) return;
+  const levelDraft = "colonyArmor" in change && levelInput.value !== String(levelState.level ?? "")
+    ? levelInput.value : undefined;
   $("level-controls").disabled = true;
   showLevelMessage("Saving…");
   try {
     const response = await fetch(levelEndpoint, {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({level, revision: levelState.revision}),
+      body: JSON.stringify({...change, revision: levelState.revision}),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not save enemy levels.");
-    await loadLevels();
+    if (!response.ok) throw new Error(data.error || "Could not save enemy settings.");
+    await loadLevels(levelDraft);
     document.dispatchEvent(new Event("orbital-global-level"));
-    showLevelMessage("Saved. Close and reopen Guardian Tales to load the enemy levels.");
+    showLevelMessage("Saved. Close and reopen Guardian Tales to load the enemy settings.");
   } catch (error) {
+    armorInput.checked = levelState.colonyArmor;
     showLevelMessage(error.message + " Reload the page to try again.", true);
   }
 }
 
 levelInput.oninput = levelButtons;
+armorInput.onchange = () => saveEnemySettings({colonyArmor: armorInput.checked});
 $("level-editor").onsubmit = event => {
   event.preventDefault();
-  if (!$("apply-level").disabled) saveLevel(levelInput.valueAsNumber);
+  if (!$("apply-level").disabled) saveEnemySettings({level: levelInput.valueAsNumber});
 };
-$("restore-level").onclick = () => saveLevel(null);
+$("restore-level").onclick = () => saveEnemySettings({level: null});
 loadLevels().catch(error => showLevelMessage(error.message + " Reload the page to try again.", true));
