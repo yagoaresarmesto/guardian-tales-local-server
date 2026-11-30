@@ -72,6 +72,8 @@ IMPORTED_MUTATIONS = frozenset(
         "/summon/weapon",
         "/tower-infinity/end-stage",
         "/tower-infinity/save-formation",
+        "/training-room/join/v2",
+        "/training-room/leave",
         "/preset/set-selected-preset",
         "/preset/set-presets",
         "/preset/set-character-list-preset",

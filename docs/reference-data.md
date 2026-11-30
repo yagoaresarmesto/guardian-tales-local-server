@@ -598,9 +598,14 @@ created/unlocked or reactivated, no item/hero statistics are persisted and no
 gems, inventory, profile revision or other account data change. No new catalog
 is required for this read. Slot identity, assignment/flag types, saved revision
 and explicit timestamp timezones are checked without repairing malformed state.
-Placing/removing items or heroes, unlocking slots and paying to reactivate them
-remain separate unsupported operations. After updating, close the game and restart
-only the backend; CDN and bridge can remain running.
+
+Assign an owned hero to a saved, empty hero slot from the Training Room.
+The assignment uses the slot's temporary boosts and preserves the hero's base
+progression. Removing the hero starts the cooldown defined by the installed
+catalog. Duplicates, occupied slots and active cooldowns are checked before
+saving. The mutation returns the current slot map, including after a retry.
+Backend verification covers the hero slots. APK confirmation is pending.
+After updating, close the game and restart the backend to load these handlers.
 
 ## Hero Reset
 

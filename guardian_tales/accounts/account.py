@@ -57,6 +57,7 @@ from guardian_tales.heroes import (
     hero_limit_break,
     hero_myth,
     hero_reset,
+    training_room,
 )
 from guardian_tales.heroes.characters import hero_transaction, new_character
 from guardian_tales.heroes.hero_equipment import ROUTES as HERO_EQUIPMENT_ROUTES
@@ -241,6 +242,8 @@ ACCOUNT_ROUTES = (
     *colosseum.ROUTES,
     MY_ROOM_ENTRY,
     TRAINING_ROOM_ENTRY,
+    training_room.JOIN,
+    training_room.LEAVE,
     REPRESENTATIVE_CHARACTER_ROUTE,
     ACCOUNT_NAME_ROUTE,
     inventory_expansion.ROUTE,
@@ -393,6 +396,7 @@ class AccountStore:
         create_party_member_tables(db)
         create_hero_equipment_tables(db)
         hero_reset.create_tables(db)
+        training_room.create_tables(db)
         hero_blessing.create_tables(db)
         hero_awakening.create_tables(db)
         hero_evolution.create_tables(db)

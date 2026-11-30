@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from guardian_tales.heroes.training_room import BOOST_FIELDS, ROUTE
+from guardian_tales.heroes.training_room import BOOST_FIELDS, JOIN, LEAVE, ROUTE
+from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
@@ -67,10 +68,10 @@ class TrainingRoomTests(unittest.TestCase):
             {"AuthKind": 0, "AccessToken": "synthetic-only", "Reconnect": True}, "/auth/sign-in"
         )
 
-    def call(self, body=None, route=ROUTE):
+    def call(self, body=None, route=ROUTE, *, sequence=2101):
         packet = parse_packet(
             encode_packet(
-                Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=2101)
+                Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=sequence)
             )
         )
         return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
@@ -214,8 +215,8 @@ class TrainingRoomTests(unittest.TestCase):
         self.reject()
         self.open_session()
         for route in (
-            "/training-room/join/v2",
-            "/training-room/leave",
+            JOIN,
+            LEAVE,
             "/training-room/unlock",
             "/training-room/reactivate",
             "/training-room/reactivate/v2",
@@ -241,3 +242,77 @@ class TrainingRoomTests(unittest.TestCase):
                 },
             )
             self.assertEqual(account.read(ROUTE)["User"]["TrainingSlots"], {})
+
+    def assignment_fixture(self):
+        data = json.dumps(
+            {
+                "Constants": {"ReactivateSec": 86400},
+                "SlotOptions": [
+                    {"SlotId": 1, "SlotType": "Hero"},
+                    {"SlotId": 2, "SlotType": "Weapon"},
+                    {"SlotId": 4, "SlotType": "Hero"},
+                    {"SlotId": 6, "SlotType": "Hero"},
+                    {"SlotId": 7, "SlotType": "Hero"},
+                ],
+            }
+        ).encode()
+        (self.root / "static_data_get.bin").write_bytes(
+            compress(b"trainingroom\n" + data + b"\n1\n" + digest(data).encode() + b"\n")
+        )
+        profile = self.store.account.profile()
+        user = profile["User"]
+        user["Characters"].append(dict(user["Characters"][0], Id=200))
+        user["TrainingSlots"]["4"]["NextReactivateTime"] = "2020-01-01T00:00:00Z"
+        user["TrainingSlots"]["6"]["ItemId"] = 0
+        self.save(profile)
+        return profile
+
+    def test_join_and_leave_keep_growth_and_retry_safely(self):
+        original = self.assignment_fixture()
+        body = {"SlotId": 4, "SlotType": 0, "Id": 200}
+        joined = self.call(body, JOIN, sequence=301)
+        expected = copy.deepcopy(original)
+        expected["User"]["TrainingSlots"]["4"]["CharacterId"] = 200
+        expected["User"]["Cas"] += 1
+        self.assertEqual(joined["User"]["TrainingSlots"], expected["User"]["TrainingSlots"])
+        self.assertEqual(self.store.account.profile(), expected)
+        changes = self.db.total_changes
+        self.assertEqual(self.call(dict(reversed(list(body.items()))), JOIN, sequence=301), joined)
+        self.assertEqual(self.db.total_changes, changes)
+
+        self.open_session()
+        self.assertEqual(self.assert_read(), joined)
+        left = self.call({"SlotId": 4}, LEAVE, sequence=302)
+        self.assertEqual(left["User"]["TrainingSlots"]["4"]["CharacterId"], 0)
+        self.assertGreater(
+            left["User"]["TrainingSlots"]["4"]["NextReactivateTime"], "2020-01-01T00:00:00Z"
+        )
+        self.assertEqual(left["User"]["Cas"], joined["User"]["Cas"] + 1)
+        self.assertEqual(self.call(body, JOIN, sequence=301), left)
+        with self.assertRaisesRegex(PacketError, "cooling down"):
+            self.call(body, JOIN, sequence=303)
+        self.assertEqual(self.assert_read(), left)
+
+    def test_join_rejects_other_slots_unknown_heroes_and_duplicate_assignments(self):
+        self.assignment_fixture()
+        body = {"SlotId": 4, "SlotType": "Hero", "Id": 200}
+        before = list(self.db.iterdump())
+        for changes in (
+            {"SlotId": 1},
+            {"SlotId": 2},
+            {"SlotId": 6},
+            {"SlotId": 7},
+            {"SlotType": "Weapon"},
+            {"Id": 1},
+            {"Id": 9999},
+            {"Id": True},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(PacketError):
+                self.call(dict(body, **changes), JOIN, sequence=401)
+        with self.assertRaises(PacketError):
+            self.call({"SlotId": 2}, LEAVE, sequence=402)
+        self.assertEqual(list(self.db.iterdump()), before)
+        self.session.signed_in = False
+        with self.assertRaises(PacketError):
+            self.call(body, JOIN, sequence=401)
+        self.assertEqual(list(self.db.iterdump()), before)

@@ -53,6 +53,7 @@ from guardian_tales.heroes import (
     hero_limit_break,
     hero_myth,
     hero_reset,
+    training_room,
 )
 from guardian_tales.heroes.hero_equipment import ROUTES as HERO_EQUIPMENT_ROUTES
 from guardian_tales.inventory import (
@@ -115,12 +116,14 @@ from guardian_tales.teams.preset_order import ROUTE as PRESET_REORDER_ROUTE
 from .packet_reader import lz4_block
 from .protocol import Packet, PacketError
 
-HERO_GROWTH_HANDLERS = {
+HERO_MUTATION_HANDLERS = {
     hero_awakening.ROUTE: hero_awakening.awaken,
     hero_evolution.ROUTE: hero_evolution.evolve,
     hero_limit_break.ROUTE: hero_limit_break.limit_break,
     hero_myth.ROUTE: hero_myth.promote,
     hero_reset.ROUTE: hero_reset.reset,
+    training_room.JOIN: training_room.join,
+    training_room.LEAVE: training_room.leave,
 }
 
 BOOTSTRAP_ROUTES = (
@@ -580,14 +583,16 @@ class BootstrapSession:
                     )
                 except ValueError as exc:
                     raise PacketError(str(exc)) from exc
-            if route in HERO_GROWTH_HANDLERS or route in hero_blessing.ROUTES:
+            if route in HERO_MUTATION_HANDLERS or route in hero_blessing.ROUTES:
                 try:
                     epoch = self.request_epoch or self.store.request_epoch(True)
                     operation_id = epoch + ":" + str(request["sequence_id"])
                     if route in hero_blessing.ROUTES:
                         result = hero_blessing.bless(self.store.account, route, body, operation_id)
                     else:
-                        result = HERO_GROWTH_HANDLERS[route](self.store.account, body, operation_id)
+                        result = HERO_MUTATION_HANDLERS[route](
+                            self.store.account, body, operation_id
+                        )
                     return json_response(request, result)
                 except ValueError as exc:
                     raise PacketError(str(exc)) from exc
