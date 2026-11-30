@@ -74,7 +74,7 @@ from guardian_tales.lobby_ui.lobby import respond as lobby_response
 from guardian_tales.lobby_ui.play_menu import PLAY_MENU_ROUTES
 from guardian_tales.lobby_ui.play_menu import read as play_menu_read
 from guardian_tales.modes import classic_coop, colosseum
-from guardian_tales.modes.expedition import expedition
+from guardian_tales.modes.expedition import coop_coins, expedition
 from guardian_tales.modes.guild import scarecrow
 from guardian_tales.modes.guild.guild_war_static import (
     bootstrap_override as guild_war_bootstrap_override,
@@ -553,6 +553,11 @@ class BootstrapSession:
                 return json_response(request, self.store.sign_in())
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
+            if route == coop_coins.ROUTE:
+                try:
+                    return json_response(request, coop_coins.exchange(self.store.account, body))
+                except ValueError as exc:
+                    raise PacketError(str(exc)) from exc
             if route == "/festival-pass/redeem-point-rewards":
                 try:
                     epoch = self.request_epoch or self.store.request_epoch(True)

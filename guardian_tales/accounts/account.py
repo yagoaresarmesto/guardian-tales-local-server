@@ -109,6 +109,7 @@ from guardian_tales.inventory.weapon_options import (
 )
 from guardian_tales.inventory.weapon_options import create_tables as create_weapon_option_tables
 from guardian_tales.modes import colosseum
+from guardian_tales.modes.expedition import coop_coins
 from guardian_tales.modes.guild.guild_menu import GUILD_MENU_ROUTES
 from guardian_tales.modes.guild.guild_menu import read as read_guild_menu
 from guardian_tales.modes.guild.guild_meteor import ROUTE as METEOR_ENTRY
@@ -303,6 +304,7 @@ ACCOUNT_ROUTES = (
     festival_missions.ROUTE,
     "/festival-pass/check-not-redeemable",
     "/festival-pass/redeem-point-rewards",
+    coop_coins.ROUTE,
     "/user/exchange-summon-pickup-ticket",
     "/user/charge-stamina-by-gem",
     "/user/charge-stamina",

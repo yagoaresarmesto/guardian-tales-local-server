@@ -336,6 +336,19 @@ and an empty reward list. The Colosseum requests require sign-in and a
 completed prologue. Defense saves update the defense and its retry receipt
 together. Practice battles leave the ticket balance intact.
 
+## Co-op Expedition coin exchange
+
+When the client requests `/user/exchange-coop-expedition-coin`, the local
+backend settles held season coins whose Global shop window has expired.
+Both the exchange rate and the shop cutoff come from the installed
+`coopexpedition` and `seasondate` tables. The supported pack awards 2,000 gold
+per expired coin. A coin shared by multiple seasons remains spendable until
+its last Global shop window ends. Help coins have their own balance.
+
+The response returns the current asset balances, the quantities exchanged
+and the gold awarded. Coin debits and the gold credit commit together.
+A retry with an already settled balance returns empty exchange results.
+
 ## Solo Expedition practice
 
 On the Android 3.57.0 Global client, the local Expedition trial replaces the
