@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import CLIENT, FORMAT, import_snapshot, load_snapshot
+from guardian_tales.inventory.items import inventory_item
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
@@ -109,6 +110,7 @@ class SnapshotTests(unittest.TestCase):
                 "/colosseum/set-defense-party-formation",
                 "/colosseum/set-defense-party-preset",
                 "/festival-pass/claim-missions",
+                "/festival-pass/redeem-point-rewards",
                 "/item/apply-options",
                 "/item/apply-relic-options",
                 "/item/attach-jewel",
@@ -244,6 +246,50 @@ class SnapshotTests(unittest.TestCase):
                 self.assertEqual(json.loads(response.body), {"NotRedeemable": [11, 12]})
             self.assertEqual(db.total_changes, changes)
             self.assertEqual(store.account.profile(), profile)
+
+    def test_festival_merch_purchase_and_reconnect_retry_work_on_an_imported_save(self):
+        profile = self.snapshot["profile"]
+        profile["UserFestivalPass"].update(SeasonId=91, Point=4, Purchase={"12": 1})
+        self.write_source()
+        import_snapshot(self.source, self.state)
+        with closing(sqlite3.connect(self.state / "server.sqlite3")) as db:
+            store = GuestStore(db, FIXTURES)
+            session = BootstrapSession(store)
+            login = {"AuthKind": 0, "AccessToken": "synthetic", "Reconnect": False}
+            session.handle(request("/auth/sign-in", login))
+            purchase = request(
+                "/festival-pass/redeem-point-rewards", {"shopItemId": 16, "amount": 1}
+            )
+            response = json.loads(session.handle(purchase).body)
+            user, festival = profile["User"], profile["UserFestivalPass"]
+            user["ItemIdCounter"] += 1
+            ident = user["ItemIdCounter"]
+            user["ItemMiscs"].append(inventory_item(ident, 150001))
+            user["Cas"] += 1
+            festival["Cas"] += 1
+            festival["Point"] = 3
+            festival["Purchase"]["16"] = 1
+            self.assertEqual(store.account.profile(), profile)
+            self.assertEqual(
+                response,
+                {
+                    "User": user,
+                    "UserFestivalPass": festival,
+                    "AddedItems": [{"Id": ident, "ItemId": 150001, "Amount": 1}],
+                },
+            )
+            reconnected = BootstrapSession(store)
+            reconnected.handle(request("/auth/sign-in", {**login, "Reconnect": True}))
+            self.assertEqual(json.loads(reconnected.handle(purchase).body), response)
+            self.assertEqual(store.account.profile(), profile)
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM festival_shop_requests").fetchone(), (1,)
+            )
+            original = db.execute(
+                "SELECT startup_reads,stage_progresses FROM imported_account WHERE id=1"
+            ).fetchone()
+            self.assertEqual(json.loads(original[0]), self.snapshot["startup_reads"])
+            self.assertEqual(json.loads(original[1]), self.snapshot["stage_progresses"])
 
     def test_network_mutations_and_repeated_prologue_reject_without_state_changes(self):
         import_snapshot(self.source, self.state)

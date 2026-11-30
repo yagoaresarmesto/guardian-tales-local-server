@@ -40,6 +40,7 @@ IMPORTED_MUTATIONS = frozenset(
         "/colosseum/set-defense-party-formation",
         "/colosseum/set-defense-party-preset",
         "/festival-pass/claim-missions",
+        "/festival-pass/redeem-point-rewards",
         "/item/enhance-weapon",
         "/item/evolve-weapon-bundle",
         "/item/myth-weapon",

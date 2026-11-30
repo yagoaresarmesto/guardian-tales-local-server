@@ -2388,7 +2388,8 @@ rules, including other cosmetic subsystems, are unverified; these are explicit
 local rules derived from matching public item types and the local inventory model.
 
 `/festival-pass/redeem-point-rewards` accepts exactly `shopItemId` and `amount`,
-where amount is the number of exchanges. One transaction spends
+where amount is the number of exchanges. Imported and locally created accounts
+use the same catalog and purchase checks. One transaction spends
 `price * amount` Festival points, updates `UserFestivalPass.Purchase`, grants the
 multiplied rewards and records a request receipt. Asset rewards require an
 existing asset; stackable rewards merge or receive a new inventory ID. Individual
