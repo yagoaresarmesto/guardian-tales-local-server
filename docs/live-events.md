@@ -66,6 +66,18 @@ Guardian, Festival and World Pass catalogs likewise have separate routes/state.
 Existing limited [pass support](../README.md#current-scope) remains separate from
 the temporal-event work.
 
+Single Raid has separate entry, rankings, start-practice and end-practice
+handlers. Both the regular and event challenge tables supply boss HP, timers
+and rule bonuses. The Global snapshot contains 87 regular seasons and five
+event seasons. The last regular season ended on January 18, 2026 and the last
+event ended on August 18, 2026. Outside a configured window, entry reports the
+client's closed-season value. Practice requests for preserved challenges can
+still be tested directly. The client controls availability of its practice button.
+Rankings are empty on the single-guest server. Practice uses local proportional
+damage scoring, a remaining-time bonus on a kill, and catalog kill and rule
+bonuses. No ranked score, paid attempt or reward is recorded. Ranked challenge,
+rule saving, stage start/end, conclusion and reward claims still require work.
+
 ## Calendar and account eligibility
 
 The source calendar is `seasondate.EventPeriod`; the prepared snapshot has 6,634

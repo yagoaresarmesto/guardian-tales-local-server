@@ -7,7 +7,9 @@ import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
+from guardian_tales.modes.expedition import progression
 from guardian_tales.modes.expedition.expedition import (
     BEAT,
     CLEAR,
@@ -151,6 +153,96 @@ class ExpeditionTests(unittest.TestCase):
         )
         (self.root / "static_data_get.bin").write_bytes(data)
         return stage
+
+    def test_explicit_map_actions_unlock_grade_stage_pickups_and_claim_rewards_once(self):
+        self.install_stage_trial()
+        self.db.execute("PRAGMA query_only=OFF")
+        first, next_stage, hidden = 250011001, 250011002, 250011003
+        normal = dict(MaxScore=100, ExpeditionStageType=0, IsOpened=True, NecessaryScore=0)
+        stages = {
+            first: dict(normal, Id=first, NecessaryGrade=101),
+            next_stage: dict(normal, Id=next_stage, NecessaryGrade=102, UnlockStageId=hidden),
+            hidden: dict(
+                normal,
+                Id=hidden,
+                NecessaryGrade=102,
+                ExpeditionStageType=1,
+                BonusScore=50,
+                Collectibles_UI=[12],
+            ),
+        }
+        catalog = {
+            "districts": {11: [first], 12: [next_stage, hidden]},
+            "stages": stages,
+            "grades": {
+                101: {"QuestIds": [5], "OpenDistrictId": 11},
+                102: {"QuestIds": [], "OpenDistrictId": 12},
+            },
+            "quests": {5: {"Type": "TotalScore", "Value": 100}},
+            "collectibles": {
+                12: {"DistrictId": 12, "DropType": hidden, "Obtainable": True, "AchieveScore": 50}
+            },
+            "special": {
+                3: {"DistrictId": 12, "PlayReward": {"Default": [{"ItemId": 70003, "Amount": 200}]}}
+            },
+            "rewards": {
+                (11, 100): {
+                    "SpecialCollectiblesRewards": 1,
+                    "Rewards": {"Default": [{"ItemId": 70003, "Amount": 150}]},
+                },
+                (11, 101): {"SpecialCollectiblesRewards": 0, "Rewards": {"Default": []}},
+            },
+            "items": {70003: {"Type": "goods"}},
+        }
+        self.enterContext(patch.object(progression, "rules", return_value=catalog))
+
+        def action(route, seq, **body):
+            frame = request(route, body)
+            frame["sequence_id"] = seq
+            return json.loads(self.session.handle(frame).body)
+
+        with self.assertRaises(PacketError):
+            action(progression.OPEN, 1, StageId=hidden)
+        with self.assertRaises(PacketError):
+            action(progression.DISTRICT, 2, DistrictId=11, DistrictScore=101)
+        result = action(progression.UPGRADE, 3, RegionId=1, Grade=102)
+        self.assertEqual(result["UserExpedition"]["AreaProgresses"][0]["Grade"], 102)
+        action(progression.OPEN, 4, StageId=hidden)
+        self.assertEqual(
+            action(progression.PICKUP, 5, StageId=hidden, Collectibles=12)["AddedCollectibles"],
+            [12],
+        )
+        self.assertEqual(
+            action(progression.SPECIAL, 6, StageId=hidden, SpecialCollectibles=3)[
+                "AddedCollectibles"
+            ],
+            [3],
+        )
+
+        def gems():
+            return next(
+                row["Amount"]
+                for row in self.session.store.account.profile()["User"]["Assets"]
+                if row["Id"] == 70003
+            )
+
+        before = gems()
+        first_reply = action(progression.DISTRICT, 7, DistrictId=11, DistrictScore=100)
+        self.assertEqual(first_reply["AddedCollectibles"], [1])
+        self.assertEqual(
+            action(progression.DISTRICT, 7, DistrictId=11, DistrictScore=100), first_reply
+        )
+        self.assertEqual(
+            action(progression.DISTRICT, 8, DistrictId=11, DistrictScore=100)["AddedItems"], []
+        )
+        last_reply = action(progression.PLAY_REWARD, 9, SpecialCollectiblesId=3)
+        self.assertEqual(last_reply["UserExpedition"]["SpecialCollectiblesPlay"], "CA==")
+        self.assertEqual(
+            action(progression.PLAY_REWARD, 10, SpecialCollectiblesId=3)["AddedItems"], []
+        )
+        self.assertEqual(gems(), before + 350)
+        with self.assertRaises(PacketError):
+            action(progression.PLAY_REWARD, 9, SpecialCollectiblesId=2)
 
     def test_unlocked_stage_can_run_and_score_without_spending_or_advancing_save(self):
         stage = self.install_stage_trial()

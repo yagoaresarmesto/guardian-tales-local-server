@@ -1,0 +1,32 @@
+{
+  "client_version": "3.57.0",
+  "scope": "Additional direct route literals in Oak.ApiConnection, Android ARM64. Each method below references its listed IL2CPP string literal and calls Oak.Connection.SendRequest.",
+  "native_library_sha256": "be6eca92f03e65a8347967d1160baace9939ab07e82f59ae24a3c101620a2eee",
+  "global_metadata_sha256": "444f62f10a49a0341a70bf9ff8cd08a1babe64df91855e62e889857925955ab2",
+  "methods_inspected_including_overloads": 763,
+  "additional_route_methods": {
+    "/heavenholdfarm/dispose-fish": "DisposeFish",
+    "/heavenholdfarm/move-fish": "MoveFish",
+    "/kamazonland/get-rankings": "SendKamazonLandGetRankings",
+    "/live-event/claim-giant-gacha-machine-draw-rewards": "ClaimGiantGachaMachineDrawRewards",
+    "/live-event/claim-quiz-rewards": "ClaimQuizRewards",
+    "/live-event/hero-growth-event/claim-all": "HeroGrowthEventClaimAll",
+    "/live-event/hero-growth-event/set-cleared": "HeroGrowthEventSetCleared",
+    "/live-event/quiz-answer": "QuizAnswer",
+    "/live-event/set-up-quiz-board": "SetUpQuizBoard",
+    "/live-event/slime-juice/claim-coin-reward": "SlimeJuiceEventClaimCoinReward",
+    "/live-event/slime-juice/claim-sns-reward": "SlimeJuiceEventClaimSnsReward",
+    "/live-event/slime-juice/end": "SlimeJuiceEventEnd",
+    "/live-event/slime-juice/upgrade": "SlimeJuiceEventUpgrade",
+    "/shop/buy-costume-collection": "BuyCostumeCollection",
+    "/shop/get-sales-costume-collection-items": "GetSalesCostumeCollectionItems",
+    "/user/account-buff-recall-character-growth": "RecallCharacterGrowthByAccountBuff",
+    "/user/claim-guardian-level-rewards": "ClaimGuardianLevelRewards",
+    "/user/get-user-summary": "GetUserSummary",
+    "/user/guardian-mastery-level-up": "GuardianMasteryLevelUp",
+    "/user/open-awakening-node-all": "OpenAwakeningNodeAll",
+    "/user/recall-awakening-nodes": "RecallAwakeningNodes",
+    "/user/recall-character-growth/v2": "RecallCharacterGrowth",
+    "/user/reset-guardian-mastery-level": "ResetGuardianMasteryLevel"
+  }
+}

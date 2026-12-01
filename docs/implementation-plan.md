@@ -1,5 +1,8 @@
 # API inventory and implementation plan
 
+For today's per-route coverage, run the [current route audit](reference/route-coverage.md).
+The counts below describe the November 17 checkout.
+
 Recorded on **2026-11-17**, against server source commit `d248371` and the
 Android 3.57.0 client. This plan supports development while the prepared lab is
 stopped. The inventory and this document do not change runtime behavior,
