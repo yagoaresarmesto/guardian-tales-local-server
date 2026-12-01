@@ -47,3 +47,19 @@ Metadata also contains paths for server pushes, realtime playrooms, the filesyst
 and platform providers. Those strings alone cannot establish inbound game API calls.
 External services, runtime-generated names and code paths replaced by a hotfix may fall
 outside the inventory. No APK playthrough or backend behavior follows from a static count.
+
+## Classic Co-op and the Escape calls
+
+The 14 `/escape` routes belong to the old Co-op protocol. The local Fire Defense
+card already uses `request-create`, `start-stage` and `end-stage/v2`. Two more
+calls support the native pre-room flow. `enter` sends the Escape fields of
+`UserArena`, defaulting to the normal party leader. `select-characters` saves
+one owned inventory hero when the optional `RoomId` is null. A retry preserves
+later selections. The current Fire Defense card continues to launch with the
+normal party leader.
+
+The remaining nine include room join, matchmaking, cancellation, ready, privacy,
+kick and chat. The native multiplayer client also expects room updates and
+peer events for those actions. `save-troll` reports a moderation event from
+both Co-op and Death Match. `claim-extreme-open-reward` belongs to the Extreme
+unlock reward. The local Easy practice does not establish that entitlement.

@@ -6,7 +6,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from guardian_tales.modes.classic_coop import CREATE, END, LEAVE, MARKER, STAGE_ID, START
+from guardian_tales.modes.classic_coop import (
+    CREATE,
+    END,
+    ENTRY,
+    LEAVE,
+    MARKER,
+    SELECT,
+    STAGE_ID,
+    START,
+)
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
@@ -30,11 +39,41 @@ class ClassicCoopTests(unittest.TestCase):
             "StageProgress": self.store.account.stage_progress(STAGE_ID),
         }
 
-    def call(self, route, body):
-        packet = Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=18)
+    def call(self, route, body, sequence=18):
+        packet = Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=sequence)
         response = self.session.handle(parse_packet(encode_packet(packet)))
-        self.assertEqual((response.sequence_id, response.body_type), (18, 1))
+        self.assertEqual((response.sequence_id, response.body_type), (sequence, 1))
         return json.loads(response.body)
+
+    def test_pre_room_entry_and_owned_hero_selection_survive_reconnect_and_retry(self):
+        self.marker.touch()
+        self.session.signed_in = True
+        profile = self.store.account.profile()
+        profile["User"].update(
+            Party={"Id": 0, "Characters": [11]}, Characters=[{"Id": 11}, {"Id": 22}]
+        )
+        profile["UserArena"] = {"Trophy": 1500, "EscapeClearedStages": [STAGE_ID]}
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+        entry = self.call(ENTRY, {"IsPartial": False})["UserArena"]
+        self.assertEqual(entry["EscapeParty"], 11)
+        first = {"RoomId": None, "CharacterId": 22}
+        self.assertEqual(self.call(SELECT, first)["UserArena"]["EscapeParty"], 22)
+        self.call(SELECT, dict(first, CharacterId=11), sequence=19)
+        self.assertEqual(self.call(SELECT, first)["UserArena"]["EscapeParty"], 11)
+        self.session = BootstrapSession(self.store)
+        self.session.signed_in = True
+        self.assertEqual(self.call(ENTRY, {"IsPartial": True})["UserArena"], entry)
+        for data in (
+            dict(first, RoomId="remote"),
+            dict(first, CharacterId=-1),
+            dict(first, CharacterId=123),
+        ):
+            with self.subTest(data=data), self.assertRaises(PacketError):
+                self.call(SELECT, data, sequence=21)
+        after = self.store.account.profile()
+        expected = {**profile["UserArena"], "EscapeParty": 11}
+        self.assertEqual(after, {**profile, "UserArena": expected})
 
     def test_practice_is_opt_in_and_requires_sign_in(self):
         with self.assertRaisesRegex(PacketError, "sign-in"):
