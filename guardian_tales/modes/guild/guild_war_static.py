@@ -62,7 +62,15 @@ def load_selection(references):
     if (
         not isinstance(value, dict)
         or set(value)
-        - {"skip_basic", "overlay_policy", "phase", "defend_castle", "attack_castle", "round_mode"}
+        - {
+            "skip_basic",
+            "basic_course",
+            "overlay_policy",
+            "phase",
+            "defend_castle",
+            "attack_castle",
+            "round_mode",
+        }
         != {"client", "season_id", "period", "base_sha256"} | MANIFEST_KEYS
         or "overlay_policy" in value
         and (
@@ -70,6 +78,7 @@ def load_selection(references):
             or value["overlay_policy"] not in (3, 4, 5, 6, OVERLAY_POLICY)
         )
         or type(value.get("skip_basic", False)) is not bool
+        or type(value.get("basic_course", False)) is not bool
         or type(value.get("phase", 1)) is not int
         or value.get("phase", 1) not in PHASES.values()
         or type(value.get("defend_castle", 0)) is not int
@@ -165,9 +174,9 @@ def enable(
     round_mode=None,
     *,
     expected_revision=None,
+    basic_course=None,
 ):
-    # Older callers can still pass the former option. Every practice phase waives the course.
-    if skip_basic is not None and type(skip_basic) is not bool:
+    if any(v is not None and type(v) is not bool for v in (skip_basic, basic_course)):
         raise ValueError("Guild War skip-basic policy must be Boolean")
     with war_lock(references):
         previous = load_selection(references)
@@ -181,6 +190,7 @@ def enable(
             defend_castle=defend_castle,
             attack_castle=attack_castle,
             round_mode=round_mode,
+            basic_course=basic_course,
         )
 
 
@@ -193,6 +203,7 @@ def _publish(
     defend_castle=None,
     attack_castle=None,
     round_mode=None,
+    basic_course=None,
 ):
     lines, items = records(decode(source))
     if (
@@ -328,8 +339,11 @@ def _publish(
         raise ValueError("Invalid native Guild War basic-course stage lists")
     # IsSingleModeCleared checks both lists. Waive entry in the practice data
     # without recording any clears in the account.
-    for key in ("SiegeStageIds", "DefenceStageIds"):
-        matches[0][key] = []
+    if basic_course is None:
+        basic_course = (previous or {}).get("basic_course", False)
+    if not basic_course:
+        for key in ("SiegeStageIds", "DefenceStageIds"):
+            matches[0][key] = []
     now = utc_now()
     if now.utcoffset() != timedelta(0):
         raise ValueError("Guild War activation requires a UTC clock")
@@ -437,7 +451,8 @@ def _publish(
         "season_id": 1,
         "period": period,
         "base_sha256": hashlib.sha256(source).hexdigest(),
-        "skip_basic": True,
+        "skip_basic": not basic_course,
+        "basic_course": basic_course,
         "phase": phase,
         "defend_castle": defend_castle,
         "attack_castle": attack_castle,
@@ -660,7 +675,7 @@ def needs_refresh(selection, source):
     start, end = (datetime.fromisoformat(selection["period"][key]) for key in ("from", "to"))
     return (
         selection.get("overlay_policy") != OVERLAY_POLICY
-        or not selection.get("skip_basic")
+        or not (selection.get("skip_basic") or selection.get("basic_course"))
         or selection["base_sha256"] != hashlib.sha256(source).hexdigest()
         or not start <= utc_now() < end
     )

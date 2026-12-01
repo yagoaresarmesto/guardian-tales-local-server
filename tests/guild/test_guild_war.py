@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
+from guardian_tales.modes.guild import guild_war_actions as actions
 from guardian_tales.modes.guild.guild_raid import CATALOG as RAID_CATALOG
 from guardian_tales.modes.guild.guild_raid import SELECTION as RAID_SELECTION
 from guardian_tales.modes.guild.guild_raid import select_season
@@ -75,6 +76,7 @@ def synthetic_war_static(catalog):
                     "SeasonDateId": 5500001,
                     "CastleStageGroupId": 2001,
                     "CastleDeployGroupId": 1001,
+                    "GuildBuffGroupId": 3001,
                     "ShopGroupId": 4001,
                 }
             ],
@@ -82,6 +84,10 @@ def synthetic_war_static(catalog):
                 {"Id": 1, "GroupId": 1001, "Grade": 1, "SpotId": 1},
                 {"Id": 2, "GroupId": 1001, "Grade": 4, "SpotId": 2},
                 {"Id": 101, "GroupId": 1002, "Grade": 2, "SpotId": 1},
+            ],
+            "GuildBuffSet": [
+                {"Id": 1, "GroupId": 3001, "Target": "Defense", "PointNeeded": 50},
+                {"Id": 100, "GroupId": 3001, "Target": "Attack", "PointNeeded": 600},
             ],
             "CastleDeploySpots": [
                 {"SpotId": 1, "Coordinate": [0.2, 0.2], "SectionNumber": 1},
@@ -212,6 +218,68 @@ class GuildWarTests(unittest.TestCase):
         return read_json_body(
             parse_packet(encode_packet(self.session.handle(request(route, body))))
         )
+
+    def test_basic_course_and_fortress_controls_over_authenticated_packets(self):
+        profile = self.install()
+        selection = enable(self.ref, basic_course=True)
+        serial = 500
+
+        def act(route, body=None, seq=None):
+            nonlocal serial
+            packet = request(route, body)
+            serial += 1
+            packet["sequence_id"] = seq or serial
+            return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
+
+        finish = {"isClear": True, "stageClearRank": 1, "elapsedMilliseconds": 45000}
+        start = {"stageId": 850010002, "presetId": 701}
+        with self.assertRaises(PacketError):
+            act(actions.END, finish)
+        self.assertEqual(act(actions.START, start), {})
+        closed = act(actions.END, finish, 700)
+        self.assertEqual(closed["UserProgress"]["StageStates"]["850010002"] & 135, 135)
+        self.assertEqual(act(actions.END, finish, 700), closed)
+        with self.assertRaises(PacketError):
+            act(actions.START, dict(start, stageId=850040001))
+        act(actions.START, dict(start, presetId=None))
+        self.call({}, ABANDON)
+        with self.assertRaises(PacketError):
+            act(actions.END, finish)
+        self.assertEqual(
+            act(actions.MEMBER, {"seasonId": 1, "day": 1, "userId": profile["User"]["Id"]}),
+            {"MemberBattleRecords": []},
+        )
+        self.assertEqual(act(actions.CLAIM), {"CoinReward": 0, "BattleMedal": 0})
+        profile = self.store.account.profile()
+        profile["GuildMember"]["Type"] = 10
+        profile["GuildWarInfo"] = dict(
+            SeasonId=1,
+            SeasonEnd=int(datetime.fromisoformat(selection["period"]["to"]).timestamp()),
+            GuildWarPoint=650,
+        )
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        enable(self.ref, phase=3, basic_course=False, round_mode="prep")
+        self.assertEqual(act(actions.MARK, {"castleId": 2})["GuildWarInfo"]["MarkedCastleId"], 2)
+        self.assertEqual(self.call({"castleId": 2}, CASTLE_DETAIL)["CastleId"], 2)
+        self.assertEqual(
+            act(actions.OFFENSE, {"buffIds": [100]})["GuildWarInfo"]["GuildWarPoint"], 50
+        )
+        self.assertEqual(
+            self.call({"stageId": 850050005, "presetId": 701}, START_MULTI)["GuildBuffIds"], [100]
+        )
+        enable(self.ref, phase=4, defend_castle=1, round_mode="prep")
+        with self.assertRaises(PacketError):
+            act(actions.DEFENSE, {"buffIds": [100]})
+        result = act(actions.DEFENSE, {"buffIds": [1]}, 800)
+        self.assertEqual(result["GuildWarInfo"]["GuildWarPoint"], 0)
+        self.assertEqual(result["CastleBuffIds"], [1])
+        self.assertEqual(act(actions.DEFENSE, {"buffIds": [1]}, 800), result)
+        self.assertEqual(self.call({"castleId": 1}, CASTLE_DETAIL)["DefenseBuffIds"], [1])
+        self.assertEqual(act(actions.GIVE_UP)["GuildWarInfo"]["CapturedCastleId"], 0)
+        self.assertEqual(self.call({"castleId": 1}, CASTLE_DETAIL)["DefenseBuffIds"], [])
+        with self.assertRaises(PacketError):
+            self.call({"stageId": 850060004, "presetId": 701}, START_MULTI)
 
     def test_activation_changes_only_global_war_and_raid_periods_and_disable_restores_parent(self):
         select_season(self.ref, 1)
@@ -682,7 +750,7 @@ class GuildWarTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             main(["enable", "--reference-dir", str(self.root)])
 
-    def test_practice_always_waives_basic_course_without_recording_clears(self):
+    def test_default_practice_waives_basic_course_without_recording_clears(self):
         profile = self.install()
         before = list(self.db.iterdump())
         original = json.loads(records(decode(self.original))[1]["guildwar"][1])
@@ -1640,9 +1708,9 @@ class GuildWarTests(unittest.TestCase):
         self.assertEqual(self.store.account.profile(), profile)
         self.assertEqual(list(self.db.iterdump()), before)
         self.assertEqual(self.db.total_changes, writes)
-        for route in ("/guild-war/end-coop-stage", "/guild-war/claim-rewards"):
-            with self.assertRaises(PacketError):
-                self.call({}, route)
+        with self.assertRaises(PacketError):
+            self.call({}, "/guild-war/end-coop-stage")
+        self.assertEqual(self.call({}, actions.CLAIM), {"CoinReward": 0, "BattleMedal": 0})
 
     def test_cooperative_entry_rejects_disabled_trial_aliases_foreign_stages_and_unowned_team(self):
         body = {"stageId": 850030005, "presetId": 701}

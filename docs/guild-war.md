@@ -3,8 +3,10 @@
 The pinned Android 3.57.0 client contains separate meteor and Guild War screens.
 Meteor entry now loads a fresh local guild view. Guild War has an opt-in calendar
 and menu-entry trial, with guarded cooperative entry and result acknowledgments.
-Persistent damage/progression, competitive rankings, castle writes, purchases and rewards
-remain unfinished.
+Basic-course clears now retain their stage grade. Officers can mark siege targets,
+give up their local castle, and spend available Fortress points on authored upgrades.
+Advanced battles continue to run as free practice. Competitive settlement and
+the Exchange Center offers are unavailable.
 
 ## Meteor entry
 
@@ -112,11 +114,36 @@ Use the same reference directory as the backend:
 retains cached static objects. Reload the backend once when installing the new
 handlers. Keep the ordinary bridge and resource CDN running.
 
-Every practice phase skips the basic course because its entry button is unavailable.
-The practice overlay empties `SiegeStageIds` and `DefenceStageIds` in the Single
+By default, advanced practice skips the basic course. The practice overlay empties
+`SiegeStageIds` and `DefenceStageIds` in the Single
 CastleStageSet referenced by `Constants.SingleStageSetId`. These are the two
 lists the client checks on entry. Account progression is preserved. Older
 commands containing `--skip-basic` still work.
+
+To restore the five original basic-course stages while testing the game's Single Guild War
+shortcut, run the following command and reopen the game.
+
+```powershell
+.\.venv\Scripts\python.exe -m guardian_tales guild-war enable --basic-course --reference-dir local/client-data/reference
+```
+
+The local server accepts the four Siege stages and the Defense stage in that course.
+Start records the selected stage and optional owned preset. Finish applies the reported
+clear and medal grade to that stage. Abandon clears the pending match. The client
+omits the Others-tab shortcut in some builds, including an earlier test of this build.
+Restoring the stage list does not guarantee that the client exposes its button.
+Use `enable --skip-basic` to return to the advanced practice shortcut.
+
+| Fortress action | Offline behavior |
+| --- | --- |
+| Mark a castle | In Multi Offense, a guild master or submaster can select a target in the active deployment. The map and battle entry use that target. |
+| Give up a castle | In Multi Defense, an officer can release the selected guild castle and its defense upgrades. |
+| Upgrade offense or defense | The server checks the target, season and listed cost. Valid upgrades use an existing matching-period guild point balance. Free practice generates no points. |
+| View a member's battles | The local member's advanced practice history is empty. |
+| Claim phase rewards | Free practice has zero medal and guild-coin entitlements. |
+
+The Exchange Center still has no offers. The installed item catalog lacks the
+purchase currency graphic that this client requires to render them.
 
 `--phase` on `enable` selects a local native phase:
 

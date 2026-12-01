@@ -106,7 +106,7 @@ def enter(account, request):
     ).isoformat()
     # Native phases 1/2 select Coop and 3/4 select Multi. Cross-phase native
     # scene initialization can throw, so the trial phase is an explicit choice.
-    return {
+    view = {
         "UserRaid": {
             "UserId": profile["User"]["Id"],
             "GuildWar": {
@@ -138,6 +138,9 @@ def enter(account, request):
         },
         "AddedItems": [],
     }
+    from . import guild_war_actions
+
+    return guild_war_actions.project(account, selection, view)
 
 
 def lobby_guide_ids(account, tutorial_ids):
@@ -213,7 +216,7 @@ def castle_detail(account, request):
         "CastleId": request["castleId"],
         "CaptureGuildId": owner,
         "CaptureDays": 0,
-        "DefenseBuffIds": [],
+        "DefenseBuffIds": view.get("CastleBuffIds", []) if owner else [],
         "TodayBattleStatus": [],
         "BattleHistory": {},
         "NotExistCastleData": False,
@@ -269,6 +272,9 @@ def abandon_stage(account, request):
     # The native routine sends a parameterless request and yields it without
     # consuming response resources. The stateless trial has nothing to refund,
     # unlock or delete, and abandonment must not record a completed battle.
+    from . import guild_war_actions
+
+    guild_war_actions.abandon_single(account)
     return {}
 
 
@@ -326,6 +332,11 @@ def end_coop(account, request):
 def multi_context(account, stage_id):
     view = enter(account, {"isPartial": True})
     selection = load_selection(account.references)
+    selection = dict(
+        selection,
+        attack_castle=view["GuildWarInfo"]["MarkedCastleId"],
+        defend_castle=view["GuildWarInfo"]["CapturedCastleId"],
+    )
     stages = (
         offense_stage_ids(account.references, selection)
         if view["GuildWarInfo"]["Phase"] == 3
@@ -345,11 +356,14 @@ def start_multi(account, request):
         or not 700 <= request["presetId"] < 800
     ):
         raise ValueError("Fortress entry requires native stageId and owned presetId")
-    multi_context(account, request["stageId"])
+    view = multi_context(account, request["stageId"])
     owned_party_preset(account.db, account.profile(), request["presetId"])
     # Native Multi entry reads two int arrays before loading the local stage.
     # No trial guild/castle upgrades or buffs are manufactured.
-    return {"GuildBuffIds": [], "CastleBuffIds": []}
+    return {
+        "GuildBuffIds": view["GuildWarInfo"]["BuffIds"],
+        "CastleBuffIds": view.get("CastleBuffIds", []),
+    }
 
 
 def end_multi(account, request):
@@ -364,7 +378,7 @@ def selection_status(selection):
     return {
         "enabled": selection is not None,
         "season_id": selection["season_id"] if selection else None,
-        "skip_basic_requirement": selection is not None,
+        "skip_basic_requirement": bool(selection and selection.get("skip_basic", True)),
         "period": selection["period"] if selection else None,
         "phase": selection.get("phase", 1) if selection else None,
         "phase_name": (
@@ -405,10 +419,16 @@ def main(argv=None):
         choices=ROUND_MODES,
         help="Multi round timing: auto follows source hours; prep/combat select a local round",
     )
-    parser.add_argument(
+    course = parser.add_mutually_exclusive_group()
+    course.add_argument(
         "--skip-basic",
         action="store_true",
-        help="Accepted for compatibility. Guild War practice always skips the basic course.",
+        help="Skip the basic course to access the advanced practice phases (default).",
+    )
+    course.add_argument(
+        "--basic-course",
+        action="store_true",
+        help="Restore the original solo basic-course stage lists and prerequisite.",
     )
     args = parser.parse_args(argv)
     references = ReferenceData(args.reference_dir)
@@ -420,6 +440,7 @@ def main(argv=None):
                 defend_castle=args.defend_castle,
                 attack_castle=args.attack_castle,
                 round_mode=args.round_mode,
+                basic_course=True if args.basic_course else False if args.skip_basic else None,
             )
         elif args.action == "disable":
             disable(references)
@@ -430,7 +451,7 @@ def main(argv=None):
             json.dumps(
                 {
                     **selection_status(selection),
-                    "scope": "Experimental menus; free cooperative and Fortress siege/selected-castle defense entry/exit; persistent progression, score and rewards are not implemented",
+                    "scope": "Local cooperative and Fortress practice, basic-course stage grades and castle controls. Advanced ranked scoring and phase payouts require online settlement.",
                     "apply": "Fully close and reopen the game after enable/disable; Raid selection and saved account are retained",
                 },
                 indent=2,
