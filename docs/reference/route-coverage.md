@@ -6,6 +6,7 @@ startup sample availability and registration status. Omit `--state-db` to audit 
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.audit_routes
+.\.venv\Scripts\python.exe -m scripts.audit_routes --remaining
 .\.venv\Scripts\python.exe -m scripts.audit_routes --state-db local/state/server.sqlite3 --json > route-audit.json
 ```
 
@@ -18,6 +19,12 @@ for registered calls, and `unsupported_api` counts attempts rejected before disp
 These counters accumulate across backend revisions and contain no timestamps or bodies.
 The four platform HTTPS routes appear separately.
 
+`--remaining` lists individual missing paths under three headings. Local gameplay candidates
+include battles, progression, inventories and event actions. Guild or multiplayer includes
+social and room calls, some of which can also serve solo practice. Platform or service
+includes authentication, cash-shop billing and ad providers. The headings describe what
+to investigate next. A retired client entry point can appear in any group.
+
 ## What the Android 3.57.0 client contains
 
 The [November 17 scan](client-api-inventory.json) recorded 710 direct game route names.
@@ -28,6 +35,12 @@ its route string and calls `Oak.Connection.SendRequest`. This gives **733 distin
 native game routes**. The inputs were the matching preserved metadata and ARM64 library.
 The supplementary inventory records both SHA-256 digests. The [26 sampled startup
 responses](api-contracts.json) provide stronger response evidence for that subset.
+
+The [native caller list](client-api-callers.json) also records direct ARM64 calls and tail
+calls into the inventoried send methods. 686 of the 733 paths have at least one such
+caller. For example, the garden manager calls the batch planting method, and the Pasture
+popup calls version 2 of the feeding method. An empty list means no direct caller was
+identified in this pass. Shared methods, indirect dispatch and Lua can still reach a path.
 
 The eight unresolved methods in the original scan were also checked. Kama-ZONE rankings
 references its route directly. Reconnect calls the ordinary sign-in method. Individual
@@ -47,6 +60,28 @@ Metadata also contains paths for server pushes, realtime playrooms, the filesyst
 and platform providers. Those strings alone cannot establish inbound game API calls.
 External services, runtime-generated names and code paths replaced by a hotfix may fall
 outside the inventory. No APK playthrough or backend behavior follows from a static count.
+
+## Heavenhold Farm, Pasture and arcade saves
+
+Farm entry creates the crafting table and the 20 wood and stone spots specified by the
+installed map. Harvesting a spot credits inventory up to the stock storage limit. In local
+play an individually harvested spot returns after 24 hours. The client supplies its type
+and yield, but the original regrowth schedule was a server decision. Construction,
+movement, material crafting and building timers use the installed building definitions.
+Planted crops grow with stamina spent from both the ordinary and reserve pools. Fishing
+and the mystery pot still have outstanding calls.
+
+The Pasture can hatch a starter, run the statue visit timer, house and release monsters,
+save agility scores, feed and bond, and update the monster book. Its first-acquisition and
+maximum-affinity claims use the gem amounts in the species table. The species choice
+within a rarity is uniform in local play. Imported book entries and outstanding claims
+carry forward. Farm and Pasture actions commit inventory, progress and retry receipts
+together.
+
+The seven Guild Arcade cabinets keep a local best for each game. Succubus Café and both
+Survival games use a separate binary save per game. Their native load callbacks receive
+the original compressed bytes. Empty slots return an empty packet body. These flows
+were checked with signed-in packet sessions on temporary databases.
 
 ## Classic Co-op and the Escape calls
 

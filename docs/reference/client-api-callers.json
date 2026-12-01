@@ -1,0 +1,2377 @@
+{
+  "client_version": "3.57.0",
+  "source": "Android ARM64 B/BL references to the inventoried Oak.ApiConnection method entries; caller labels are the nearest preceding Scripts.dll symbol within 16 KiB. Shared send methods can select multiple paths. Indirect calls, hotfixes and Lua are not identified by this pass.",
+  "callers": {
+    "/abuser-report/get-today-report-count": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__51.MoveNext"
+    ],
+    "/abuser-report/report": [
+      "Oak.UI.ReportPlayerPopupS3.OnClickReportButton"
+    ],
+    "/achievement/claim-guild-rewards": [
+      "<ClaimAllRewardsRoutine>d__54.MoveNext",
+      "Oak.UI.WorldAchievementRewardPopup.OnRewardClaimClick"
+    ],
+    "/achievement/claim-missions": [
+      "Oak.ApiConnection.SendClaimMission",
+      "Oak.UI.WorldAchievementMissionPopup.OnClaimAllButtonClick"
+    ],
+    "/achievement/claim-rewards": [
+      "<ClaimAllRewardsRoutine>d__54.MoveNext",
+      "<GetRewardRoutine>d__20.MoveNext",
+      "Oak.UI.WorldAchievementRewardPopup.OnRewardClaimClick"
+    ],
+    "/achievement/enter": [
+      "<Oak-IScene-Load>d__42.MoveNext",
+      "<Oak-IScene-Load>d__48.MoveNext"
+    ],
+    "/achievement/get-rankings": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__22.MoveNext"
+    ],
+    "/achievement/unlock-trophy": [
+      "<UnlockRoutine>d__9.MoveNext"
+    ],
+    "/ad/enable-radar": [
+      "<SendRadarApiRoutine>d__38.MoveNext"
+    ],
+    "/ad/garage-refill-playcount": [
+      "Oak.UI.ContentsBookRecGarageRiftItem.<AdvertisingRoutine>g__InnerFunc|19_1",
+      "Oak.UI.ContentsBookRiftGarageItem.<AdvertisingRoutine>g__InnerFunc|17_1"
+    ],
+    "/ad/get-inbox-reward": [
+      "Oak.UI.InboxPopup.<ShowAdAndHandleReward>g__InnerFunc|64_1"
+    ],
+    "/ad/init-inbox": [
+      "<OnSendAdInitInbox>d__100.MoveNext",
+      "<OnSendAdInitInbox>d__52.MoveNext"
+    ],
+    "/ad/upgrade-accelerate-heavenhold": [
+      "<HeavenHoldUpgradeAccelerateProcess>d__53.MoveNext"
+    ],
+    "/ad/upgrade-accelerate-lobby-village": [
+      "<LobbyVillageUpgradeAccelerateProcess>d__53.MoveNext"
+    ],
+    "/announcement/all": [
+      "<FetchAnnouncements>d__26.MoveNext"
+    ],
+    "/arena/cancel-matching": [
+      "ArenaHandler.SendCancelMatching",
+      "Oak.CoopMatchingMinimize.ExitMatchingRoomByApi"
+    ],
+    "/arena/end-stage": [
+      "Oak.ArenaApiRequester.SendEndStage"
+    ],
+    "/arena/enter": [
+      "ArenaHandler.SendEnterPacket"
+    ],
+    "/arena/get-battle-infos": [
+      "<UpdateScrollContentRoutine>d__50.MoveNext"
+    ],
+    "/arena/get-my-ranking": [
+      "<Oak-IScene-Load>d__23.MoveNext",
+      "<UpdateMyRanking>d__3.MoveNext"
+    ],
+    "/arena/get-rankings": [
+      "<RequestGlobalRanking>d__31.MoveNext"
+    ],
+    "/arena/report-abuser/v2": [
+      "Oak.MultiPlayHackReporter.ReportDamageHackUserInternal",
+      "Oak.MultiPlayHackReporter.ReportManaHackInternal",
+      "Oak.MultiPlayHackReporter.ReportSuspects"
+    ],
+    "/arena/report-connection-failed": [
+      "Oak.CoopStage.OnCoopServerConnectionFailed"
+    ],
+    "/arena/request-matching": [
+      "ArenaHandler.<SendRequestMatching>b__14_0"
+    ],
+    "/arena/select-characters": [],
+    "/arena/start-stage": [
+      "Oak.ArenaApiRequester.SendStartStage"
+    ],
+    "/auth/answer-captcha": [
+      "Oak.UI.CaptchaPopup.OnSubmitCaptcha"
+    ],
+    "/auth/bind-account": [],
+    "/auth/check-name": [
+      "<AutoSignName>d__82.MoveNext",
+      "Oak.PrologueSet.OnConfirmCharacterSelect"
+    ],
+    "/auth/check-transfer-kong": [
+      "<LoadWebViewAsync>d__12.MoveNext"
+    ],
+    "/auth/fetch-account": [
+      "<FetchAccount>d__63.MoveNext"
+    ],
+    "/auth/find-account": [],
+    "/auth/get-captcha": [
+      "<SetCaptchaImg>d__23.MoveNext"
+    ],
+    "/auth/get-info-for-transfer-kong": [
+      "<SendGetInfoForTransferKong>d__15.MoveNext"
+    ],
+    "/auth/get-previews": [
+      "<SendGetUserPreviews>d__73.MoveNext"
+    ],
+    "/auth/get-server-info": [
+      "<RequestServerInfo>d__16.MoveNext"
+    ],
+    "/auth/get-server-time": [
+      "GameTime.CheckResyncTime"
+    ],
+    "/auth/sign-in": [
+      "<SignIn>d__59.MoveNext",
+      "Oak.ApiConnection.SendSignInReconnect"
+    ],
+    "/auth/sign-name": [
+      "<AutoSignName>d__82.MoveNext",
+      "<PrologueEscapeToLoginRoutine>d__198.MoveNext"
+    ],
+    "/auth/sign-up": [
+      "<SignUp>d__61.MoveNext",
+      "<SignUpWithPrologueInfo>d__62.MoveNext"
+    ],
+    "/auth/sign-up/v2": [
+      "<SignUp>d__61.MoveNext",
+      "<SignUpWithPrologueInfo>d__62.MoveNext"
+    ],
+    "/auth/transfer-kong": [
+      "<SendTransferKong>d__14.MoveNext"
+    ],
+    "/auth/unpause": [
+      "Oak.Game.OnApplicationPause"
+    ],
+    "/builder/command": [],
+    "/champion-arena/cancel-matching": [
+      "Oak.UI.MasterArenaLobby.OnCancelButtonClick"
+    ],
+    "/champion-arena/end-pick": [
+      "Oak.UI.MasterArenaBanPick.OnConfirmButtonClick",
+      "Oak.UI.MasterArenaBanPick.TimeOver"
+    ],
+    "/champion-arena/end-stage": [
+      "Oak.ArenaApiRequester.SendEndStage"
+    ],
+    "/champion-arena/enter": [
+      "<EnterMasterArenaRoutine>d__84.MoveNext"
+    ],
+    "/champion-arena/get-battle-records": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__24.MoveNext"
+    ],
+    "/champion-arena/get-my-ranking": [
+      "<Oak-IScene-Load>d__23.MoveNext",
+      "<UpdateMyRanking>d__3.MoveNext",
+      "Oak.UI.MasterArenaLobby.CommitCancelQuickJoin"
+    ],
+    "/champion-arena/get-rankings": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__26.MoveNext"
+    ],
+    "/champion-arena/pick-character": [
+      "Oak.UI.MasterArenaBanPick.PickConfirm"
+    ],
+    "/champion-arena/request-matching": [
+      "<>c__DisplayClass63_0.<StartArena>b__1"
+    ],
+    "/champion-arena/select-bans": [
+      "Oak.UI.MasterArenaBanSettingPopup.Close"
+    ],
+    "/champion-arena/start-pick": [
+      "Oak.UI.MasterArenaLobby.OnCoopRoomEvent"
+    ],
+    "/champion-arena/start-stage": [
+      "Oak.ArenaApiRequester.SendStartStage"
+    ],
+    "/champion-arena/win-by-default": [
+      "<BeforeLoadRoutine>d__14.MoveNext",
+      "Oak.UI.MasterArenaLobby.OnUserLeftEvent"
+    ],
+    "/chat/channel": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/chat/guild": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/chat/guild-history/v2": [
+      "Oak.ChatManager.LoadGuildHistory"
+    ],
+    "/chat/guild/coop": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/chat/invite-coop": [
+      "<SendInviteApi>d__57.MoveNext",
+      "Oak.UI.CoopExpeditionMatching.OnRecruitButtonClick"
+    ],
+    "/chat/listen-channel": [
+      "Oak.ChatManager.UpdateListeningChannelChat"
+    ],
+    "/chat/move-channel": [],
+    "/chat/whisper": [],
+    "/collection/check-new-item": [
+      "Oak.KnowledgeProgress.IsExistClaim"
+    ],
+    "/collection/claim-hero-knowledge": [
+      "<ClaimRoutine>d__21.MoveNext"
+    ],
+    "/collection/claim-hero-knowledge-all": [
+      "<ClaimAllKnowledgeRoutine>d__26.MoveNext"
+    ],
+    "/collection/claim-item-mastery": [
+      "<SendMasteryLevelUP>d__27.MoveNext"
+    ],
+    "/collection/claim-new-collection": [
+      "<CompleteCollectionProcess>d__21.MoveNext"
+    ],
+    "/collection/claim-new-collection-all": [
+      "<ClaimAllCollectionRoutine>d__25.MoveNext"
+    ],
+    "/collection/claim-new-item-all": [
+      "<ClaimNewItemsRoutine>d__23.MoveNext"
+    ],
+    "/collection/list-all": [
+      "<LoadData>d__21.MoveNext"
+    ],
+    "/collection/list-new": [
+      "<LoadData>d__21.MoveNext"
+    ],
+    "/colosseum/end-stage/v3": [
+      "Oak.ColosseumClient.SendColosseumEnd"
+    ],
+    "/colosseum/enter": [
+      "<EnterColosseum>d__38.MoveNext"
+    ],
+    "/colosseum/get-battle-infos": [
+      "<UpdateScrollContentRoutine>d__43.MoveNext"
+    ],
+    "/colosseum/get-battle-records": [
+      "<RequestBattleRecord>d__69.MoveNext"
+    ],
+    "/colosseum/get-defense-party": [
+      "Oak.UI.ColosseumLobby.SetDefenseParty"
+    ],
+    "/colosseum/get-my-ranking": [
+      "<Oak-IScene-Load>d__23.MoveNext",
+      "<UpdateMyRanking>d__1.MoveNext"
+    ],
+    "/colosseum/get-opponents": [
+      "<RequestOpponents>d__63.MoveNext"
+    ],
+    "/colosseum/get-rankings": [
+      "<UpdateRankingInfo>d__68.MoveNext"
+    ],
+    "/colosseum/refresh-opponents": [
+      "Oak.ColosseumClient.RefreshOpponents"
+    ],
+    "/colosseum/refresh-rechallenge": [
+      "Oak.ColosseumClient.RefreshReChallengeOpponent"
+    ],
+    "/colosseum/save-formation": [
+      "<ConfirmRoutine>d__30.MoveNext"
+    ],
+    "/colosseum/set-defense-party-formation": [
+      "<<OnClickPresetSave>g__UpdateFormation|52_0>d.MoveNext",
+      "<ApplyFormation>d__55.MoveNext",
+      "<ConfirmRoutine>d__27.MoveNext"
+    ],
+    "/colosseum/set-defense-party-preset": [
+      "Oak.UI.ColosseumDefensePreset.SavePreset"
+    ],
+    "/colosseum/start-stage/v2": [
+      "<StartBattleRoutine>d__51.MoveNext"
+    ],
+    "/content-book/kamazon-red-dot": [
+      "<Oak-IScene-Load>d__90.MoveNext"
+    ],
+    "/content-book/recommend": [
+      "<Load>d__5.MoveNext"
+    ],
+    "/content-book/unexplored-expedition-red-dot": [
+      "<Oak-IScene-Load>d__90.MoveNext"
+    ],
+    "/coop-expedition/animate": [
+      "Oak.UI.CoopExpeditionMatching.SendDirection",
+      "Oak.UI.CoopExpeditionMatching.SendEmoji"
+    ],
+    "/coop-expedition/apply-slots": [
+      "Oak.UI.CoopExpeditionPresetPopup.<OnClickCloseButton>b__62_0",
+      "Oak.UI.CoopExpeditionPresetPopup.OnClickConfirmButton",
+      "Oak.UI.CoopExpeditionPresetPopup.OnClickSaveButton"
+    ],
+    "/coop-expedition/cancel-matching": [],
+    "/coop-expedition/chat": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/coop-expedition/create": [
+      "<CreateRoom>d__10.MoveNext",
+      "Oak.UI.CoopExpeditionEnterStagePopup.CreateRoom"
+    ],
+    "/coop-expedition/end-stage": [
+      "Oak.CoopExpeditionApiRequester.SendEndStage"
+    ],
+    "/coop-expedition/enter": [
+      "<Load>d__55.MoveNext",
+      "<MetalSmithShortCut>d__60.MoveNext",
+      "<Oak-IScene-Load>d__41.MoveNext",
+      "<RefreshWeeklyUI>d__114.MoveNext"
+    ],
+    "/coop-expedition/get-room-list": [
+      "<GetRoomList>d__57.MoveNext"
+    ],
+    "/coop-expedition/get-stage-id-by-room-id": [
+      "<GetStageIdByRoomId>d__125.MoveNext",
+      "Oak.CoopExpeditionClient.SendJoinRoom"
+    ],
+    "/coop-expedition/get-stage-rankings": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__24.MoveNext"
+    ],
+    "/coop-expedition/give-like": [
+      "<LikeProcess>d__65.MoveNext"
+    ],
+    "/coop-expedition/join": [
+      "Oak.CoopExpeditionClient.SendJoinRoom"
+    ],
+    "/coop-expedition/kick": [
+      "<>c__DisplayClass39_0.<OnKickButtonClick>b__0"
+    ],
+    "/coop-expedition/leave": [
+      "Oak.CoopGameMode.SendTrollLeaveNotReportCase",
+      "Oak.CoopMatchingMinimize.ExitMatchingRoomByApi",
+      "Oak.UI.CoopExpeditionMatching.OnBackButtonClick",
+      "Oak.UI.CoopExpeditionMatching.OnCoopRoom",
+      "Oak.UI.CoopExpeditionMatchingUserState.OnReadyButtonClick",
+      "Oak.UI.CoopExpeditionQuickMatching.OnBackButtonClick",
+      "Oak.UI.CoopExpeditionQuickMatching.Update"
+    ],
+    "/coop-expedition/mark-narrative": [
+      "<OnNarrativeEndedRoutine>d__3.MoveNext"
+    ],
+    "/coop-expedition/open-bonus-treasure": [
+      "<ClaimTreasureRoutine>d__45.MoveNext"
+    ],
+    "/coop-expedition/pass/claim-all": [],
+    "/coop-expedition/pass/claim-mission": [],
+    "/coop-expedition/pass/claim-mission-all": [],
+    "/coop-expedition/pass/claim-one": [],
+    "/coop-expedition/pass/skip-level": [],
+    "/coop-expedition/rechallenge": [
+      "<ResumeRoutine>d__68.MoveNext"
+    ],
+    "/coop-expedition/request-matching": [
+      "<CreateRoom>d__10.MoveNext",
+      "<ResumeRoutine>d__68.MoveNext",
+      "Oak.CoopExpeditionWorldMapMenuUI.OnClickRandomEnter",
+      "Oak.UI.CoopExpeditionEnterStagePopup.RequestMatching"
+    ],
+    "/coop-expedition/save-troll": [
+      "Oak.CoopGameMode.OnCoopTrollingDetected"
+    ],
+    "/coop-expedition/select-character": [
+      "Oak.UI.CoopExpeditionSelectPresetPopup.OnPresetSelected"
+    ],
+    "/coop-expedition/select-stage": [
+      "Oak.UI.CoopExpeditionMatchingStageInfoPopup.OnStageChangeButtonClick"
+    ],
+    "/coop-expedition/set-private-room": [
+      "<>c__DisplayClass79_0.<OnHostButtonClick>b__0"
+    ],
+    "/coop-expedition/set-ready": [
+      "<PrivateRoomStartInternal>d__88.MoveNext",
+      "Oak.CoopMatchingMinimize.Update",
+      "Oak.UI.CoopExpeditionMatchingUserState.OnReadyButtonClick",
+      "Oak.UI.CoopExpeditionMatchingUserState.OnReadyCancelButtonClick",
+      "Oak.UI.CoopExpeditionQuickMatching.Update"
+    ],
+    "/coop-expedition/set-recruiting": [
+      "<>c__DisplayClass79_0.<OnHostButtonClick>b__1",
+      "Oak.UI.CoopExpeditionMatching.OnHostButtonClick"
+    ],
+    "/coop-expedition/start-stage": [
+      "Oak.CoopExpeditionApiRequester.SendStartStage"
+    ],
+    "/deathmatch/cancel-matching": [
+      "DeathMatchHandler.SendCancelMatching",
+      "Oak.CoopMatchingMinimize.ExitMatchingRoomByApi"
+    ],
+    "/deathmatch/create": [],
+    "/deathmatch/end-stage/v2": [
+      "Oak.DeathMatchApiRequester.SendEndStage"
+    ],
+    "/deathmatch/enter": [
+      "DeathMatchHandler.SendEnterPacket"
+    ],
+    "/deathmatch/get-my-ranking": [
+      "<Oak-IScene-Load>d__36.MoveNext",
+      "<UpdateMyRanking>d__3.MoveNext"
+    ],
+    "/deathmatch/get-rankings": [
+      "<RequestGlobalRanking>d__31.MoveNext"
+    ],
+    "/deathmatch/join": [],
+    "/deathmatch/leave": [],
+    "/deathmatch/prepare-stage": [
+      "Oak.DeathMatchMatchingTester.OnCoopDataPushedEvent",
+      "Oak.UI.CoopMain.OnCoopDataPushedEvent"
+    ],
+    "/deathmatch/request-matching": [
+      "DeathMatchHandler.<SendRequestMatching>b__14_0",
+      "Oak.DeathMatchBotMatchingTester.OnGUI",
+      "Oak.DeathMatchBotMatchingTester.OnStartMatching",
+      "Oak.GuildWarTester.OnStartMatching"
+    ],
+    "/deathmatch/save-troll": [
+      "Oak.CoopGameMode.OnCoopTrollingDetected"
+    ],
+    "/deathmatch/select-characters": [],
+    "/deathmatch/set-ready": [],
+    "/deathmatch/set-team": [
+      "Oak.DeathMatchMatchingTester.DrawTeam",
+      "Oak.DeathMatchMatchingTester.OnCoopRoom",
+      "Oak.DeathMatchMatchingTester.OnSetTeam"
+    ],
+    "/deathmatch/start-stage": [
+      "Oak.DeathMatchApiRequester.SendStartStage"
+    ],
+    "/escape/cancel-matching": [],
+    "/escape/chat": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/escape/claim-extreme-open-reward": [],
+    "/escape/end-stage/v2": [
+      "Oak.RaidApiRequester.SendRaidEndStage"
+    ],
+    "/escape/enter": [],
+    "/escape/kick": [],
+    "/escape/request-create": [],
+    "/escape/request-join": [],
+    "/escape/request-matching": [],
+    "/escape/save-troll": [
+      "Oak.CoopGameMode.OnCoopTrollingDetected"
+    ],
+    "/escape/select-characters": [],
+    "/escape/set-private-room": [],
+    "/escape/set-ready": [],
+    "/escape/start-stage": [
+      "Oak.RaidApiRequester.SendRaidStartStage"
+    ],
+    "/exchange/boss-rush-token": [
+      "<ExchangeBossRushToken>d__101.MoveNext"
+    ],
+    "/exchange/evolve-stones": [
+      "<ExchangeLegacyEvolveStones>d__2.MoveNext"
+    ],
+    "/exchange/hero-ascend-ticket": [
+      "<ExchangeHeroAscendTicket>d__102.MoveNext",
+      "<ExchangeHeroAscendTicket>d__69.MoveNext"
+    ],
+    "/exchange/kamazon-land": [
+      "<ExchangeKamazonLand>d__100.MoveNext"
+    ],
+    "/exchange/material": [
+      "<ExchangeLegacyMaterials>d__4.MoveNext",
+      "<SendAwakenStoneExchangeRoutine>d__59.MoveNext"
+    ],
+    "/exchange/merch": [],
+    "/exchange/rogue-chess": [
+      "<ExchangeExpiredCoin>d__107.MoveNext",
+      "<ExchangeExpiredRogueChessCoin>d__99.MoveNext"
+    ],
+    "/expedition/beat-monsters": [
+      "Oak.StageRequestBufferingManager.ExpeditionFlushMonsters"
+    ],
+    "/expedition/claim-district-reward": [
+      "<ClaimSubAreaReward>d__43.MoveNext"
+    ],
+    "/expedition/claim-special-collectibles-play-rewards": [
+      "Oak.UI.ExpeditionNoteDocumentaryMenu.ClaimPlayRewardProcess"
+    ],
+    "/expedition/clear-stage/v2": [
+      "<ClearHiddenStage>d__89.MoveNext",
+      "<SendResult>d__88.MoveNext"
+    ],
+    "/expedition/end-stage": [
+      "<EndStage>d__54.MoveNext"
+    ],
+    "/expedition/enter": [
+      "<SendApiEnterExpedition>d__33.MoveNext"
+    ],
+    "/expedition/get-stage-rankings": [
+      "<SetUI>d__26.MoveNext"
+    ],
+    "/expedition/get-today-max-score": [
+      "<GetExpeditionTodayMaxScore>d__35.MoveNext"
+    ],
+    "/expedition/interact-collectibles": [
+      "ExpeditionCollectibleGotCrashEventHandler.Oak.FloatingItemBehaviour.IGotCrashEventHandler.HandleEvent"
+    ],
+    "/expedition/interact-special-collectibles": [
+      "ExpeditionCollectibleGotCrashEventHandler.Oak.FloatingItemBehaviour.IGotCrashEventHandler.HandleEvent"
+    ],
+    "/expedition/open-stage": [
+      "<ClearHiddenEventRoutine>d__53.MoveNext"
+    ],
+    "/expedition/start-stage": [
+      "<BeforeLoad>d__44.MoveNext"
+    ],
+    "/expedition/upgrade": [
+      "<ExpeditionGradeUp>d__13.MoveNext"
+    ],
+    "/festival-pass/check-not-redeemable": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__26.MoveNext"
+    ],
+    "/festival-pass/claim-all": [
+      "Oak.UI.FestivalPass.OnClickClaimAllReward"
+    ],
+    "/festival-pass/claim-missions": [
+      "Oak.FestivalPassMissionSpec.ClaimMission",
+      "Oak.UI.FestivalPass.OnClickClaimAllMission"
+    ],
+    "/festival-pass/enter": [
+      "<Oak-IScene-Load>d__58.MoveNext",
+      "Oak.UI.FestivalPass.EnterAndRefreshMission"
+    ],
+    "/festival-pass/redeem-point-rewards": [
+      "<PurchaseItemRoutine>d__14.MoveNext"
+    ],
+    "/friend2/accept": [
+      "<SendReceiveRequest>d__15.MoveNext"
+    ],
+    "/friend2/allow-request": [
+      "<SaveFriendRequestRoutine>d__89.MoveNext"
+    ],
+    "/friend2/check-friend": [
+      "<RefreshFriendInfo>d__87.MoveNext"
+    ],
+    "/friend2/enter": [
+      "<UpdateFriendDict>d__39.MoveNext"
+    ],
+    "/friend2/has-changes": [
+      "<RefreshOfflineFriendData>d__88.MoveNext"
+    ],
+    "/friend2/invite-coop": [
+      "<SendInviteApi>d__57.MoveNext"
+    ],
+    "/friend2/presence": [
+      "<OnlineRefresh>d__44.MoveNext"
+    ],
+    "/friend2/receive-gift": [
+      "Oak.UI.FriendMainFriendUserItemGiftComponent.OnClickReceiveButton"
+    ],
+    "/friend2/receive-send-gift": [
+      "Oak.UI.FriendMainMyFriendMenu.OnClickReceiveAndSendAllButton"
+    ],
+    "/friend2/recommend": [
+      "<UpdateLatelyFriends>d__42.MoveNext"
+    ],
+    "/friend2/remove": [
+      "<OnCancelRequestRoutine>d__17.MoveNext",
+      "<SendDeclineRequest>d__16.MoveNext",
+      "Oak.UI.FriendMainPopup.<OnClickDelete>b__51_0"
+    ],
+    "/friend2/request": [
+      "<FriendRequestEnumerator>d__86.MoveNext"
+    ],
+    "/friend2/search": [
+      "<SearchRoutine>d__24.MoveNext"
+    ],
+    "/friend2/send-gift": [
+      "Oak.UI.FriendMainFriendUserItemGiftComponent.OnClickSendButton"
+    ],
+    "/friend2/set-checked": [
+      "<Oak-IScene-Load>d__43.MoveNext",
+      "Oak.UI.FriendMainMyFriendMenu.SetFriendInfos"
+    ],
+    "/friend2/visit-farm": [
+      "<BeforeLoad>d__6.MoveNext",
+      "<UpdateBridgeHost>d__28.MoveNext"
+    ],
+    "/friend2/visit-pasture": [],
+    "/friendly-arena/apply-preset-change": [
+      "Oak.UI.CoopFriendlyArenaRoom.SendRefreshPreset"
+    ],
+    "/friendly-arena/cancel-matching": [
+      "Oak.UI.CoopFriendlyMain.OnCancelButtonClick"
+    ],
+    "/friendly-arena/chat": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/friendly-arena/create": [
+      "Oak.UI.CoopFriendlyCreateRoomPopup.OnClickCreateRoom"
+    ],
+    "/friendly-arena/end-stage": [
+      "Oak.ArenaApiRequester.SendEndStage"
+    ],
+    "/friendly-arena/join": [
+      "Oak.UI.CoopFriendlyMain.FriendlyJoinRoom",
+      "Oak.UI.CoopFriendlyMain.OnCodeInCallBack"
+    ],
+    "/friendly-arena/kick": [],
+    "/friendly-arena/leave": [
+      "<CoopToPrevSceneRoutine>d__135.MoveNext",
+      "Oak.CoopGameMode.SendTrollLeaveNotReportCase",
+      "Oak.UI.CoopFriendlyArenaRoom.ForceLeave",
+      "Oak.UI.CoopFriendlyArenaRoom.OnLeaveButtonClick"
+    ],
+    "/friendly-arena/request-matching": [
+      "Oak.UI.CoopFriendlyMain.<OnMatchingButton>b__83_2"
+    ],
+    "/friendly-arena/select-character-orders": [
+      "Oak.UI.CoopFriendlyArenaRoom.CharacterSelect"
+    ],
+    "/friendly-arena/select-host": [],
+    "/friendly-arena/select-mode": [
+      "Oak.UI.CoopFriendlyArenaRoom.ConfirmModeSelect"
+    ],
+    "/friendly-arena/select-stage": [
+      "Oak.UI.CoopFriendlyArenaRoom.ConfirmMapSelect"
+    ],
+    "/friendly-arena/set-observer": [
+      "Oak.UI.CoopFriendlyArenaRoom.OnClickAttendObserver",
+      "Oak.UI.CoopFriendlyArenaRoom.OnClickAttendPlayer"
+    ],
+    "/friendly-arena/set-ready": [
+      "Oak.UI.CoopFriendlyArenaRoom.ReadyCancelRoutine",
+      "Oak.UI.CoopFriendlyArenaRoom.ReadyRoutine"
+    ],
+    "/friendly-arena/start-stage": [
+      "Oak.ArenaApiRequester.SendStartStage"
+    ],
+    "/friendly-deathmatch/apply-preset-change": [
+      "Oak.UI.CoopFriendlyDeathMatchRoom.SendRefreshPreset"
+    ],
+    "/friendly-deathmatch/cancel-matching": [
+      "Oak.UI.CoopFriendlyMain.OnCancelButtonClick"
+    ],
+    "/friendly-deathmatch/chat": [
+      "Oak.UI.ChattingMode.OnSubmit"
+    ],
+    "/friendly-deathmatch/create": [
+      "Oak.DeathMatchMatchingTester.OnCreateRoom",
+      "Oak.UI.CoopFriendlyCreateRoomPopup.OnClickCreateRoom"
+    ],
+    "/friendly-deathmatch/end-stage": [
+      "Oak.DeathMatchApiRequester.SendEndStage"
+    ],
+    "/friendly-deathmatch/join": [
+      "Oak.DeathMatchMatchingTester.OnJoinRoom",
+      "Oak.UI.CoopFriendlyMain.FriendlyJoinRoom",
+      "Oak.UI.CoopFriendlyMain.OnCodeInCallBack"
+    ],
+    "/friendly-deathmatch/leave": [
+      "<CoopToPrevSceneRoutine>d__135.MoveNext",
+      "Oak.CoopGameMode.SendTrollLeaveNotReportCase",
+      "Oak.DeathMatchMatchingTester.DrawReadyLeave",
+      "Oak.DeathMatchMatchingTester.JoinOrCreate",
+      "Oak.DeathMatchMatchingTester.OnLeave",
+      "Oak.UI.CoopFriendlyDeathMatchRoom.ForceLeave",
+      "Oak.UI.CoopFriendlyDeathMatchRoom.OnLeaveButtonClick"
+    ],
+    "/friendly-deathmatch/request-matching": [
+      "Oak.UI.CoopFriendlyMain.<OnMatchingButton>b__83_1"
+    ],
+    "/friendly-deathmatch/select-character-orders": [
+      "Oak.UI.CoopFriendlyDeathMatchRoom.OnChangeCharacter"
+    ],
+    "/friendly-deathmatch/select-host": [],
+    "/friendly-deathmatch/select-mode": [
+      "Oak.UI.CoopFriendlyDeathMatchRoom.ConfirmModeSelect"
+    ],
+    "/friendly-deathmatch/select-stage": [
+      "Oak.DeathMatchMatchingTester.DrawSelectStage",
+      "Oak.UI.CoopFriendlyDeathMatchRoom.ConfirmMapSelect"
+    ],
+    "/friendly-deathmatch/set-observer": [
+      "Oak.UI.CoopFriendlyDeathMatchRoom.OnChangeTeamClick",
+      "Oak.UI.CoopFriendlyDeathMatchRoom.OnToObserverClick"
+    ],
+    "/friendly-deathmatch/set-ready": [
+      "Oak.DeathMatchMatchingTester.OnReady",
+      "Oak.UI.CoopFriendlyDeathMatchRoom.SendReadyApi"
+    ],
+    "/friendly-deathmatch/set-team": [
+      "<CheckAndSetTeamRoutine>d__84.MoveNext",
+      "Oak.UI.CoopFriendlyDeathMatchRoom.OnChangeTeamClick"
+    ],
+    "/friendly-deathmatch/start-stage": [
+      "Oak.DeathMatchApiRequester.SendStartStage"
+    ],
+    "/garage/add-loss-time": [
+      "Oak.GarageSystem.OnTimerResumeEvent"
+    ],
+    "/garage/clear-stage": [
+      "<ClearStageRoutine>d__48.MoveNext"
+    ],
+    "/garage/end-stage": [
+      "<ExitGarageStageRoutine>d__175.MoveNext",
+      "<NextGarageStageRoutine>d__164.MoveNext",
+      "<RestartGarageStageRoutine>d__150.MoveNext"
+    ],
+    "/garage/open-stage": [
+      "<Init>d__40.MoveNext"
+    ],
+    "/garage/reset-playcount": [
+      "<RechargeCountRoutine>d__13.MoveNext",
+      "<RechargeCountRoutine>d__95.MoveNext",
+      "<RestartGarageStage>d__92.MoveNext"
+    ],
+    "/garage/start-stage": [
+      "<LaunchRoutine>d__23.MoveNext"
+    ],
+    "/garage/sweep-stage": [
+      "Oak.UI.GarageAutoCombatPopup.SendSweepStage"
+    ],
+    "/guardian-pass/claim-all": [
+      "Oak.UI.GuardianPass.OnClickClaimAllReward"
+    ],
+    "/guardian-pass/claim-missions": [
+      "Oak.GuardianPassMissionSpec.ClaimMission",
+      "Oak.UI.GuardianPass.OnClickClaimAllMission"
+    ],
+    "/guardian-pass/enter": [
+      "<Oak-IScene-Load>d__66.MoveNext",
+      "Oak.UI.GuardianPass.EnterAndRefreshMission"
+    ],
+    "/guardian-pass/skip-level": [
+      "<>c__DisplayClass96_0.<RequestExpSkip>g__Request|1"
+    ],
+    "/guild-arcade/end-stage": [
+      "<EndRoutine>d__6.MoveNext",
+      "<OnGameSelectClickRoutine>d__48.MoveNext"
+    ],
+    "/guild-arcade/enter": [
+      "Oak.GuildArcadeRanking.OnRefresh"
+    ],
+    "/guild-arcade/start-stage": [
+      "<BeforeLoad>d__1.MoveNext"
+    ],
+    "/guild-castle/accept-or-decline-duel": [
+      "Oak.GuildCastleStage.AcceptDuel",
+      "Oak.GuildCastleStage.DeclineDuel"
+    ],
+    "/guild-castle/allocate-entity-id": [
+      "<GuildCastleResolver>d__24.MoveNext"
+    ],
+    "/guild-castle/broadcast": [
+      "Oak.CommandDispatcher.FlushCommandPipeline"
+    ],
+    "/guild-castle/challenge-to-duel": [
+      "Oak.GuildCastleStage.ChallengeToDuel"
+    ],
+    "/guild-castle/enter": [
+      "<BeforeLoad>d__41.MoveNext",
+      "Oak.GuildCastleStage.OnConnected"
+    ],
+    "/guild-castle/finish-duel": [
+      "<StartDuel>d__102.MoveNext",
+      "Oak.GuildCastleStage.OnHpChange"
+    ],
+    "/guild-castle/finish-scarecrow/v3": [
+      "Oak.GuildCastleStage.FinishScarecrowGame"
+    ],
+    "/guild-castle/get-scarecrow-guild-rankings": [
+      "Oak.ScarecrowGuildRanking.OnRefresh"
+    ],
+    "/guild-castle/get-scarecrow-individual-rankings": [
+      "Oak.ScarecrowIndividualRanking.OnRefresh"
+    ],
+    "/guild-castle/leave": [
+      "<BeforeFinish>d__50.MoveNext"
+    ],
+    "/guild-castle/send": [
+      "Oak.CommandDispatcher.FlushCommandPipeline"
+    ],
+    "/guild-castle/start-scarecrow/v2": [
+      "Oak.GuildCastleStage.StartScarecrowGame"
+    ],
+    "/guild-meteor/claim-pickaxe": [
+      "Oak.EventMission.ClaimGuildMeteorMissions"
+    ],
+    "/guild-meteor/enter": [
+      "<Oak-IScene-Load>d__32.MoveNext"
+    ],
+    "/guild-meteor/excavate": [
+      "<ExcavationRoutine>d__106.MoveNext"
+    ],
+    "/guild-meteor/refresh": [
+      "<GuildMeteorRefresh>d__18.MoveNext"
+    ],
+    "/guild-punchking/buy-items": [
+      "<BuyItemRoutine>d__87.MoveNext"
+    ],
+    "/guild-punchking/claim-all-point-rewards": [
+      "<ClaimAllPointRewardRoutine>d__86.MoveNext"
+    ],
+    "/guild-punchking/claim-point-rewards": [
+      "<ClaimPointRewardRoutine>d__85.MoveNext"
+    ],
+    "/guild-punchking/end-stage": [
+      "<GuildPunchKingToLobbyRoutine>d__120.MoveNext",
+      "<RestartPunchKingStageRoutine>d__124.MoveNext",
+      "<SendEndStageApi>d__31.MoveNext"
+    ],
+    "/guild-punchking/enter": [
+      "<EnterGuildPunchKingLobby>d__78.MoveNext"
+    ],
+    "/guild-punchking/get-guild-rankings": [
+      "<GuildRankingRefresh>d__80.MoveNext"
+    ],
+    "/guild-punchking/get-member-rankings": [
+      "<MemberRankingRefresh>d__84.MoveNext"
+    ],
+    "/guild-punchking/get-user-rankings": [
+      "<IndividualRankingRefresh>d__82.MoveNext"
+    ],
+    "/guild-punchking/set-message": [
+      "<RegisterCommentRoutine>d__35.MoveNext"
+    ],
+    "/guild-punchking/start-stage": [
+      "<RestartPunchKingStageRoutine>d__124.MoveNext",
+      "<StartStageRoutine>d__29.MoveNext"
+    ],
+    "/guild-raid2/abandon-stage": [],
+    "/guild-raid2/claim-season-rewards": [
+      "<ClaimRaid2SeasonRewards>d__62.MoveNext",
+      "<ClaimRaid2SeasonRewards>d__87.MoveNext"
+    ],
+    "/guild-raid2/end-stage": [
+      "<EndRoutine>d__43.MoveNext"
+    ],
+    "/guild-raid2/enter": [
+      "<EnterGuildRaidLobby>d__42.MoveNext"
+    ],
+    "/guild-raid2/get-battle-infos": [
+      "<UpdateScrollContentRoutine>d__36.MoveNext"
+    ],
+    "/guild-raid2/get-battle-records/boss": [
+      "<RequestRecordData>d__8.MoveNext"
+    ],
+    "/guild-raid2/get-battle-records/latest": [
+      "<OpenRaidLog>d__47.MoveNext"
+    ],
+    "/guild-raid2/get-battle-records/member": [
+      "<SetUIRoutine>d__26.MoveNext"
+    ],
+    "/guild-raid2/get-battle-status": [
+      "<OpenRaidLog>d__47.MoveNext"
+    ],
+    "/guild-raid2/get-guild-rankings": [
+      "Oak.GuildRaid2Ranking.OnRefresh"
+    ],
+    "/guild-raid2/get-member-rankings": [
+      "Oak.GuildRaid2MemberRanking.OnRefresh"
+    ],
+    "/guild-raid2/reset": [
+      "<GuildCastleRaid2EnterRoutine>d__45.MoveNext",
+      "<GuildRaid2EnterRoutine>d__61.MoveNext"
+    ],
+    "/guild-raid2/start-stage": [
+      "<StartStageRoutine>d__45.MoveNext"
+    ],
+    "/guild-raid2/update-status": [
+      "<UpdateBossState>d__48.MoveNext"
+    ],
+    "/guild-war/abandon-stage": [
+      "<SendGuildWarAbandonStageRoutine>d__97.MoveNext"
+    ],
+    "/guild-war/buy-items": [
+      "<BuyItemRoutine>d__89.MoveNext"
+    ],
+    "/guild-war/claim-rewards": [
+      "<ShowPhaseRewardNotice>d__100.MoveNext"
+    ],
+    "/guild-war/end-coop-stage/v2": [
+      "<EndRoutine>d__94.MoveNext"
+    ],
+    "/guild-war/end-multi-stage/v2": [
+      "<EndRoutine>d__94.MoveNext"
+    ],
+    "/guild-war/end-single-stage": [
+      "<EndRoutine>d__94.MoveNext"
+    ],
+    "/guild-war/enter": [
+      "<SendGuildWarEnter>d__105.MoveNext"
+    ],
+    "/guild-war/get-all-castle-simple-infos": [
+      "<LoadCastleSimpleInfo>d__71.MoveNext"
+    ],
+    "/guild-war/get-battle-records": [
+      "<SyncBattleRecordsInfoRoutine>d__82.MoveNext"
+    ],
+    "/guild-war/get-castle-detail-info": [
+      "<LoadCastleDetailInfo>d__66.MoveNext",
+      "<OnStagePlayedRoutine>d__125.MoveNext",
+      "<RefreshGuildWarInfoRoutine>d__92.MoveNext"
+    ],
+    "/guild-war/get-guild-coin-ranking": [
+      "<SendGuildWarGetGuildCoinRanking>d__84.MoveNext"
+    ],
+    "/guild-war/get-member-battle-records": [
+      "<SetUIRoutine>d__26.MoveNext"
+    ],
+    "/guild-war/get-ranking": [
+      "<SyncRankingInfoRoutine>d__80.MoveNext"
+    ],
+    "/guild-war/give-up-castle": [
+      "<GiveUpCastleRoutine>d__93.MoveNext"
+    ],
+    "/guild-war/marking-castle": [
+      "<SendCastleMarkingApiRoutine>d__91.MoveNext"
+    ],
+    "/guild-war/start-coop-stage": [
+      "<StartCoopStageRoutine>d__25.MoveNext"
+    ],
+    "/guild-war/start-multi-stage": [
+      "<StartMultiStageRoutine>d__26.MoveNext"
+    ],
+    "/guild-war/start-single-stage": [
+      "<StartStageRoutine>d__83.MoveNext"
+    ],
+    "/guild-war/upgrade-defense": [
+      "<BuyUpgradeDefense>d__40.MoveNext"
+    ],
+    "/guild-war/upgrade-offense": [
+      "<BuyUpgradeAttack>d__90.MoveNext"
+    ],
+    "/guild/accept-applicant": [
+      "Oak.UI.GuildDetail.SendApplicantAccept",
+      "Oak.UI.GuildMemberInfoListPopup.SendApplicantAccept"
+    ],
+    "/guild/accept-invite": [
+      "<JoinGuildRoutine>d__35.MoveNext"
+    ],
+    "/guild/cancel-request-join": [
+      "<CancelRequestJoinGuildRoutine>d__34.MoveNext",
+      "Oak.UI.GuildCardPopUp.<OnClickGuildLeaveButton>b__78_0",
+      "Oak.UI.GuildDetail.<OnLeaveButtonClick>b__50_0"
+    ],
+    "/guild/change-information": [
+      "<RefreshGuildInformation>d__96.MoveNext"
+    ],
+    "/guild/change-member-type": [
+      "Oak.UI.GuildMemberManagementPop.<OnDismissSubMasterButtonClick>b__24_0",
+      "Oak.UI.GuildMemberManagementPop.<OnMasterDelegateButtonClick>b__22_0",
+      "Oak.UI.GuildMemberManagementPop.<OnNominateSubMasterButtonClick>b__23_0",
+      "Oak.UI.GuildMemberPopup.<OnDismissSubMasterButtonClick>b__36_0",
+      "Oak.UI.GuildMemberPopup.<OnMasterDelegateButtonClick>b__34_0",
+      "Oak.UI.GuildMemberPopup.<OnNominateSubMasterButtonClick>b__35_0"
+    ],
+    "/guild/change-notice": [
+      "Oak.UI.GuildNoticePopupLegacy.OnClickConfirmDeleteNotice",
+      "Oak.UI.GuildNoticePopupLegacy.OnClickMasterConfirmButton"
+    ],
+    "/guild/change-notice/v2": [
+      "Oak.UI.GuildNoticeMasterPopup.OnClickSaveButton"
+    ],
+    "/guild/check-name": [
+      "<GuildNameCheck>d__2.MoveNext"
+    ],
+    "/guild/claim-guild-daily-attendance": [
+      "<SendClaimGuildDailyAttendanceRoutine>d__29.MoveNext",
+      "<SendClaimGuildDailyAttendanceRoutine>d__59.MoveNext"
+    ],
+    "/guild/commit-expelled": [
+      "Oak.GuildClient.ShowExpelledPop"
+    ],
+    "/guild/create": [
+      "Oak.UI.GuildCreatePage.GuildNameCheckSucsses"
+    ],
+    "/guild/decline-applicant": [
+      "Oak.UI.GuildDetail.SendApplicantReject",
+      "Oak.UI.GuildMemberInfoListPopup.SendApplicantReject"
+    ],
+    "/guild/decline-invite": [
+      "<DeclineInviteRoutine>d__36.MoveNext"
+    ],
+    "/guild/disband": [
+      "Oak.UI.GuildCardPopUp.<OnClickGuildLeaveButton>b__78_2",
+      "Oak.UI.GuildDetail.<OnLeaveButtonClick>b__50_2"
+    ],
+    "/guild/expel-member": [
+      "<RefreshExpelGuildMember>d__98.MoveNext"
+    ],
+    "/guild/get-guild-name": [
+      "<ProcessAsync>d__9.MoveNext"
+    ],
+    "/guild/get-guild-profile-card": [
+      "<SendGuildInfoApi>d__51.MoveNext"
+    ],
+    "/guild/get-guild-summary": [
+      "Oak.GuildClient.RefreshGuildSummary"
+    ],
+    "/guild/get-invite-list": [
+      "<RefreshInviteList>d__94.MoveNext"
+    ],
+    "/guild/get-join-suggestion-list/v2": [
+      "<RefreshSuggestionGuilds>d__91.MoveNext"
+    ],
+    "/guild/get-my-guild": [
+      "Oak.GuildClient.RefreshMyGuild"
+    ],
+    "/guild/get-online-member-list": [
+      "<RefreshOnlineUser>d__89.MoveNext"
+    ],
+    "/guild/invite-coop": [
+      "<SendInviteApi>d__57.MoveNext"
+    ],
+    "/guild/leave": [
+      "Oak.UI.GuildCardPopUp.<OnClickGuildLeaveButton>b__78_4",
+      "Oak.UI.GuildDetail.<OnLeaveButtonClick>b__50_4"
+    ],
+    "/guild/list-item-request": [
+      "<RefreshEvostoneRequestStatus>d__87.MoveNext"
+    ],
+    "/guild/receive-item": [
+      "<ClaimAllRoutine>d__59.MoveNext"
+    ],
+    "/guild/red-dot": [
+      "<Oak-IScene-Load>d__36.MoveNext",
+      "<Oak-UI-IUIOverlay-CloseAnimation>d__21.MoveNext",
+      "<Oak-UI-IUIOverlay-CloseAnimation>d__22.MoveNext"
+    ],
+    "/guild/rename": [
+      "<GuildNameChangeRoutine>d__29.MoveNext"
+    ],
+    "/guild/request-invite": [
+      "Oak.UI.SelectedInviteUserInfo.OnInviteGuild"
+    ],
+    "/guild/request-item": [
+      "<SendRequestRoutine>d__47.MoveNext"
+    ],
+    "/guild/request-join/v2": [
+      "<JoinGuildRoutine>d__35.MoveNext",
+      "<JoinGuildRoutine>d__8.MoveNext"
+    ],
+    "/guild/search": [
+      "Oak.UI.GuildSearchView.OnSearchSubmit"
+    ],
+    "/guild/search-invitee": [],
+    "/guild/search-invitee-hashtag": [
+      "Oak.UI.GuildInviteUserSearchView.OnSearchSubmit"
+    ],
+    "/guild/send-item": [
+      "<AidRoutine>d__16.MoveNext"
+    ],
+    "/heavenhold/basecamp/change-party": [
+      "<UpdateParties>d__80.MoveNext",
+      "Oak.UI.GuardianBaseCampPartyItem.UpdatePartyInfo"
+    ],
+    "/heavenhold/basecamp/unlock-party": [
+      "Oak.UI.GuardianBaseCampPartyItem.OnClickUnlock"
+    ],
+    "/heavenhold/enter": [
+      "<RefreshUserHeavenholdData>d__16.MoveNext",
+      "<SelectLobby>d__99.MoveNext"
+    ],
+    "/heavenhold/harvests/all/v2": [
+      "<HarvestAllProcess>d__7.MoveNext",
+      "<HarvestsAllProgress>d__9.MoveNext"
+    ],
+    "/heavenhold/harvests/basecamp": [
+      "<HarvestAllProcess>d__7.MoveNext",
+      "<HarvestGuardianPointProcess>d__70.MoveNext"
+    ],
+    "/heavenhold/harvests/basecamp/ticket": [
+      "<HarvestUseTicket>d__57.MoveNext"
+    ],
+    "/heavenhold/harvests/use-ticket": [
+      "<UseTicketProcess>d__14.MoveNext"
+    ],
+    "/heavenhold/harvests/visitor": [
+      "<HarvestsVisitorProcess>d__11.MoveNext"
+    ],
+    "/heavenhold/recv-gift": [
+      "<OpenPresentProcess>d__13.MoveNext"
+    ],
+    "/heavenhold/remove": [
+      "<RemoveObjectProcess>d__1.MoveNext"
+    ],
+    "/heavenhold/swap-building": [
+      "<MoveBuildingProcess>d__25.MoveNext"
+    ],
+    "/heavenhold/unlock-portal": [
+      "<UnlockPortalProcess>d__20.MoveNext"
+    ],
+    "/heavenhold/upgrade-building": [
+      "<UpgradeBuildingProcess>d__3.MoveNext"
+    ],
+    "/heavenhold/upgrade-cancel": [
+      "<UpgradeCancelProcess>d__5.MoveNext"
+    ],
+    "/heavenhold/upgrade-complete": [
+      "<UpgradeCompleteProcess>d__7.MoveNext"
+    ],
+    "/heavenhold/upgrade-portal": [
+      "<<ShowGuardianBaseCampUpgradeTheatre>g__UpgradeRoutine|0>d.MoveNext"
+    ],
+    "/heavenholdfarm/catch-fish": [
+      "Oak.HeavenHoldFarmFishingManager.SendCatchFish"
+    ],
+    "/heavenholdfarm/change-aquarium-theme": [
+      "<ThemeChangeRoutine>d__29.MoveNext"
+    ],
+    "/heavenholdfarm/change-building": [
+      "<CheckBuildingUpgrade>d__12.MoveNext",
+      "<ShowBuildingChangePopupProcess>d__24.MoveNext"
+    ],
+    "/heavenholdfarm/change-state": [],
+    "/heavenholdfarm/collection-all": [
+      "<Load>d__20.MoveNext"
+    ],
+    "/heavenholdfarm/collection-claim-fishes": [
+      "<ClaimMaxRewardRoutine>d__60.MoveNext",
+      "<ClaimNewItem>d__58.MoveNext"
+    ],
+    "/heavenholdfarm/collection-updated": [
+      "<LoadOnlyRewardables>d__19.MoveNext"
+    ],
+    "/heavenholdfarm/craft-mysterypot-recipe": [
+      "<CraftProcess>d__34.MoveNext"
+    ],
+    "/heavenholdfarm/create-building": [
+      "Oak.HeavenHoldFarmBuildingManager.RequestBuildStart"
+    ],
+    "/heavenholdfarm/dispose-fish": [
+      "<SendFishRelease>d__44.MoveNext",
+      "<SendFishSell>d__43.MoveNext"
+    ],
+    "/heavenholdfarm/enter": [
+      "<BeforeLoad>d__6.MoveNext",
+      "<Oak-IScene-Load>d__33.MoveNext"
+    ],
+    "/heavenholdfarm/evolve-material": [
+      "<EvolveFarmMaterialProcess>d__52.MoveNext"
+    ],
+    "/heavenholdfarm/harvest": [
+      "Oak.HeavenHoldFarmGardenManager.FlushHarvest"
+    ],
+    "/heavenholdfarm/lock-fish": [
+      "<LockButtonRoutine>d__71.MoveNext",
+      "<LockButtonRoutine>d__80.MoveNext"
+    ],
+    "/heavenholdfarm/move-building": [
+      "Oak.HeavenHoldFarmBuildingManager.SendHeavenHoldFarmMoveBuilding",
+      "Oak.HeavenHoldFarmBuildingManager.SendMoveBuilding"
+    ],
+    "/heavenholdfarm/move-fish": [
+      "<PlacingFishRoutine>d__74.MoveNext",
+      "<SendMoveFish>d__15.MoveNext"
+    ],
+    "/heavenholdfarm/move-obstacle-spot": [
+      "Oak.HeavenHoldFarmObstacleManager.SendMoveObstacle"
+    ],
+    "/heavenholdfarm/multi-plant": [
+      "Oak.HeavenHoldFarmGardenManager.PlantMultipleSeeds"
+    ],
+    "/heavenholdfarm/plant": [
+      "Oak.HeavenHoldFarmGardenManager.PlantSeed"
+    ],
+    "/heavenholdfarm/remove-building": [
+      "Oak.HeavenHoldFarmBuildingManager.RemoveHoldBuilding"
+    ],
+    "/heavenholdfarm/remove-obstacle": [
+      "Oak.HeavenHoldFarmObstacleManager.DirectFlush",
+      "Oak.HeavenHoldFarmObstacleManager.FlushRemoveObstacle"
+    ],
+    "/heavenholdfarm/summon-villager": [],
+    "/heavenholdfarm/summon-villager/v2": [
+      "<SendNpcSummonRoutine>d__22.MoveNext"
+    ],
+    "/heavenholdfarm/unlock-fish": [
+      "<>c__DisplayClass71_0.<LockButtonRoutine>b__2",
+      "<>c__DisplayClass80_0.<LockButtonRoutine>b__2"
+    ],
+    "/heavenholdfarm/upgrade-building": [
+      "Oak.HeavenHoldFarmBuildingManager.RequestUpgradeStart"
+    ],
+    "/heavenholdfarm/upgrade-cancel": [],
+    "/heavenholdfarm/upgrade-complete": [
+      "<CheckBuildingUpgrade>d__12.MoveNext",
+      "Oak.HeavenHoldFarmBuildingManager.UpgradeCompleteBuilding"
+    ],
+    "/heavenholdfarm/use-bait": [
+      "Oak.HeavenHoldFarmFishingManager.SendUseBait"
+    ],
+    "/heavenholdfarm/use-blueprint": [
+      "<UseBlueprintAllProcess>d__53.MoveNext"
+    ],
+    "/inbox/check-scheduled-inbox": [
+      "Oak.UserAction.RequestCheckScheduledInboxAsync"
+    ],
+    "/inbox/list": [
+      "Oak.UserAction.RequestInboxAsync"
+    ],
+    "/inbox/open": [
+      "<InBoxOpenRoutine>d__59.MoveNext"
+    ],
+    "/inbox/open-all": [
+      "<AllInboxItemGet>d__45.MoveNext"
+    ],
+    "/inbox/use-kong-coupon": [
+      "Oak.UI.CouponPopup.SendUseCoupon"
+    ],
+    "/item/apply-engrave-options": [
+      "<FinalEngraveRoutine>d__77.MoveNext",
+      "<Request>d__33.MoveNext"
+    ],
+    "/item/apply-options": [
+      "<Request>d__55.MoveNext"
+    ],
+    "/item/apply-relic-options": [
+      "<Request>d__46.MoveNext",
+      "<Request>d__73.MoveNext"
+    ],
+    "/item/attach-jewel": [
+      "<ProcessAttach>d__25.MoveNext"
+    ],
+    "/item/change-engrave-options": [
+      "<ChangeWeaponOptionsProcess>d__49.MoveNext",
+      "<FinalEngraveRoutine>d__77.MoveNext"
+    ],
+    "/item/change-lock-options": [
+      "<SendLockRoutine>d__56.MoveNext",
+      "<SendUnlockRoutine>d__57.MoveNext"
+    ],
+    "/item/change-options": [
+      "<ChangeWeaponOptionsProcess>d__48.MoveNext",
+      "<Retry>d__57.MoveNext"
+    ],
+    "/item/change-relic-options/v2": [
+      "<SendChangeRelicOptions>d__32.MoveNext",
+      "<SendChangeRelicOptions>d__37.MoveNext",
+      "<SendChangeRelicOptions>d__72.MoveNext"
+    ],
+    "/item/compose-gears": [
+      "<ConfirmRoutine>d__34.MoveNext"
+    ],
+    "/item/compose-weapon": [
+      "<Execute>d__64.MoveNext"
+    ],
+    "/item/decompose-jewel": [
+      "<ProcessDecomposition>d__22.MoveNext"
+    ],
+    "/item/decomposition-relic": [
+      "<DecompositionProcess>d__56.MoveNext"
+    ],
+    "/item/detach-jewel": [
+      "<ProcessDetach>d__27.MoveNext"
+    ],
+    "/item/engrave-weapon": [
+      "<EngraveRoutine>d__76.MoveNext"
+    ],
+    "/item/enhance-weapon": [
+      "<Execute>d__65.MoveNext"
+    ],
+    "/item/evolve-material": [
+      "<SendAwakenStoneEvolveRoutine>d__51.MoveNext"
+    ],
+    "/item/evolve-relic": [
+      "<EvolutionProcess>d__33.MoveNext"
+    ],
+    "/item/evolve-weapon-bundle": [
+      "<ExecuteRoutine>d__49.MoveNext"
+    ],
+    "/item/exchange-evolvestone": [
+      "<SendExchangeStones>d__48.MoveNext"
+    ],
+    "/item/exchange-material": [
+      "<ExchangeLegacyMaterials>d__4.MoveNext",
+      "<SendAwakenStoneExchangeRoutine>d__59.MoveNext"
+    ],
+    "/item/expire": [],
+    "/item/extract": [
+      "<SendExtractItems>d__45.MoveNext"
+    ],
+    "/item/inlaid-jewelslot": [
+      "<ProcessInlaid>d__24.MoveNext"
+    ],
+    "/item/limitbreak-weapon/v2": [
+      "<Execute>d__82.MoveNext"
+    ],
+    "/item/lock": [
+      "<Lock>d__0.MoveNext"
+    ],
+    "/item/myth-weapon": [
+      "<MythEvolutionRoutine>d__52.MoveNext"
+    ],
+    "/item/sell": [
+      "<SendSellItems>d__41.MoveNext"
+    ],
+    "/item/unlock": [
+      "<UnLock>d__1.MoveNext"
+    ],
+    "/item/upgrade-jewel": [
+      "<ProcessUpgrade>d__38.MoveNext"
+    ],
+    "/item/upgrade-jewel-from-relic": [
+      "<ProcessUpgrade>d__38.MoveNext"
+    ],
+    "/item/use-jump-ticket": [
+      "<JumpingRoutine>d__41.MoveNext"
+    ],
+    "/item/use-selection-box": [
+      "<UseSelectionBoxProcess>d__44.MoveNext"
+    ],
+    "/kakao/claim-inbox": [
+      "<AllInboxItemGet>d__45.MoveNext",
+      "<InBoxOpenRoutine>d__59.MoveNext"
+    ],
+    "/kakao/log-cash-item": [
+      "Oak.AnalyticsServiceHelper.SendCashItemLogToAPIServer"
+    ],
+    "/kakao/use-coupon": [],
+    "/kamazonland/apply-preset": [],
+    "/kamazonland/apply-set-preset": [],
+    "/kamazonland/buy-gacha": [
+      "Oak.UI.KamazonLandLobby.SendGift"
+    ],
+    "/kamazonland/buy-random-box": [
+      "<OnGachaRoutine>d__44.MoveNext"
+    ],
+    "/kamazonland/buy-shop-item": [
+      "<BuyArtifactRoutine>d__59.MoveNext"
+    ],
+    "/kamazonland/challenge": [
+      "<KamazonLandChallenge>d__49.MoveNext"
+    ],
+    "/kamazonland/choice-special-event": [
+      "<SendSpecialEventChoiceRoutine>d__90.MoveNext"
+    ],
+    "/kamazonland/claim-likeability-reward": [
+      "Oak.UI.KamazonLandLobby.GetNextStepReward"
+    ],
+    "/kamazonland/close-battle": [
+      "<ClearKamazonLandRoutine>d__103.MoveNext",
+      "<CloseBattleRoutine>d__102.MoveNext",
+      "<LootArtifactRoutine>d__45.MoveNext"
+    ],
+    "/kamazonland/close-shop": [
+      "<CloseShopRoutine>d__54.MoveNext"
+    ],
+    "/kamazonland/close-special-event": [
+      "<SendKamazonLandCloseRoutine>d__91.MoveNext"
+    ],
+    "/kamazonland/conclude": [
+      "<ConcludeRoutine>d__110.MoveNext"
+    ],
+    "/kamazonland/end-battle": [
+      "Oak.KamazonLandClient.EndStage"
+    ],
+    "/kamazonland/enter": [
+      "<Oak-IScene-Load>d__76.MoveNext"
+    ],
+    "/kamazonland/get-except-item-spec-ids": [
+      "<GachaPopupRoutine>d__116.MoveNext",
+      "<OnGachaRoutine>d__44.MoveNext"
+    ],
+    "/kamazonland/get-rankings": [
+      "<SetRanking>d__28.MoveNext"
+    ],
+    "/kamazonland/infinitize": [
+      "<ChallengeInfiniteRoutine>d__123.MoveNext"
+    ],
+    "/kamazonland/pick-aids": [
+      "<PickAidProcess>d__45.MoveNext"
+    ],
+    "/kamazonland/save-benefits": [
+      "<OnSaveButtonClickRoutine>d__79.MoveNext"
+    ],
+    "/kamazonland/select-characters": [
+      "Oak.KamazonLandClient.SendSelectCharacters"
+    ],
+    "/kamazonland/start-battle": [
+      "<BeforeLoad>d__3.MoveNext"
+    ],
+    "/kamazonland/start-stage": [
+      "<OpenAndEnterNode>d__60.MoveNext"
+    ],
+    "/kamazonland/sweep": [
+      "Oak.UI.KamazonLandSweepPopup.SendSweepStage"
+    ],
+    "/kamazonland/take-shelter": [
+      "<SendApiTakeShelter>d__45.MoveNext"
+    ],
+    "/knight-training/claim-all": [
+      "Oak.KnightTrainingClient.ClaimMissions",
+      "Oak.KnightTrainingMission.ClaimMissions"
+    ],
+    "/knight-training/claim-world-clear": [
+      "Oak.UI.KnightTrainingProgressRewardItem.OnSendKnightTrainingClaimWorldClear"
+    ],
+    "/knight-training/set-cleared": [
+      "Oak.KnightTrainingClient.CheckWorldMission",
+      "Oak.KnightTrainingClient.SendClearMissions"
+    ],
+    "/live-event/buy-items-by-live-event-cash": [
+      "Oak.UI.LiveEventRewardMissionPopup.<LiveEventShopItemBuy>g__Callback|64_0"
+    ],
+    "/live-event/buy-items-by-web-event-cash": [
+      "Oak.UI.LiveEventRewardMissionPopup.<WebEventShopItemBuy>g__Callback|65_0"
+    ],
+    "/live-event/claim-all-live-point-rewards": [
+      "<ClaimAllRoutine>d__37.MoveNext",
+      "Oak.UI.LiveEventRewardMissionPopup.OnClaimAllButtonClick"
+    ],
+    "/live-event/claim-all-web-point-rewards": [
+      "Oak.UI.LiveEventRewardMissionPopup.OnClaimAllButtonClick"
+    ],
+    "/live-event/claim-attendance-day-rewards": [
+      "<SendClaimDailyAttendance>d__34.MoveNext"
+    ],
+    "/live-event/claim-bingo-draw": [
+      "<>c__DisplayClass19_0.<RunGame>b__0"
+    ],
+    "/live-event/claim-bingo-fixed-draw": [
+      "<>c__DisplayClass21_0.<UserCellClicked>b__0"
+    ],
+    "/live-event/claim-giant-gacha-machine-draw-rewards": [
+      "<DoGachaRoutine>d__63.MoveNext"
+    ],
+    "/live-event/claim-giant-gacha-machine-giveaway-reward": [
+      "<>c__DisplayClass62_0.<OnGiantGachaShopItemBuyClick>g__Callback|0"
+    ],
+    "/live-event/claim-live-point-rewards": [
+      "<OnListItemClickRoutine>d__35.MoveNext",
+      "Oak.UI.LiveEventRewardMissionPopup.OnRewardClaimClick"
+    ],
+    "/live-event/claim-marble-all-laps-rewards": [
+      "<ClaimAllRoutine>d__38.MoveNext"
+    ],
+    "/live-event/claim-marble-draw": [
+      "<DiceApiRoutine>d__49.MoveNext"
+    ],
+    "/live-event/claim-marble-fixed-draw": [
+      "<SelectDiceApiRoutine>d__50.MoveNext"
+    ],
+    "/live-event/claim-marble-laps-rewards": [
+      "<OnListItemClickRoutine>d__33.MoveNext"
+    ],
+    "/live-event/claim-marble-monopoly-rewards": [
+      "<ItemClaimedRoutine>d__31.MoveNext"
+    ],
+    "/live-event/claim-quiz-rewards": [
+      "Oak.UI.SpeedQuizEventRewardPopup.OnClickReward"
+    ],
+    "/live-event/claim-roadmap-point-remaining-rewards": [
+      "<ClaimRemainPointReward>d__97.MoveNext"
+    ],
+    "/live-event/claim-roadmap-point-rewards": [
+      "<ClaimPointRewards>d__96.MoveNext"
+    ],
+    "/live-event/claim-roadmap-point-selected-rewards": [
+      "<ClaimPointRewards>d__96.MoveNext"
+    ],
+    "/live-event/claim-web-point-rewards": [
+      "Oak.UI.LiveEventRewardMissionPopup.OnRewardClaimClick"
+    ],
+    "/live-event/enter": [
+      "<FinishAsync>d__9.MoveNext",
+      "<Oak-IScene-Load>d__30.MoveNext",
+      "<Oak-IScene-Load>d__35.MoveNext",
+      "<Oak-IScene-Load>d__44.MoveNext",
+      "<Oak-IScene-Load>d__46.MoveNext",
+      "<Oak-IScene-Load>d__48.MoveNext",
+      "<Oak-IScene-Load>d__52.MoveNext",
+      "<Oak-IScene-Load>d__53.MoveNext",
+      "<Oak-IScene-Load>d__60.MoveNext",
+      "<Oak-IScene-Load>d__87.MoveNext",
+      "<SendClearMissionsRoutine>d__30.MoveNext",
+      "<StartApiRoutine>d__103.MoveNext",
+      "Oak.UI.SpeedQuizEventUI.OnRewardButtonClick"
+    ],
+    "/live-event/hero-growth-event/claim-all": [
+      "Oak.UI.HeroGrowthEventMissionUI.OnClaimMissionsReward"
+    ],
+    "/live-event/hero-growth-event/set-cleared": [
+      "<SendClearMissionsRoutine>d__30.MoveNext"
+    ],
+    "/live-event/quiz-answer": [
+      "<QuizAnswerApiRoutine>d__106.MoveNext"
+    ],
+    "/live-event/set-up-quiz-board": [
+      "<StartApiRoutine>d__103.MoveNext"
+    ],
+    "/live-event/skip-bingo-round": [
+      "<SkipRoundAPI>d__77.MoveNext"
+    ],
+    "/live-event/slime-juice/claim-coin-reward": [
+      "Oak.UI.SlimeJuiceRewardPopup.OnClickReward"
+    ],
+    "/live-event/slime-juice/claim-sns-reward": [
+      "<ClaimFollowerRewardProgress>d__60.MoveNext"
+    ],
+    "/live-event/slime-juice/end": [
+      "<GameEndRoutine>d__128.MoveNext",
+      "<ReceiveEndGame>d__75.MoveNext"
+    ],
+    "/live-event/slime-juice/upgrade": [
+      "<ShopUpgradeRoutine>d__74.MoveNext"
+    ],
+    "/live-event/turntable-draw": [
+      "Oak.UI.TurntableEvent.GetDoGachaPacket"
+    ],
+    "/lobby-village/accept-complaints": [
+      "<AcceptComplainProcess>d__56.MoveNext"
+    ],
+    "/lobby-village/add-interaction-count": [
+      "<AddInteractionCountProcess>d__35.MoveNext",
+      "<AddInteractionCountProcess>d__70.MoveNext"
+    ],
+    "/lobby-village/buy-shop": [
+      "<ItemPurchaseRoutine>d__62.MoveNext"
+    ],
+    "/lobby-village/change-basecamp-party": [
+      "<UpdateParties>d__80.MoveNext",
+      "Oak.UI.GuardianBaseCampPartyItem.UpdatePartyInfo"
+    ],
+    "/lobby-village/change-building-asset": [
+      "<ChangeBuildingAssetProcess>d__34.MoveNext"
+    ],
+    "/lobby-village/charge-refuse-count": [],
+    "/lobby-village/claim-complete-complaints": [
+      "<AcceptComplainAllProcess>d__65.MoveNext",
+      "<CompleteComplainProcess>d__61.MoveNext"
+    ],
+    "/lobby-village/claim-service-point-rewards": [
+      "<ClaimServicePointRewardsProcess>d__61.MoveNext"
+    ],
+    "/lobby-village/deploy-characters": [
+      "<DeployHeroAndVillagerProcess>d__52.MoveNext"
+    ],
+    "/lobby-village/enter": [
+      "<BackToLobby>d__42.MoveNext",
+      "<SelectLobby>d__99.MoveNext",
+      "<SendEnterLobbyVillageProcess>d__0.MoveNext"
+    ],
+    "/lobby-village/enter-shop": [
+      "<EnterShopProgress>d__53.MoveNext"
+    ],
+    "/lobby-village/finish-dispatch": [
+      "<DispatchCompleteEventProcess>d__16.MoveNext",
+      "<SendDispatchCompleteProcess>d__75.MoveNext"
+    ],
+    "/lobby-village/harvest-all": [
+      "<HarvestAllProcess>d__10.MoveNext"
+    ],
+    "/lobby-village/harvest-basecamp": [
+      "<HarvestAllProcess>d__10.MoveNext",
+      "<HarvestGuardianPointProcess>d__70.MoveNext"
+    ],
+    "/lobby-village/harvest-basecamp-ticket": [
+      "<HarvestUseTicket>d__57.MoveNext"
+    ],
+    "/lobby-village/harvest-inn-ticket": [
+      "<UseTicketProcess>d__13.MoveNext"
+    ],
+    "/lobby-village/harvest-visitor": [
+      "<HarvestsAirshipProcess>d__14.MoveNext"
+    ],
+    "/lobby-village/prepare-dispatch": [
+      "<SendDispatchPrepareProcess>d__20.MoveNext"
+    ],
+    "/lobby-village/receive-gift": [
+      "<OpenPresentProcess>d__16.MoveNext"
+    ],
+    "/lobby-village/refresh-complaints": [
+      "<RefreshComplaints>d__50.MoveNext"
+    ],
+    "/lobby-village/refuse-complaints": [
+      "<RefuseComplainProcess>d__58.MoveNext"
+    ],
+    "/lobby-village/remove-building": [
+      "<SendLobbyVillageChangeMonumentProcess>d__9.MoveNext",
+      "<SendLobbyVillageRemoveBuildingProcess>d__7.MoveNext"
+    ],
+    "/lobby-village/remove-obstacle": [
+      "<SendLobbyVillageRemoveBuildingProcess>d__7.MoveNext"
+    ],
+    "/lobby-village/start-dispatch": [
+      "<SendDispatchStartProcess>d__74.MoveNext"
+    ],
+    "/lobby-village/summon-settler": [
+      "<SettlerCollectRoutine>d__84.MoveNext"
+    ],
+    "/lobby-village/summon-villager/v2": [
+      "<SummonVillagerRoutine>d__101.MoveNext"
+    ],
+    "/lobby-village/swap-building": [
+      "<MoveBuildingProcess>d__25.MoveNext"
+    ],
+    "/lobby-village/unlock-basecamp-party": [
+      "Oak.UI.GuardianBaseCampPartyItem.OnClickUnlock"
+    ],
+    "/lobby-village/unlock-building": [
+      "<SendLobbyVillageUnlockBuilding>d__37.MoveNext"
+    ],
+    "/lobby-village/unlock-portal": [
+      "<SendLobbyVillageUnlockPortalProcess>d__11.MoveNext"
+    ],
+    "/lobby-village/upgrade-building": [
+      "<SendLobbyVillageChangeMonumentProcess>d__9.MoveNext",
+      "<SendLobbyVillageUpgradeBuildingProcess>d__2.MoveNext"
+    ],
+    "/lobby-village/upgrade-building-cancel": [
+      "<UpgradeCancelProcess>d__8.MoveNext"
+    ],
+    "/lobby-village/upgrade-building-complete": [
+      "<SendLobbyVillageUpgradeBuildingCompleteProcess>d__4.MoveNext"
+    ],
+    "/lobby-village/upgrade-manufacture": [
+      "<ManufactureUpgradeProcess>d__42.MoveNext"
+    ],
+    "/merch/enhance-merch/v2": [
+      "<EnhanceRoutine>d__90.MoveNext",
+      "<EnhanceRoutine>d__91.MoveNext"
+    ],
+    "/merch/sell/v2": [
+      "<SendSellItems>d__41.MoveNext"
+    ],
+    "/mini-game/load": [
+      "<LoadGame>d__2.MoveNext",
+      "<LoadGame>d__3.MoveNext",
+      "<LoadGameInternal>d__2.MoveNext"
+    ],
+    "/mini-game/save": [
+      "<SaveGameAsync>d__4.MoveNext",
+      "<SaveGameAsyncInternal>d__7.MoveNext"
+    ],
+    "/mission/claim-beginner-all": [
+      "Oak.ApiConnection.SendClaimBeginner",
+      "Oak.BeginnerMission.ClaimMissions"
+    ],
+    "/mission/claim-challenge-all": [
+      "Oak.ChallengeGroup.ClaimMissions"
+    ],
+    "/mission/claim-challenge-all-step": [
+      "Oak.ChallengeGroup.ClaimMissionsAllStep"
+    ],
+    "/mission/claim-compass-all": [
+      "<ClaimAllRoutine>d__70.MoveNext",
+      "Oak.ApiConnection.SendClaimCompass",
+      "Oak.CompassMission.ClaimMissions"
+    ],
+    "/mission/claim-compass-step": [
+      "<StepUpRoutine>d__69.MoveNext"
+    ],
+    "/mission/claim-daily-all": [
+      "Oak.DailyMission.ClaimMissions",
+      "Oak.PastureMission.ClaimMissions"
+    ],
+    "/mission/claim-daily-reward": [
+      "<DailyRewardRoutine>d__83.MoveNext"
+    ],
+    "/mission/claim-event-all": [
+      "Oak.EventMission.ClaimMissions",
+      "Oak.UI.KamazonLandMissionPopup.OnClaimAllButtonClick"
+    ],
+    "/mission/get-user-mission": [
+      "Oak.UserMission.CheckDailyDateTime"
+    ],
+    "/my-room/buy-item": [
+      "<ItemBuyRoutine>d__137.MoveNext"
+    ],
+    "/my-room/changes": [
+      "<ChangeSaveRoutine>d__102.MoveNext"
+    ],
+    "/my-room/claim-friendship-reward": [
+      "Oak.UI.VisitorEventInfoPopup.OnClickFriendshipReward"
+    ],
+    "/my-room/enter": [
+      "<SendEnterRoutine>d__34.MoveNext"
+    ],
+    "/my-room/mark-favorites-music": [
+      "<OnFavoriteRoutine>d__133.MoveNext"
+    ],
+    "/my-room/visitor-gifts": [
+      "<GiftRoutine>d__44.MoveNext"
+    ],
+    "/party/get-presets": [],
+    "/pasture/bond-monster": [
+      "<BondRoutine>d__78.MoveNext"
+    ],
+    "/pasture/bond-monster-all": [
+      "<ShowBondAllPopupProcess>d__22.MoveNext"
+    ],
+    "/pasture/change-accessory": [
+      "<EquipAccessoryRoutine>d__82.MoveNext"
+    ],
+    "/pasture/change-observation-building": [
+      "<SendPastureChangeObservationBuildingProcess>d__48.MoveNext"
+    ],
+    "/pasture/claim-affinity-reward": [
+      "<RewardRoutine>d__63.MoveNext"
+    ],
+    "/pasture/collection-all": [
+      "<Load>d__21.MoveNext"
+    ],
+    "/pasture/collection-claim-monsters": [
+      "<ClaimMaxRewardRoutine>d__59.MoveNext",
+      "<ClaimNewItem>d__57.MoveNext"
+    ],
+    "/pasture/donate": [
+      "<DonateProcess>d__30.MoveNext"
+    ],
+    "/pasture/enter": [
+      "<BeforeLoad>d__6.MoveNext"
+    ],
+    "/pasture/feed-monster": [],
+    "/pasture/feed-monster/v2": [
+      "<FeedRoutine>d__65.MoveNext"
+    ],
+    "/pasture/giveaway-monster": [
+      "<GiveawayProcess>d__37.MoveNext"
+    ],
+    "/pasture/interact-observation-building": [
+      "<InteractProcess>d__39.MoveNext"
+    ],
+    "/pasture/pray-monster/v2": [
+      "<PrayRoutine>d__36.MoveNext",
+      "<SuperPrayRoutine>d__37.MoveNext"
+    ],
+    "/pasture/record-score": [
+      "<EndAgilityRoutine>d__38.MoveNext"
+    ],
+    "/pasture/reject-monster": [
+      "<RejectMonster>d__41.MoveNext"
+    ],
+    "/pasture/release-monster": [
+      "<GoodByeRoutine>d__58.MoveNext"
+    ],
+    "/pasture/tutorial": [
+      "<ClearTutorial>d__31.MoveNext"
+    ],
+    "/pasture/upgrade-building": [
+      "<RequestUpgradeStart>d__39.MoveNext"
+    ],
+    "/pasture/upgrade-npc": [
+      "<LevelUpProcess>d__27.MoveNext"
+    ],
+    "/pasture/visit-monster": [
+      "<AcceptMonster>d__39.MoveNext"
+    ],
+    "/preset/delete-character-list-preset": [
+      "Oak.UI.RogueChessPartyPresetMain.<OnCLickAllClearEquipment>b__61_0",
+      "Oak.UI.RogueChessPartyPresetMain.OnBackButtonClick"
+    ],
+    "/preset/delete-multi-party-preset": [
+      "Oak.UI.ExpeditionPartyPresetMain.<OnClickAllClearEquipment>b__57_0",
+      "Oak.UI.ExpeditionPartyPresetMain.OnBackButtonClick"
+    ],
+    "/preset/delete-preset": [
+      "Oak.UI.PartyPresetMain.<OnCLickAllClearEquipment>b__69_0",
+      "Oak.UI.PartyPresetMain.OnBackButtonClick"
+    ],
+    "/preset/get-presets": [
+      "<SendGetAllPresets>d__25.MoveNext"
+    ],
+    "/preset/get-presets-from-type": [],
+    "/preset/reorder-preset": [
+      "<PresetOrderChangeProcess>d__40.MoveNext",
+      "<PresetOrderChangeProcess>d__41.MoveNext"
+    ],
+    "/preset/set-character-list-preset": [
+      "<SaveRoutine>d__59.MoveNext",
+      "Oak.UI.RogueChessPartyPresetMain.<OnClickChangePresetName>b__67_0",
+      "Oak.UI.RogueChessPartyPresetMain.<OnClickPresetApply>g__SendApplyApi|65_0",
+      "Oak.UI.RogueChessPartyPresetMain.SavePreset"
+    ],
+    "/preset/set-multi-party-preset": [
+      "Oak.UI.ExpeditionPartyPresetMain.<OnClickChangePresetName>b__65_0",
+      "Oak.UI.ExpeditionPartyPresetMain.<OnClickPartyLoad>b__62_0",
+      "Oak.UI.ExpeditionPartyPresetMain.<OnClickPresetApply>g__SendSetPreset|61_2",
+      "Oak.UI.ExpeditionPartyPresetMain.SavePreset"
+    ],
+    "/preset/set-presets": [
+      "<>c__DisplayClass70_0.<CharacterSlotClick>b__0",
+      "<>c__DisplayClass74_0.<CharacterSlotClick>b__0",
+      "Oak.UI.PartyPresetMain.<OnClickChangePresetName>b__75_0",
+      "Oak.UI.PartyPresetMain.<OnClickPartyLoad>b__74_0",
+      "Oak.UI.PartyPresetMain.<OnClickPresetApply>g__SendSetPreset|73_2",
+      "Oak.UI.PartyPresetMain.SavePreset"
+    ],
+    "/preset/set-selected-preset": [
+      "<>c__DisplayClass51_0.<OnClickPresetItem>b__0",
+      "<>c__DisplayClass62_0.<OnClickPresetItem>b__0",
+      "<>c__DisplayClass66_0.<OnClickPresetItem>b__0",
+      "Oak.UI.ExpeditionPartyPresetMain.OnClickPresetApply",
+      "Oak.UI.ExpeditionPartyPresetMain.OnClickPresetItem",
+      "Oak.UI.ExpeditionPresetPopup.OnApplyPreset",
+      "Oak.UI.PartyPresetMain.OnClickPresetApply",
+      "Oak.UI.PartyPresetMain.OnClickPresetItem",
+      "Oak.UI.PartyPresetPopup.OnApplyPreset",
+      "Oak.UI.RogueChessPartyPresetMain.OnClickPresetItem",
+      "Oak.UI.RogueChessPresetPopup.OnClickPresetItem"
+    ],
+    "/return-event/claim-day-rewards": [
+      "Oak.UI.ReturningEventAttendancePopup.OnClaimReward"
+    ],
+    "/return-event/claim-mission": [
+      "Oak.UI.ReturningEvent.OnClaimMissionsReward"
+    ],
+    "/return-event/claim-point-rewards": [
+      "<>c__DisplayClass31_0.<OnClaimPointRewards>b__0"
+    ],
+    "/rift/add-loss-time": [
+      "Oak.RiftSystem.OnTimerResumeEvent"
+    ],
+    "/rift/beat-monsters/v3": [
+      "<ClearBossRoutine>d__72.MoveNext",
+      "<FinishTrialRoutine>d__52.MoveNext"
+    ],
+    "/rift/buy-gnome-gold-dungeon-ticket": [
+      "Oak.UI.GnomeGoldTicketPurchasePopup.SendBuyTicket"
+    ],
+    "/rift/clear-stage/v2": [
+      "<RequestClearStage>d__40.MoveNext"
+    ],
+    "/rift/end-stage": [
+      "<ExitRiftStageRoutine>d__173.MoveNext",
+      "<NextRiftStageRoutine>d__162.MoveNext",
+      "<RestartRiftStageRoutine>d__160.MoveNext"
+    ],
+    "/rift/enter": [
+      "<Oak-IScene-Load>d__35.MoveNext",
+      "<Oak-IScene-Load>d__41.MoveNext",
+      "<Oak-IScene-Load>d__48.MoveNext",
+      "<Oak-IScene-Load>d__58.MoveNext"
+    ],
+    "/rift/open-stage/v3": [
+      "<Init>d__53.MoveNext"
+    ],
+    "/rift/reset-playcount": [
+      "<RechargeCountRoutine>d__67.MoveNext",
+      "<RechargeCountRoutine>d__86.MoveNext",
+      "<RestartRiftStage>d__91.MoveNext"
+    ],
+    "/rift/set-evolvestone-reward": [
+      "<SetEvolveDungeonReward>d__49.MoveNext",
+      "<SetEvolveDungeonReward>d__97.MoveNext",
+      "Oak.UI.RiftRewardSettings.OnCloseButtonClick"
+    ],
+    "/rift/start-stage": [
+      "<LaunchRoutine>d__23.MoveNext"
+    ],
+    "/rift/sweep-stage/v2": [
+      "Oak.UI.EventRiftAutoCombatPopup.SendSweepStage",
+      "Oak.UI.GnomeGoldAutoBattlePopup.SendSweepStage",
+      "Oak.UI.RiftAutoCombatPopup.SendSweepStage"
+    ],
+    "/rogue-chess3/end-stage": [
+      "<DoEndRunProcess>d__112.MoveNext"
+    ],
+    "/rogue-chess3/enter": [
+      "<SendRogueChessEnter>d__31.MoveNext"
+    ],
+    "/rogue-chess3/get-rank": [
+      "<RequestRankingInfo>d__52.MoveNext"
+    ],
+    "/rogue-chess3/mark-narrative": [
+      "<OnNarrativeEndedRoutine>d__66.MoveNext"
+    ],
+    "/rogue-chess3/reward-narrative": [
+      "<SendNarrativeRewardProcess>d__37.MoveNext"
+    ],
+    "/rogue-chess3/set-ability": [
+      "<SaveRoutine>d__39.MoveNext"
+    ],
+    "/rogue-chess3/set-artifact-spell": [
+      "Oak.ApiConnection.SendRogueChessSetArtifact",
+      "Oak.ApiConnection.SendRogueChessSetSpell"
+    ],
+    "/rogue-chess3/start-stage": [
+      "<BeforeLoad>d__6.MoveNext"
+    ],
+    "/rogue-chess3/sweep/v2": [
+      "<OnSweepComplete>d__95.MoveNext"
+    ],
+    "/shop/buy-costume-collection": [
+      "<BuySetCostumeItem>d__5.MoveNext"
+    ],
+    "/shop/buy-heavenholdfarmshop-item": [
+      "<ItemPurchaseRoutine>d__65.MoveNext"
+    ],
+    "/shop/buy-heavenholdshop-item": [
+      "<ItemPurchaseRoutine>d__60.MoveNext"
+    ],
+    "/shop/buy-lobbyshop-item": [
+      "<BuyItem>d__4.MoveNext"
+    ],
+    "/shop/buy-random-set-costume": [
+      "<BuySetCostumeItem>d__5.MoveNext"
+    ],
+    "/shop/claim-subscribe": [
+      "<SendClaimRoutine>d__0.MoveNext"
+    ],
+    "/shop/enter": [
+      "<EnterShopProgress>d__45.MoveNext"
+    ],
+    "/shop/enter-heavenholdfarmshop": [
+      "<EnterFarmShopProgress>d__58.MoveNext"
+    ],
+    "/shop/enter-heavenholdshop": [
+      "<EnterShopProgress>d__51.MoveNext"
+    ],
+    "/shop/fallback-invoice-cashshop-item": [
+      "<BuyCashItem>d__3.MoveNext",
+      "<PendingPurchaseProcess>d__4.MoveNext"
+    ],
+    "/shop/get-random-set-costume": [
+      "<LoadRandomSetCostumeItems>d__44.MoveNext"
+    ],
+    "/shop/get-sales-costume-collection-items": [
+      "<LoadAsync>d__43.MoveNext"
+    ],
+    "/shop/get-sales-lobbyshop": [
+      "<LoadAsync>d__43.MoveNext"
+    ],
+    "/shop/invoice-cashshop-item": [
+      "<BuyCashItem>d__3.MoveNext",
+      "<PendingPurchaseProcess>d__4.MoveNext"
+    ],
+    "/shop/reserve-cashshop-item": [
+      "<BuyCashItem>d__3.MoveNext"
+    ],
+    "/shop/set-user-age": [
+      "<SendAgeValidationRoutine>d__24.MoveNext"
+    ],
+    "/single-raid/challenge": [
+      "<StartRoutine>d__59.MoveNext"
+    ],
+    "/single-raid/claim-rewards": [
+      "Oak.UI.SingleRaidRewardPopup.OnClaimRewards"
+    ],
+    "/single-raid/conclude": [
+      "<ConcludeRoutine>d__61.MoveNext"
+    ],
+    "/single-raid/end-practice": [
+      "<EndRoutine>d__49.MoveNext"
+    ],
+    "/single-raid/end-stage": [
+      "<EndRoutine>d__49.MoveNext",
+      "<SingleRaidStageToLobbyRoutine>d__189.MoveNext"
+    ],
+    "/single-raid/enter": [
+      "<Oak-IScene-Load>d__30.MoveNext",
+      "<SendEnterSingleRaid>d__38.MoveNext",
+      "<UpdateSeasonRoutine>d__64.MoveNext"
+    ],
+    "/single-raid/get-rankings": [
+      "<UpdateRankingPacket>d__42.MoveNext"
+    ],
+    "/single-raid/set-rules": [
+      "<ConfirmRoutine>d__11.MoveNext",
+      "<ConfirmRoutine>d__41.MoveNext"
+    ],
+    "/single-raid/start-practice": [
+      "<StartStageRoutine>d__50.MoveNext"
+    ],
+    "/single-raid/start-stage": [
+      "<StartStageRoutine>d__50.MoveNext"
+    ],
+    "/stage/add-follower": [
+      "Oak.StageApiRouter.SendAddFollower"
+    ],
+    "/stage/beat-monsters": [
+      "Oak.StageRequestBufferingManager.FlushMonsters"
+    ],
+    "/stage/clear-quest": [
+      "<ClearQuest>d__14.MoveNext"
+    ],
+    "/stage/enable-radar": [
+      "<SendRadarApiRoutine>d__38.MoveNext"
+    ],
+    "/stage/end-stage": [
+      "<EndStage>d__243.MoveNext",
+      "<SendClearStage>d__27.MoveNext"
+    ],
+    "/stage/get-rankings": [
+      "<Oak-UI-IUIOverlay-OpenAnimation>d__27.MoveNext"
+    ],
+    "/stage/get-stage-progresses": [
+      "<InternalRoutine>d__1.MoveNext",
+      "<UpdateChapterProgressesRoutine>d__5.MoveNext"
+    ],
+    "/stage/insert-stone-piece": [
+      "Oak.StageApiRouter.SendInsertStonePiece"
+    ],
+    "/stage/interact-substage-item": [
+      "Oak.StageApiRouter.SendInteractSubStageItem"
+    ],
+    "/stage/open-treasure": [
+      "Oak.StageApiRouter.SendOpenTreasureBox"
+    ],
+    "/stage/pay-gold": [
+      "Oak.StageApiRouter.SendPayGold"
+    ],
+    "/stage/pay-items": [
+      "Oak.StageApiRouter.SendPayItems"
+    ],
+    "/stage/pick-stage-coins": [
+      "Oak.StageRequestBufferingManager.FlushStageCoins"
+    ],
+    "/stage/pick-stage-item": [
+      "Oak.Stage.SendPickStageItem"
+    ],
+    "/stage/progress-quest": [
+      "<ProgressQuestInternal>d__15.MoveNext"
+    ],
+    "/stage/revive-game-over": [
+      "<ReviveFromGameOver>d__241.MoveNext"
+    ],
+    "/stage/set-custom": [
+      "<SendCustomDataAsync>d__37.MoveNext",
+      "<SendCustomDataAsync>d__38.MoveNext",
+      "<SetCustomState>d__17.MoveNext",
+      "<SetCustomState>d__18.MoveNext",
+      "Oak.ChristmasShooterGame.SendClearNoDamaged",
+      "Oak.StageProgress.SendCustomData",
+      "Oak.StageProgress.SetNamedData"
+    ],
+    "/stage/set-quest-custom-state": [
+      "<SetQuestCustomState>d__19.MoveNext",
+      "<SetQuestCustomState>d__20.MoveNext"
+    ],
+    "/stage/start-quest": [
+      "<StartQuestInternal>d__7.MoveNext"
+    ],
+    "/stage/start-stage": [
+      "<BeforeLoad>d__0.MoveNext"
+    ],
+    "/stage/start-timer": [
+      "<SendStartTimer>d__22.MoveNext"
+    ],
+    "/static-data/check-update": [
+      "<SelectLobby>d__99.MoveNext"
+    ],
+    "/static-data/device-specific-settings": [
+      "<FixTearingSound>d__48.MoveNext"
+    ],
+    "/static-data/get": [
+      "<UpdateInternal>d__33.MoveNext"
+    ],
+    "/static-data/in-app-product-ids": [
+      "<LoadAsync>d__11.MoveNext"
+    ],
+    "/static-data/resource-url": [
+      "<GetMediaList>d__7.MoveNext"
+    ],
+    "/summon/character": [
+      "Oak.UI.Gacha.GetDoGachaPacket"
+    ],
+    "/summon/claim-festival-event-rewards": [
+      "<ClaimedRewardRoutine>d__14.MoveNext"
+    ],
+    "/summon/claim-start-dash-rewards": [
+      "<ClaimRoutine>d__5.MoveNext"
+    ],
+    "/summon/enter": [
+      "<Oak-IScene-Load>d__106.MoveNext"
+    ],
+    "/summon/history": [
+      "<RefreshSummonHistory>d__35.MoveNext"
+    ],
+    "/summon/on-event": [
+      "<LoadAsync>d__71.MoveNext"
+    ],
+    "/summon/paid-gem-step-up-event-character": [
+      "Oak.UI.Gacha.GetDoGachaPacket"
+    ],
+    "/summon/select-character": [
+      "Oak.UI.Gacha.GetDoGachaPacket"
+    ],
+    "/summon/select-weapon": [
+      "Oak.UI.Gacha.GetDoGachaPacket"
+    ],
+    "/summon/set-select-character": [
+      "<WishRoutine>d__73.MoveNext"
+    ],
+    "/summon/set-select-weapon": [
+      "<WishRoutine>d__67.MoveNext"
+    ],
+    "/summon/start-dash-character": [
+      "Oak.UI.Gacha.GetDoGachaPacket"
+    ],
+    "/summon/use-collaboration-pickup-ticket": [
+      "<ExchangeRoutine>d__37.MoveNext"
+    ],
+    "/summon/use-pickup-ticket": [
+      "<ExchangeRoutine>d__37.MoveNext"
+    ],
+    "/summon/weapon": [
+      "Oak.UI.Gacha.GetDoGachaPacket"
+    ],
+    "/test/echo": [
+      "Oak.NetworkConditionMonitor.KickRoutine",
+      "Oak.NetworkConditionMonitor.System.IDisposable.Dispose"
+    ],
+    "/tower-infinity/end-stage": [
+      "Oak.Tower1000Client.SendTower1000End"
+    ],
+    "/tower-infinity/enter": [
+      "Oak.UI.Tower1000.EnterInfiniteTower"
+    ],
+    "/tower-infinity/get-my-ranking": [],
+    "/tower-infinity/get-rankings": [
+      "<UpdateRankingInfo>d__34.MoveNext"
+    ],
+    "/tower-infinity/save-formation": [
+      "<ConfirmRoutine>d__25.MoveNext"
+    ],
+    "/tower-infinity/start-stage": [
+      "<RestartTower1000Routine>d__170.MoveNext",
+      "Oak.Tower1000Client.StartTower1000Stage"
+    ],
+    "/tower/clear-stage/v3": [
+      "<RequestClearStage>d__11.MoveNext"
+    ],
+    "/tower/end-stage": [
+      "<RestartTowerStageRoutine>d__179.MoveNext",
+      "<StageToTowerRoutine>d__180.MoveNext"
+    ],
+    "/tower/enter": [
+      "<Oak-IScene-Load>d__48.MoveNext"
+    ],
+    "/tower/open-stage": [
+      "<Init>d__9.MoveNext"
+    ],
+    "/tower/start-stage": [
+      "<LaunchRoutine>d__8.MoveNext"
+    ],
+    "/training-room/enter": [
+      "Oak.UI.TrainingRoom.EnterTrainingRoom"
+    ],
+    "/training-room/join/v2": [
+      "Oak.UI.TrainingRoom.JoinSlot"
+    ],
+    "/training-room/leave": [
+      "Oak.UI.TrainingRoom.LeaveSlot"
+    ],
+    "/training-room/reactivate": [],
+    "/training-room/reactivate/v2": [
+      "Oak.UI.TrainingRoom.ReactivateSlot"
+    ],
+    "/training-room/unlock": [
+      "Oak.UI.TrainingRoom.UnlockOption"
+    ],
+    "/unexplored-expedition/buy-shop-item": [
+      "Oak.UI.UnexploredExpeditionEventRewardMissionPopup.<OnClickBuyShopItem>g__Callback|63_0"
+    ],
+    "/unexplored-expedition/claim-rank-reward": [
+      "<SeasonRewardRoutine>d__109.MoveNext"
+    ],
+    "/unexplored-expedition/end-battle": [
+      "<SendResult>d__88.MoveNext"
+    ],
+    "/unexplored-expedition/enter": [
+      "<APIEnter>d__101.MoveNext"
+    ],
+    "/unexplored-expedition/get-my-ranking": [
+      "<APIGetRankings>d__102.MoveNext"
+    ],
+    "/unexplored-expedition/get-top-rankings": [
+      "<APIGetTopRankings>d__103.MoveNext"
+    ],
+    "/user/account-buff-recall-character-growth": [
+      "<RevertCharacterGrowthProcess>d__33.MoveNext"
+    ],
+    "/user/add-character-experience": [
+      "<SendLevelUp>d__60.MoveNext"
+    ],
+    "/user/ascend-character": [
+      "<AscentRoutine>d__48.MoveNext"
+    ],
+    "/user/bless-character": [
+      "<BlessRoutine>d__78.MoveNext"
+    ],
+    "/user/bless-character-all": [
+      "<BlessRoutine>d__78.MoveNext"
+    ],
+    "/user/change-accessory": [
+      "Oak.EquipStageLogic.Execute",
+      "Oak.UI.Equipment.ChangeAccessory"
+    ],
+    "/user/change-characters-equipments": [
+      "Oak.UI.PartySettings.SendCharactersEquipments"
+    ],
+    "/user/change-costume": [
+      "<ChangeCostumeRoutine>d__59.MoveNext",
+      "<ChangeSaveRoutine>d__102.MoveNext",
+      "Oak.ChangeCostumeStageLogic.Execute",
+      "Oak.UI.Equipment.ChangeCostume"
+    ],
+    "/user/change-equip-costume": [
+      "<ChangeCostumeRoutine>d__59.MoveNext",
+      "Oak.UI.Equipment.ChangeEquipCostume"
+    ],
+    "/user/change-gender": [
+      "<ChangeGenderRoutine>d__73.MoveNext"
+    ],
+    "/user/change-merch": [
+      "Oak.UI.Equipment.ChangeEquipMerch"
+    ],
+    "/user/change-name": [
+      "<NickNameChangeRoutine>d__38.MoveNext"
+    ],
+    "/user/change-orb": [
+      "Oak.UI.Equipment.ChangeCard"
+    ],
+    "/user/change-party-member/v2": [
+      "Oak.AddHeroStageLogic.Execute"
+    ],
+    "/user/change-relic": [
+      "Oak.UI.Equipment.ChangeEquipRelic"
+    ],
+    "/user/change-sprite-rank": [
+      "<OnConfirmRoutine>d__53.MoveNext"
+    ],
+    "/user/change-voice": [
+      "<ChangeVoiceRoutine>d__74.MoveNext"
+    ],
+    "/user/change-weapons": [
+      "Oak.EquipStageLogic.Execute",
+      "Oak.UI.Equipment.ChangeWeapon"
+    ],
+    "/user/charge-stamina": [
+      "Oak.UserAction.RequestChargeStaminaAsync"
+    ],
+    "/user/charge-stamina-by-gem": [
+      "<BuyRoutine>d__41.MoveNext"
+    ],
+    "/user/claim-chapter-progress-rewards": [
+      "<ClaimRewards>d__42.MoveNext"
+    ],
+    "/user/claim-daily-attendance": [
+      "<SendClaimDailyAttendance>d__32.MoveNext"
+    ],
+    "/user/claim-guardian-level-rewards": [
+      "Oak.UI.GuardianLevelPopup.OnClickGuardianReward"
+    ],
+    "/user/claim-one-act-play-rewards": [
+      "<ClaimOneActPlayRewardsProcess>d__13.MoveNext",
+      "<ClaimOneActPlayRewardsProcess>d__18.MoveNext"
+    ],
+    "/user/claim-sns-follower-rewards": [
+      "<ClaimFollowerRewardProgress>d__94.MoveNext"
+    ],
+    "/user/claim-survey-rewards": [
+      "<>c__DisplayClass63_0.<OnImageClick>b__0"
+    ],
+    "/user/claim-unlock-feature-rewards": [
+      "<FeatureUnlockAndReward>d__34.MoveNext",
+      "<MetalSmithShortCut>d__60.MoveNext",
+      "<MyRoomOpenRoutine>d__163.MoveNext",
+      "<ProcessChoice>d__30.MoveNext",
+      "<ShowOpenTheatreProcess>d__12.MoveNext",
+      "<ShowUnlockFollowerSummonProcess>d__106.MoveNext",
+      "<UnlockRewardProgress>d__28.MoveNext",
+      "Oak.HeavenHoldFarmFishingManager.StartFishing"
+    ],
+    "/user/evolve-character/v2": [
+      "<EvolveRoutine>d__64.MoveNext"
+    ],
+    "/user/exchange-coop-expedition-coin": [
+      "<ExchangeExpiredCoin>d__88.MoveNext",
+      "<ExchangeExpiredExpeditionCoin>d__97.MoveNext"
+    ],
+    "/user/exchange-mileage": [
+      "Oak.CollaborationHelper.ExchangeMileage"
+    ],
+    "/user/exchange-summon-pickup-ticket": [
+      "<Oak-IScene-Load>d__106.MoveNext",
+      "<Oak-IScene-Load>d__50.MoveNext"
+    ],
+    "/user/expand-inventory": [
+      "<InventoryExpansionRoutine>d__16.MoveNext"
+    ],
+    "/user/fix-character-equipments": [
+      "<FetchAccount>d__63.MoveNext"
+    ],
+    "/user/get-user-profile-card": [
+      "<RequestAndUpdateUserProfileCard>d__87.MoveNext"
+    ],
+    "/user/get-user-summary": [
+      "<SetUI>d__14.MoveNext"
+    ],
+    "/user/get-web-event-token": [
+      "<LoadWebViewAsync>d__6.MoveNext"
+    ],
+    "/user/guardian-level-up": [
+      "Oak.UI.GuardianLevelPopup.OnClickGuardianLevelUp"
+    ],
+    "/user/guardian-mastery-level-up": [
+      "<LevelUpProcess>d__48.MoveNext"
+    ],
+    "/user/limitbreak-character/v2": [
+      "<RoutineLimitBreak>d__44.MoveNext"
+    ],
+    "/user/mark-tutorial": [
+      "<>c__DisplayClass52_0.<TutorialPopup>b__0",
+      "<SceneTutorialPlayRoutine>d__81.MoveNext",
+      "<SimpleTutorialPopupRoutine>d__57.MoveNext",
+      "Oak.Tutorial.AfterNarrativeTutorialRoutine",
+      "Oak.Tutorial.CheckPlayCondition",
+      "Oak.Tutorial.EndSimpleTutorial",
+      "Oak.Tutorial.ShowHelpPopup",
+      "Oak.Tutorial.ShowMoveToPopup",
+      "Oak.Tutorial.SimpleTutorialPopup"
+    ],
+    "/user/myth-character/v2": [
+      "<MythRoutine>d__68.MoveNext"
+    ],
+    "/user/open-awakening-node-all": [
+      "Oak.UI.AwakeningsState.Flush"
+    ],
+    "/user/open-profile-sticker-pack": [
+      "<OpenBoardSelectPopup>d__45.MoveNext",
+      "<OpenStickerAddPopup>d__43.MoveNext"
+    ],
+    "/user/recall-awakening-nodes": [
+      "<SendRecallStone>d__73.MoveNext"
+    ],
+    "/user/recall-character-growth/v2": [
+      "<RecallCharacterGrowthProcess>d__39.MoveNext"
+    ],
+    "/user/report": [
+      "Oak.Game.SendReportUser"
+    ],
+    "/user/reset-guardian-mastery-level": [
+      "<LevelResetProcess>d__50.MoveNext"
+    ],
+    "/user/save-party-member/v2": [
+      "Oak.UI.PartyMembers.SavePartyMember"
+    ],
+    "/user/select-representative-character": [
+      "<ChangeCharacterRoutine>d__104.MoveNext",
+      "<LoadRepresentativeCharacter>d__96.MoveNext",
+      "Oak.HeavenHoldFarmCharacterManager.SelectedCharacter",
+      "Oak.PastureCharacterManager.SelectedCharacter",
+      "Oak.UI.GuardianLevelPopup.SelectedCharacter"
+    ],
+    "/user/set-portrait-frame": [
+      "Oak.UI.GuardianLevelPopup.SelectedFrame",
+      "Oak.UI.NavigationBar.SelectedFrame",
+      "Oak.UI.ProfileCardPopUp.SelectedFrame"
+    ],
+    "/user/set-profile-badge": [
+      "Oak.UI.BadgeSelectPopup.Oak.UI.IUIOverlay.Finish"
+    ],
+    "/user/set-profile-board": [
+      "Oak.UI.ProfileCardBoardSelectPopup.OnConfirmClick"
+    ],
+    "/user/set-profile-stickers": [
+      "<SendStickersSave>d__47.MoveNext"
+    ],
+    "/user/use-stamina-pieces": [
+      "<SendIncreaseMaxStamina>d__36.MoveNext"
+    ],
+    "/web-event/invoke": [
+      "Oak.UI.WebGameBase.SendWebRequest"
+    ],
+    "/worldclearpass/claim-all": [
+      "<ClaimAllRewardRoutine>d__76.MoveNext"
+    ],
+    "/worldclearpass/claim/v2": [
+      "Oak.UI.WorldClearPass.RequestClaimReward"
+    ],
+    "/worldclearpass/enter": [
+      "<Oak-IScene-Load>d__48.MoveNext"
+    ]
+  }
+}
