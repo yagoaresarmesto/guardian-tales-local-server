@@ -2,6 +2,7 @@
 """Claim completed Festival Pass mission tiers from the saved season."""
 
 import json
+from datetime import datetime
 from functools import lru_cache
 
 from guardian_tales.modes.guild.raid_static import decode, records
@@ -33,6 +34,35 @@ def mission_rules(body, season_id):
     return rules
 
 
+def earned_experience(missions, rules, ids, now=None):
+    if not isinstance(missions, dict):
+        raise ValueError("Invalid pass mission progress")
+    earned = 0
+    for ident in dict.fromkeys(ids):
+        if ident not in rules:
+            raise ValueError("Unknown mission for the saved pass season")
+        group, target, xp = rules[ident]
+        progress = missions.get(group)
+        if not isinstance(progress, dict) or not integer(progress.get("Value")):
+            raise ValueError("Missing saved pass mission progress")
+        rewarded = progress.get("RewardedIds")
+        if rewarded is not None and not isinstance(rewarded, list):
+            raise ValueError("Invalid pass mission claim history")
+        if progress.get("Rewarded") is True or (rewarded is not None and ident in rewarded):
+            continue
+        if now and progress.get("ExpireAt"):
+            if not isinstance(progress["ExpireAt"], str):
+                raise ValueError("Invalid pass mission expiration")
+            expires = datetime.fromisoformat(progress["ExpireAt"])
+            if expires.tzinfo is None or expires <= now:
+                raise ValueError("This pass mission has expired")
+        if progress["Value"] < target:
+            raise ValueError("Pass mission target has not been reached")
+        progress["RewardedIds"] = [*(rewarded or []), ident]
+        earned += xp
+    return earned
+
+
 def claim(account, request):
     if not isinstance(request, dict) or set(request) != {"missionIds"} or account.needs_prologue():
         raise ValueError("Festival mission claims require missionIds after the prologue")
@@ -54,26 +84,7 @@ def claim(account, request):
         ):
             raise ValueError("Invalid saved Festival Pass progress")
         rules = mission_rules(body, festival["SeasonId"])
-        earned = 0
-        for ident in dict.fromkeys(ids):
-            if ident not in rules:
-                raise ValueError("Unknown mission for the saved Festival season")
-            group, target, xp = rules[ident]
-            progress = festival["Missions"].get(group)
-            if not isinstance(progress, dict) or not integer(progress.get("Value")):
-                raise ValueError("Missing saved Festival mission progress")
-            rewarded = progress.get("RewardedIds")
-            if rewarded is not None and not isinstance(rewarded, list):
-                raise ValueError("Invalid Festival mission claim history")
-            if progress.get("Rewarded") is True or (rewarded is not None and ident in rewarded):
-                continue
-            if progress["Value"] < target:
-                raise ValueError("Festival mission target has not been reached")
-            if rewarded is None:
-                progress["RewardedIds"] = [ident]
-            else:
-                rewarded.append(ident)
-            earned += xp
+        earned = earned_experience(festival["Missions"], rules, ids)
         if earned:
             if festival["Experience"] + earned > INT_MAX or festival["Cas"] == MAX_REVISION:
                 raise ValueError("Festival Pass experience or revision overflow")

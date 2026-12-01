@@ -5,9 +5,101 @@ import json
 import sqlite3
 import unittest
 
+from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards.guardian_pass import CLAIM, MISSIONS, SKIP
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import PacketError, parse_packet
 from guardian_tales.runtime.protocol import Packet, encode_packet
+from tests.village.test_village_harvest import VillageFixture
+
+
+class GuardianPassProgressTests(VillageFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        season = {
+            "Constants": {"ExpPerLevel": 600, "LevelSkipCost": 200},
+            "Seasons": [{"Id": 58, "MaxLevel": 3, "InfiniteMode": True}],
+            "Missions": [
+                {"Id": i, "GroupId": 7, "PassSeasonId": 58, "Value": n, "PassExperience": 600}
+                for i, n in [(7, 3), (8, 10), (9, 20)]
+            ],
+            "Rewards": [
+                {
+                    "SeasonId": 58,
+                    "Level": n,
+                    "FreeRewards": [{"ItemId": 70001, "Amount": n}],
+                    "GoldRewards": [{"ItemId": 70001, "Amount": 2 * n}],
+                    "PlatinumRewards": [{"ItemId": 320002, "Amount": 1}],
+                }
+                for n in range(1, 5)
+            ],
+        }
+        tables = {"pass2": season, "items": [{"Id": 320002, "Type": "selectionbox"}]}
+        parts = []
+        for name, value in tables.items():
+            content = json.dumps(value)
+            parts.append(f"{name}\n{content}\n1\n{digest(content.encode())}\n")
+        (self.references / "static_data_get.bin").write_bytes(compress("".join(parts).encode()))
+        profile = self.store.account.profile()
+        profile["UserGuardianPass"].update(
+            SeasonId=58,
+            Experience=150,
+            PassType=2,
+            Claimed=dict(Free=0, Gold=0, Platinum=0, ExtraExp=0),
+            Missions={"7": dict(Id=7, Value=10, Rewarded=False, RewardedIds=[])},
+        )
+        self.asset(profile, 70003).update(Amount=1000, Spent=0)
+        self.save_profile(profile)
+
+    def test_native_mission_skip_and_owned_tracks_survive_retries(self):
+        before = self.store.account.profile()
+        claim = self.call({"missionIds": [7, 7]}, MISSIONS, 22)
+        self.assertEqual(claim["UserGuardianPass"]["Experience"], 750)
+        skip = self.call({"level": 3}, SKIP, 23)
+        self.assertEqual(skip["UserGuardianPass"]["Experience"], 1350)
+        self.open_session(reconnect=True)
+        self.assertEqual(self.call({"level": 3}, SKIP, 23), skip)
+        self.assertEqual(self.asset(self.store.account.profile(), 70003)["Amount"], 800)
+        loot = self.call({}, CLAIM, 24)
+        amounts = {r["ItemId"]: r["Amount"] for r in loot["AddedItems"]}
+        self.assertEqual(amounts, {70001: 18, 320002: 3})
+        self.assertEqual(
+            self.asset(self.store.account.profile(), 70001)["Amount"],
+            self.asset(before, 70001)["Amount"] + 18,
+        )
+        self.assertEqual(self.call({}, CLAIM, 24), loot)
+        self.assertEqual(self.call({}, CLAIM, 25)["AddedItems"], [])
+        self.call({"missionIds": [8]}, MISSIONS, 26)
+        bonus = self.call({}, CLAIM, 27)
+        self.assertEqual(
+            {r["ItemId"]: r["Amount"] for r in bonus["AddedItems"]}, {70001: 12, 320002: 1}
+        )
+        self.assertEqual(bonus["UserGuardianPass"]["Claimed"]["Platinum"], 4)
+
+    def test_incomplete_expired_and_unaffordable_requests_do_not_change_save(self):
+        profile = self.store.account.profile()
+        for body, route in [({"missionIds": [7, 9]}, MISSIONS), ({"level": 4}, SKIP)]:
+            with self.assertRaises(PacketError):
+                self.call(body, route)
+            self.assertEqual(profile, self.store.account.profile())
+        self.asset(profile, 70003)["Amount"] = 1
+        self.asset(profile, 70002)["Amount"] = 0
+        profile["UserGuardianPass"]["Missions"]["7"]["ExpireAt"] = "2020-01-01T00:00:00Z"
+        self.save_profile(profile)
+        for body, route in [({"missionIds": [7]}, MISSIONS), ({"level": 2}, SKIP)]:
+            with self.assertRaises(PacketError):
+                self.call(body, route)
+            self.assertEqual(self.store.account.profile(), profile)
+
+    def test_only_owned_reward_track_granted(self):
+        profile = self.store.account.profile()
+        profile["UserGuardianPass"]["PassType"] = 0
+        self.save_profile(profile)
+        claim = self.call({}, CLAIM)
+        self.assertEqual([(r["ItemId"], r["Amount"]) for r in claim["AddedItems"]], [(70001, 1)])
+        self.assertEqual(
+            claim["UserGuardianPass"]["Claimed"], dict(Free=1, Gold=0, Platinum=0, ExtraExp=0)
+        )
 
 
 class FirstGuardianPassTests(unittest.TestCase):
