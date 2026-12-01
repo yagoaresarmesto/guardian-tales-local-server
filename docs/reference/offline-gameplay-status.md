@@ -7,6 +7,36 @@ the client's content tables, and historical request counters. Four platform HTTP
 routes use a separate transport. The audit instructions explain how to reproduce
 the counts or trace any path back to a game method. [Route audit](route-coverage.md)
 
+## Status as of December 2, 2026
+
+| Status | Game calls | Evidence |
+|---|---:|---|
+| Already registered at baseline | 256 | Dispatch table at commit `36548cc`. |
+| Added and deployed in this audit | 200 | Local game backend restarted from the updated checkout, returned HTTP 200 on its health endpoint, and retained the same saved profile checksum. |
+| Still open | 277 | 99 possible offline gameplay calls, 147 guild or multiplayer calls, and 31 platform or service calls. |
+| **Total** | **733** | Distinct game routes from the Android 3.57.0 client. The four registered HTTPS platform routes are counted separately. |
+
+Use the route sheet to assign work. It lists all 733 calls by exact path, status,
+work package, and native client evidence. The six previously unsupported calls
+seen in the local logs are marked separately. The deployed batch passed automated
+checks. Manual testing can confirm how each affected screen behaves in-game.
+[Route sheet (CSV)](offline-gameplay-routes.csv)
+
+## What was already in place
+
+The 256 baseline routes include local sign-in and account import, story stage
+and quest handling, the existing Tetis progression and editor, Colosseum
+defense presets, custom Guild Raid practice, and the original local Kama-ZONE
+season controls. These systems may also have new calls in this audit. The
+route sheet identifies which individual calls predate it.
+
+The project's earlier Android checks cover the Inn clear, entering and leaving
+a Normal World 22 stage, Tetis floor 1, Classic Co-op Fire Defense and return
+to the lobby, Colosseum defense preset changes followed by a battle, and the
+first battle of Old Kamazone rotation 40. These are specific game flows from
+earlier checks. The new route totals measure backend dispatch coverage.
+[Project compatibility notes](../../README.md#current-scope)
+
 ## What changed
 
 | Area | What works on the local backend | Limits relevant to playing |
@@ -73,6 +103,43 @@ village after clearing stage 110010014 and before opening stage 100190001. The 1
 operations expect a different village resource, a 72-spot map and different production
 timers. The linked route breakdown identifies the corresponding dependency for each
 operation. [Legacy Heavenhold breakdown](route-coverage.md#legacy-heavenhold-village)
+
+## Work packages for parallel development
+
+The route sheet assigns each open path to exactly one package. The first nine
+packages cover the offline candidates. Independent starting packages are Modern
+village, Legacy Heavenhold, Bingo and Marble, and Inventory and summons. Each has
+client-side evidence and can use temporary saves without a shared online service.
+Shops and Co-op can investigate their data contracts in parallel.
+
+| Work package | Open calls | Starting point and dependency |
+|---|---:|---|
+| Modern village | 11 | Start with the four saved complaints and the retained catalog. Cover acceptance through reward settlement before dispatch, settlers and newer village interactions. Coordinate purchases with the Shops owner if they share `UserLobbyVillage`. |
+| Legacy Heavenhold | 16 | Build the `UserHeavenHold` entry resource on a pre-World 19 fixture. Construction and harvest both depend on that resource. Use the legacy placement table and clocks. Share the expected shop resource with Shops. |
+| Bingo and Marble | 8 | Start with the saved Bingo board and an in-season test clock. Trace the draw, fixed-draw and skip replies, then use a separate fixture for Marble laps and rewards. Coordinate reward receipt and event calendar behavior with Other live events. |
+| Other live events | 18 | Break these into point redemption, quiz, hero growth, prize draws, and Slime Juice. Verify the period, action, and reward source for each. Web-event calls need the external event data or interface. |
+| Achievements and visitors | 6 | Use the existing Achievement reads, then establish historical seasonal claim rules and fixtures. Backroom visitor gifts and friendship rewards consume a separate event resource. The last Achievement season in this build ended in 2024. |
+| Co-op stages and rewards | 12 | Establish one local Co-op Expedition stage from selection through start, results, and bonus rewards. One path concerns Extreme rewards in Escape. Five Co-op pass wrappers have no identified direct caller or saved pass. Agree on the room and stage state with Co-op rooms and matching first. |
+| Shops | 8 | The Heavenhold and Farm entry callbacks expect `SaleHeavenHoldShopItems` and `SaleHeavenHoldFarmShopItems`. This import has no captured stock for either. Find the offer definitions, prices and limits before adding purchase logic. Fortress offers also need a usable currency balance. |
+| Inventory and summons | 12 | Establish the inventory's evolution and myth stone exchanges from the shipped rates and native request format. Verify which summons have a usable catalog and eligible tickets. Coordinate on atomic save updates and purchase receipts with Shops. |
+| Account and utility calls | 8 | Prioritize the equipment repair requested during login. The draft on disk has no registered handler and remains open in the sheet. Use an owned hero with a dangling inventory ID to verify the repair. Some retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. |
+| Co-op rooms and matching | 23 | Define the shared room contract before connecting matches, ready state, and transitions to battles. Keep that contract in sync with Co-op stages and rewards. |
+| Guild and social features | 53 | Establish a second account fixture for membership, friends, presence and guild contributions. The current imported save represents one local player. |
+| Live PvP rooms and matching | 71 | Establish match lifecycle, peer state, and result authority across two local clients before implementing the individual Arena or Deathmatch variants. |
+| Services and external integrations | 31 | Identify which original provider or service each call requires. Purchases, ads, account providers and publisher services need their own integration evidence. |
+
+Of the 99 offline candidates, 88 have at least one identified direct native
+caller. Eleven need more reachability evidence. None of the 277 open calls
+appears in this save's cumulative request counters. The route sheet includes
+client methods so contributors can investigate calls that their own playthroughs
+have yet to send.
+
+Each package can develop its handler, fixture and focused packet tests in its
+own branch. Coordinate the final wiring in `guardian_tales/runtime/bootstrap.py`
+and `tests/groups.json`, which all packages may need to edit. For a state-changing
+call, verify the reply through normal signed dispatch and confirm persistence,
+reconnect and retry behavior on a throwaway save. Record any calendar, catalog
+or client asset dependency with the result.
 
 ## Route totals for this build
 
