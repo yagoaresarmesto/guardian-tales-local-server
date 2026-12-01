@@ -119,7 +119,7 @@ build yielded no direct call sites for them.
 
 ## Heavenhold village buildings
 
-The eight building calls cover changing a building's artwork, swapping occupied
+The building calls cover changing a building's artwork, swapping occupied
 or empty plots, removing a building, unlocking a monument, raising a manufacture
 level, starting an upgrade, cancelling it and completing it. The Global client
 contains 276 building records and opens the first three village sections. Costs,
@@ -133,6 +133,13 @@ mid-construction lacks that job record. Construction management therefore covers
 new local jobs. A copied village was used for building appearance, moving,
 demolition, construction, refunds and quick completion. Packet tests also cover a
 finished timer, a locked manufacture level and repeated requests.
+
+Two more calls manage occupants and sealed portals. The deployment request carries
+separate building-to-person maps for heroes and villagers. Placements check ownership,
+capacity and attraction element. The three sealed portals in the stock data lead to
+Guardian Base Camp, Training Room and the Community Center. On a copied save the
+18 saved villager and six hero assignments round-tripped, and each portal opened
+after restoring its sealed form on that copy.
 
 ## Equipment Book and Colosseum rematches
 

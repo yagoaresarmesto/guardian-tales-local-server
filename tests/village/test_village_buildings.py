@@ -100,7 +100,9 @@ class VillageBuildingTests(unittest.TestCase):
                 "NonDestructibleBuildings": [],
             },
             {},
+            {},
         )
+        self.data = data
         m = patch.object(village, "catalog", return_value=data)
         m.start()
         self.addCleanup(m.stop)
@@ -112,6 +114,59 @@ class VillageBuildingTests(unittest.TestCase):
         packet = request(route, body)
         packet["sequence_id"] = seq
         return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
+
+    def test_deploy_saves_owned_people_and_enforces_portal_unlock(self):
+        state = village.current_village(self.store.db)
+        state["VillagerIds"] = [37]
+        profile = self.store.account.profile()
+        hero = profile["User"]["Characters"][0]
+        self.data.heroes[hero["CharacterId"]] = {"ElementalType": "Ice"}
+        self.data.buildings.update(
+            {
+                20: {"BuildingType": "Facility", "FollowerSlots": 1},
+                21: {"BuildingType": "Attraction", "HeroSlots": 1, "RequireElemental": "Ice"},
+                30: {
+                    "Id": 30,
+                    "BuildingType": "Portal",
+                    "GroupId": 30,
+                    "Level": 0,
+                    "IsOpened": False,
+                    "UnlockFeatureId": 23,
+                    "InnLevel": 0,
+                },
+                31: {
+                    "Id": 31,
+                    "BuildingType": "Portal",
+                    "GroupId": 30,
+                    "Level": 1,
+                    "IsOpened": True,
+                    "PortalType": "TrainingRoom",
+                },
+            }
+        )
+        state["Buildings"].extend({"Id": i, "SpecId": i, "Status": 0} for i in (20, 21, 30))
+        with self.store.db:
+            self.store.db.execute("INSERT INTO village_state VALUES(1,?)", (json.dumps(state),))
+        body = {"villagerInfos": {"20": [37]}, "heroInfos": {"21": [hero["Id"]]}}
+        res = self.call(village.DEPLOY, body, 1)["UserLobbyVillage"]
+        self.assertEqual(village.building(res, 20)["DeployVillagers"], [37])
+        self.assertEqual(village.building(res, 21)["DeployHeroes"], [hero["Id"]])
+        with self.assertRaises(PacketError):
+            self.call(
+                village.DEPLOY, {"villagerInfos": {"20": []}, "heroInfos": {"21": [99999]}}, 2
+            )
+        self.assertEqual(self.call(village.DEPLOY, body, 1)["UserLobbyVillage"], res)
+        self.data.features[23] = {"Type": "QuestClear", "Value": {"Default": 987}}
+        with self.assertRaises(PacketError):
+            self.call(village.PORTAL, {"buildingId": 30}, 2)
+        profile["UserProgress"]["QuestProgresses"].append({"Id": 987, "Grade": 0})
+        with self.store.db:
+            self.store.db.execute(
+                "UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),)
+            )
+        result = self.call(village.PORTAL, {"buildingId": 30}, 2)
+        self.assertEqual(village.building(result["UserLobbyVillage"], 30)["SpecId"], 31)
+        self.assertEqual(self.call(village.PORTAL, {"buildingId": 30}, 2), result)
 
     def test_build_cancel_time_paid_completion_and_retry(self):
         new = {"buildingId": 10, "buildingSpecId": 31000}

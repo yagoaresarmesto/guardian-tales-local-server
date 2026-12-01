@@ -2,6 +2,7 @@
 """Heavenhold building placement, appearance, monument and manufacture management."""
 
 import json
+import time
 from functools import lru_cache
 from typing import NamedTuple
 
@@ -18,6 +19,8 @@ SWAP = PREFIX + "swap-building"
 REMOVE = PREFIX + "remove-building"
 UNLOCK = PREFIX + "unlock-building"
 MANUFACTURE = PREFIX + "upgrade-manufacture"
+PORTAL = PREFIX + "unlock-portal"
+DEPLOY = PREFIX + "deploy-characters"
 FIELDS = {
     **village_construction.FIELDS,
     SKIN: ("buildingId", "assetIndex"),
@@ -25,6 +28,8 @@ FIELDS = {
     REMOVE: ("buildingId",),
     UNLOCK: ("buildingSpecId",),
     MANUFACTURE: ("ManufactureType",),
+    PORTAL: ("buildingId",),
+    DEPLOY: ("villagerInfos", "heroInfos"),
 }
 ROUTES = tuple(FIELDS)
 REMOVABLE = {"House", "Facility", "SupplyDepot", "Monument", "Landmark"}
@@ -36,6 +41,7 @@ class BuildingCatalog(NamedTuple):
     sections: dict
     constants: dict
     heroes: dict
+    features: dict
 
 
 @lru_cache(maxsize=1)
@@ -49,6 +55,7 @@ def catalog(body):
         {r["Id"]: r for r in rules["Sections"]},
         rules["Constants"],
         {r["Id"]: r for r in json.loads(tables["heroes"][1])},
+        {r["Id"]: r for r in json.loads(tables["unlockfeature"][1])},
     )
 
 
@@ -156,6 +163,37 @@ def update(profile, village, route, body, data):
     user = profile["User"]
     if route == SWAP:
         move(profile, village, body["buildingId1"], body["buildingId2"], data)
+    elif route == DEPLOY:
+        assign_people(village, user, body, data)
+    elif route == PORTAL:
+        row = building(village, body["buildingId"])
+        spec = specs.get(row["SpecId"], {})
+        if spec.get("BuildingType") != "Portal" or spec.get("IsOpened") or row["Status"] != 0:
+            raise ValueError("Select a sealed Heavenhold portal")
+        feature = data.features.get(spec["UnlockFeatureId"], {})
+        cleared = {q["Id"] for q in profile["UserProgress"]["QuestProgresses"] if q["Grade"] >= 0}
+        quest_ok = feature.get("Type") == "QuestClear" and feature["Value"]["Default"] in cleared
+        inn_ok = (
+            spec.get("InnLevel", 0) > 0 and inn_spec(village, specs)["Level"] >= spec["InnLevel"]
+        )
+        if not (quest_ok or inn_ok):
+            raise ValueError("Meet this portal's unlock condition first")
+        target = next(
+            (
+                s
+                for s in specs.values()
+                if s.get("GroupId") == spec["GroupId"]
+                and s.get("Level") == spec["Level"] + 1
+                and s.get("IsOpened")
+            ),
+            None,
+        )
+        if target is None:
+            raise ValueError("This portal has no opened form in the local client")
+        camp = target["PortalType"] == "GuardianBaseCamp"
+        row.update(
+            SpecId=target["Id"], Status=2 if camp else 0, EndTime=int(time.time()) if camp else 0
+        )
     elif route == UNLOCK:
         unlock_monument(profile, village, body["buildingSpecId"], data)
     elif route == MANUFACTURE:
@@ -189,20 +227,76 @@ def update(profile, village, route, body, data):
             raise ValueError("This village building cannot be removed")
 
 
+def assign_people(village, user, body, data):
+    roster = {r["Id"]: r["CharacterId"] for r in user["Characters"]}
+    buildings = {r["Id"]: r for r in village["Buildings"]}
+    for hero in (True, False):
+        changes = body["heroInfos" if hero else "villagerInfos"]
+        if changes is None:
+            continue
+        if not isinstance(changes, dict) or len(changes) > len(buildings):
+            raise ValueError("Invalid Heavenhold deployment map")
+        field = "DeployHeroes" if hero else "DeployVillagers"
+        updates, selected = {}, set()
+        for key, ids in changes.items():
+            if (
+                not isinstance(key, str)
+                or not key.isascii()
+                or not key.isdecimal()
+                or len(key) > 10
+                or str(int(key)) != key
+                or int(key) not in buildings
+            ):
+                raise ValueError("Unknown building in the deployment")
+            row = buildings[int(key)]
+            spec = data.buildings.get(row["SpecId"], {})
+            slots = spec.get("HeroSlots" if hero else "FollowerSlots", 0)
+            if ids is None:
+                ids = []
+            if not isinstance(ids, list) or len(ids) > slots or not all(integer(i) for i in ids):
+                raise ValueError("Too many or invalid village occupants")
+            people = [i for i in ids if i]
+            if (
+                len(set(people)) != len(people)
+                or selected.intersection(people)
+                or row["Status"] not in (0, 2)
+                and people
+            ):
+                raise ValueError("A village occupant must have one available assignment")
+            if hero:
+                if any(
+                    i not in roster
+                    or data.heroes.get(roster[i], {}).get("ElementalType")
+                    != spec.get("RequireElemental")
+                    for i in people
+                ):
+                    raise ValueError("Choose owned heroes matching the attraction")
+            elif any(i not in village["VillagerIds"] for i in people):
+                raise ValueError("Select owned villagers")
+            selected.update(people)
+            updates[row["Id"]] = people
+        for row in buildings.values():
+            previous = row.get(field) or []
+            ids = updates.get(row["Id"], [i for i in previous if i not in selected])
+            if previous != ids:
+                row[field] = ids
+
+
+def valid_field(key, value):
+    if key in ("villagerInfos", "heroInfos"):
+        return value is None or isinstance(value, dict)
+    if key == "quickComplete":
+        return type(value) is bool
+    return integer(value, minimum=0 if key == "assetIndex" else 1)
+
+
 def handle(account, route, body, operation_id):
     if (
         not operation_id
         or account.needs_prologue()
         or not isinstance(body, dict)
         or set(body) != set(FIELDS[route])
-        or not all(
-            (
-                type(v) is bool
-                if k == "quickComplete"
-                else integer(v, minimum=0 if k == "assetIndex" else 1)
-            )
-            for k, v in body.items()
-        )
+        or not all(valid_field(k, v) for k, v in body.items())
     ):
         raise ValueError("Invalid Heavenhold building request or account")
     data = catalog(account.references.read_bytes("static_data_get.bin"))
