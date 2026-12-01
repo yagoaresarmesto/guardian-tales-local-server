@@ -171,6 +171,35 @@ the current three practice cards. The card therefore uses the latest saved defen
 team and positions. Both the single-card refresh and the regular list refresh were
 tested in signed packet sessions.
 
+## Legacy Heavenhold village
+
+The Android 3.57 build still has UI callers for all 16 `/heavenhold/` routes.
+`FeatureUsability.GetCurrentLobbyFeatureId` checks LobbyVillage (feature 96)
+first, then Heavenhold (6), then ChangeBackground (5). In the Global unlock table,
+96 requires stage 100190001 to be open and 6 requires stage 110010014 to be cleared.
+This makes the old lobby relevant to a save between those milestones. The audited
+post-World-19 account used the modern entry 231 times and recorded no legacy calls.
+
+The server currently preserves `UserLobbyVillage`. The legacy entry fetches
+`UserHeavenHold`, which has a different native deserializer, data model and production
+clock. Modern and legacy building IDs can overlap while describing different buildings.
+For example, legacy map spot 1 uses spec 910004 at (3, 17), while modern spot 1 uses
+910001 at (163, 160). The pack supplies 523 legacy deployment specs and 72 spots,
+alongside 276 modern building specs and 57 spots.
+
+| Legacy routes under `/heavenhold/` | What a local implementation needs |
+| --- | --- |
+| `enter` | Native `UserHeavenHold` with `DeployData`, `Visitors`, `Parties`, `LastGenerateTime` and `HeavenHoldLastHarvestTime`. The two entries use distinct resource cache keys. |
+| `harvests/all/v2`, `harvests/basecamp`, `harvests/basecamp/ticket`, `harvests/use-ticket`, `harvests/visitor` | Legacy production and visitor state. Base Camp sends `HarvestTime`, inn tickets send `clientFinalSoulPointGen`, and the visitor call names individual `VisitorIds`. The modern village has an airship and different clocks. |
+| `recv-gift` | Gift scheduling and delivery for the legacy resource. The existing handler requires a preserved modern village. |
+| `basecamp/change-party`, `basecamp/unlock-party` | The shared Base Camp screen selects the API and reads its corresponding party collection. The old model uses `Parties`; the new one uses `BaseCampParties`. |
+| `remove`, `swap-building` | Legacy placement IDs, slots and the deployed-object occupancy map. |
+| `upgrade-building`, `upgrade-cancel`, `upgrade-complete` | Legacy construction costs, deployment definitions, work clocks and cancellation state. Completion carries `EndTime` and `ServerTime` alongside the building and quick-completion choice. |
+| `unlock-portal`, `upgrade-portal` | Legacy portal deployment and progression. The latter is a separate no-argument Base Camp upgrade sequence. |
+
+These calls remain listed separately for implementation. Linking them directly to
+modern handlers would update the wrong save resource.
+
 ## Guardian Base Camp
 
 The level-up call spends saved Guardian Points on one level, subject to the installed
