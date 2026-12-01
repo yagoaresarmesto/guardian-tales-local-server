@@ -25,7 +25,19 @@ BATTLE_STATUS = "/guild-raid2/get-battle-status"
 LATEST_RECORDS = "/guild-raid2/get-battle-records/latest"
 BOSS_RECORDS = "/guild-raid2/get-battle-records/boss"
 MEMBER_RECORDS = "/guild-raid2/get-battle-records/member"
-MENU_READ_ROUTES = (UPDATE_STATUS, BATTLE_STATUS, LATEST_RECORDS, BOSS_RECORDS, MEMBER_RECORDS)
+ABANDON_STAGE = "/guild-raid2/abandon-stage"
+CLAIM_REWARDS = "/guild-raid2/claim-season-rewards"
+BATTLE_INFOS = "/guild-raid2/get-battle-infos"
+MENU_READ_ROUTES = (
+    UPDATE_STATUS,
+    BATTLE_STATUS,
+    LATEST_RECORDS,
+    BOSS_RECORDS,
+    MEMBER_RECORDS,
+    ABANDON_STAGE,
+    CLAIM_REWARDS,
+    BATTLE_INFOS,
+)
 CATALOG = "guild_raid_entry_catalog.json"
 SELECTION = "guild_raid_selection.json"
 SELECTION_LOCK = ".raid_season.lock"
@@ -283,17 +295,24 @@ def end_stage(account, request):
 
 
 def menu_read(account, route, request):
-    if route == UPDATE_STATUS:
+    if route in (UPDATE_STATUS, ABANDON_STAGE, CLAIM_REWARDS):
         if request is not None and (not isinstance(request, dict) or request):
-            raise ValueError("Local raid status refresh accepts no parameters")
+            raise ValueError("This local raid request accepts no parameters")
         catalog = local_context(account)
         selected_season(account.references, catalog)
         fresh_profile(account)
+        if route == ABANDON_STAGE:
+            # Offline practice reserves no raid entry or staged damage.
+            return {}
+        if route == CLAIM_REWARDS:
+            # /reset never advertises a season payout for the unranked practice guild.
+            return {"GuildRanking": None, "GuildTotalDamage": 0, "AddedItems": []}
         return {"FeverBossIdx": 0, "Round": 1, "RoundExp": 0}
     keys = {
         BATTLE_STATUS: {"SeasonId"},
         LATEST_RECORDS: {"SeasonId", "Count"},
         BOSS_RECORDS: {"SeasonId", "BossId"},
+        BATTLE_INFOS: {"SeasonId", "BossId"},
         MEMBER_RECORDS: {"SeasonId", "Day", "UserId"},
     }.get(route)
     if keys is None:
@@ -310,10 +329,14 @@ def menu_read(account, route, request):
     season = find_season(
         local_context(account), request["SeasonId"], load_selection(account.references)
     )
-    if route == BOSS_RECORDS and request["BossId"] not in {b["id"] for b in season["bosses"]}:
+    if route in (BOSS_RECORDS, BATTLE_INFOS) and request["BossId"] not in {
+        b["id"] for b in season["bosses"]
+    }:
         raise ValueError("Requested raid boss must belong to the requested season")
     if route == MEMBER_RECORDS and request["UserId"] != account.profile()["User"]["Id"]:
         raise ValueError("Local raid member history is available only for the saved local user")
+    if route == BATTLE_INFOS:
+        return {"Infos": []}
     # These are lists, not a synthetic completed fight or a profile resource.
     return {"Records": []} if route == BATTLE_STATUS else {"BattleRecords": []}
 

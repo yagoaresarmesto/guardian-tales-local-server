@@ -16,9 +16,12 @@ from unittest.mock import patch
 
 from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.modes.guild.guild_raid import (
+    ABANDON_STAGE,
+    BATTLE_INFOS,
     BATTLE_STATUS,
     BOSS_RECORDS,
     CATALOG,
+    CLAIM_REWARDS,
     END_STAGE,
     ENTRY_ROUTE,
     GUILD_RANKINGS,
@@ -277,12 +280,11 @@ class GuildRaidTests(unittest.TestCase):
                 self.assert_rejected({"IsPartial": False})
         self.save(profile)
         before = list(self.db.iterdump())
-        for route in (
-            "/guild-raid2/abandon-stage",
-            "/guild-raid2/claim-season-rewards",
-        ):
-            with self.assertRaises(PacketError):
-                self.call({}, route)
+        self.assertEqual(self.call({}, ABANDON_STAGE), {})
+        self.assertEqual(
+            self.call({}, CLAIM_REWARDS),
+            {"GuildRanking": None, "GuildTotalDamage": 0, "AddedItems": []},
+        )
         self.assertEqual(list(self.db.iterdump()), before)
 
     def test_missing_mismatched_and_invalid_catalogs_fail_without_account_repairs(self):
@@ -486,6 +488,30 @@ class GuildRaidTests(unittest.TestCase):
             self.assertEqual(self.store.account.profile(), profile)
             self.assertEqual((self.root / SELECTION).read_bytes(), selection)
             self.db.execute("PRAGMA query_only=OFF")
+
+    def test_pick_rates_abandon_and_practice_payout_over_the_wire(self):
+        self.install_import()
+        with self.assertRaises(PacketError):
+            self.call({"SeasonId": 1, "BossId": 1001}, BATTLE_INFOS)
+        self.login()
+        self.db.execute("PRAGMA query_only=ON")
+        before = list(self.db.iterdump())
+        self.assertEqual(self.call({"SeasonId": 1, "BossId": 1001}, BATTLE_INFOS), {"Infos": []})
+        for route, payload in [
+            (BATTLE_INFOS, {"seasonId": 1, "bossId": 1001}),
+            (BATTLE_INFOS, {"SeasonId": 1, "BossId": 2001}),
+            (ABANDON_STAGE, {"BossIdx": 1}),
+            (CLAIM_REWARDS, {"Rank": 1}),
+        ]:
+            with self.subTest(route=route), self.assertRaises(PacketError):
+                self.call(payload, route)
+        for _ in range(2):
+            self.assertEqual(self.call(None, ABANDON_STAGE), {})
+            self.assertEqual(
+                self.call(None, CLAIM_REWARDS),
+                {"GuildRanking": None, "GuildTotalDamage": 0, "AddedItems": []},
+            )
+        self.assertEqual(list(self.db.iterdump()), before)
 
     def test_boss_status_refresh_is_native_parameterless_fresh_round_without_rewards_or_writes(
         self,
