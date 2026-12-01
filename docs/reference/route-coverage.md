@@ -68,8 +68,23 @@ installed map. Harvesting a spot credits inventory up to the stock storage limit
 play an individually harvested spot returns after 24 hours. The client supplies its type
 and yield, but the original regrowth schedule was a server decision. Construction,
 movement, material crafting and building timers use the installed building definitions.
-Planted crops grow with stamina spent from both the ordinary and reserve pools. Fishing
-and the mystery pot still have outstanding calls.
+Planted crops grow with stamina spent from both the ordinary and reserve pools. The
+compiled GardenId-only `/heavenholdfarm/change-state` sender has no identified caller
+or response consumer in this build. Planting and harvesting use separate active calls.
+
+A cast spends an owned bait and issues five local bite candidates from its rarity and
+species tables. The preserved fishing script cycles through this list. Catching any one
+candidate closes that cast. The aquarium stores owned fish by floor, enforces capacity
+and keeps its theme. The book preserves best lengths for the caught species and its
+group, plus outstanding first-catch and maximum-size rewards. Selling uses the species'
+listed coin price. Releasing draws from the installed reward pool.
+
+The Mystery Pot consumes unlocked icebox fish and uses the recipe's rarity points,
+rod requirement and reward counts. Home Party uses its material costs, reward tiers and
+guaranteed recruit counter. The client also names a stock ceiling of 50 rolls per batch.
+Blueprints unlock their building allowance and building variants retain the placed
+building's identity. Local random results and the number of bites per cast have not
+been compared against an original service response.
 
 The Pasture can hatch a starter, run the statue visit timer, house and release monsters,
 save agility scores, feed and bond, and update the monster book. Its first-acquisition and
@@ -172,3 +187,17 @@ reconnect. The installed Global catalog contains eight purchasable media items a
 gems each. Event-limited media requires prior ownership. Changing settings and buying
 media have signed packet tests. Playback also requires the corresponding client asset.
 Visitor gifts and event friendship rewards have separate calls.
+
+## Character settings and Coffee Grinders
+
+The character settings popup sends an inventory hero ID. Changing the Knight or martial
+artist keeps the same inventory slot, evolution rank and equipment, and selects the
+matching alternate form from the installed hero table. The Knight also accepts the
+three voice choices offered by the client. Eligible heroes can display an earlier
+unlocked rarity sprite. Replaying a gender-change request cannot toggle the hero twice.
+
+Five Coffee Grinders increase maximum stamina by one up to 90 and credit reserve stamina.
+At 90, the popup previews a reserve refill of 10. A full storage balance rejects the
+exchange before spending grinders. On a copied save, the capped exchange raised reserve
+stamina by exactly 10, switching a mythic Knight preserved the equipped weapon, and buying
+the same 300-gem Backroom track twice with the same request charged once.

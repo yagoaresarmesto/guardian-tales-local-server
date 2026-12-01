@@ -6,7 +6,7 @@ import math
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
-from guardian_tales.heroes.characters import hero_transaction
+from guardian_tales.heroes.characters import hero_transaction, owned_character
 from guardian_tales.modes.guild.raid_static import decode, records
 from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.summons.summon_payment import spend_gems
@@ -105,10 +105,7 @@ def choose_hero(user, ident, specs):
         raise ValueError("Invalid Backroom hero")
     if ident == 0:
         return None
-    matches = [r for r in user["Characters"] if ident in (r["Id"], r["CharacterId"])]
-    if len(matches) != 1:
-        raise ValueError("Choose an owned Backroom hero")
-    hero = matches[0]
+    hero = owned_character(user, ident)
     costume = next(
         (r["ItemId"] for r in user.get("ItemMiscs", []) if r["Id"] == hero.get("Costume")), 0
     )
