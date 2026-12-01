@@ -87,10 +87,10 @@ class MyRoomTests(unittest.TestCase):
             {"AuthKind": 0, "AccessToken": "synthetic-only", "Reconnect": True}, "/auth/sign-in"
         )
 
-    def call(self, body, route=ROUTE):
+    def call(self, body, route=ROUTE, sequence=1901):
         packet = parse_packet(
             encode_packet(
-                Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=1901)
+                Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=sequence)
             )
         )
         return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
@@ -255,7 +255,7 @@ class MyRoomTests(unittest.TestCase):
                 account.read(ROUTE, {"IsPartial": False})["UserMyRoom"]["Used"], [501, 502]
             )
 
-    def test_buy_changes_rewards_and_favorites_remain_separate_unsupported_operations(self):
+    def test_reject_incomplete_operations_without_saving(self):
         before = list(self.db.iterdump())
         for route in (
             "/my-room/buy-item",
@@ -265,4 +265,49 @@ class MyRoomTests(unittest.TestCase):
         ):
             with self.assertRaises(PacketError):
                 self.call({}, route)
+        self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_customize_purchase_favorites_and_reconnect(self):
+        profile = self.store.account.profile()
+        wallet = next(a for a in profile["User"]["Assets"] if a["Id"] == 70003)
+        wallet.update(Amount=350, Spent=0)
+        self.save(profile)
+        buy = {"itemSpecId": 503}
+        response = self.call(buy, "/my-room/buy-item", 101)
+        self.assertIn(503, response["UserMyRoom"]["Used"])
+        change = {"characterId": 1, "x": -2.5, "y": 17, "wallpaperSpecId": 503, "musicSpecId": None}
+        room = self.call(change, "/my-room/changes", 102)["UserMyRoom"]
+        self.assertEqual(
+            room["Hero"]["CharacterId"], profile["User"]["Characters"][0]["CharacterId"]
+        )
+        self.assertEqual((room["X"], room["Y"], room["WallPaper"]), (-2.5, 17, 503))
+        room = self.call({"itemSpecId": 502, "mark": True}, "/my-room/mark-favorites-music", 103)[
+            "UserMyRoom"
+        ]
+        self.assertEqual(room["Favorites"], [502])
+        self.open_session()
+        self.assertEqual(self.assert_read({"IsPartial": False})["UserMyRoom"], room)
+        retry = self.call(buy, "/my-room/buy-item", 101)
+        self.assertEqual(retry["UserMyRoom"], room)
+        self.assertEqual(next(a["Amount"] for a in retry["User"]["Assets"] if a["Id"] == 70003), 50)
+        self.call({"itemSpecId": 502, "mark": False}, "/my-room/mark-favorites-music", 104)
+        self.assertFalse(self.call({"IsPartial": True})["UserMyRoom"]["Favorites"])
+
+    def test_reject_unowned_wrong_kind_nonfinite_and_insufficient_funds(self):
+        profile = self.store.account.profile()
+        for asset in profile["User"]["Assets"]:
+            asset.update(Amount=0, Spent=0)
+        self.save(profile)
+        before = list(self.db.iterdump())
+        for route, body in (
+            ("/my-room/changes", {"wallpaperSpecId": 503}),
+            ("/my-room/changes", {"musicSpecId": 501}),
+            ("/my-room/changes", {"x": float("inf")}),
+            ("/my-room/changes", {"characterId": 87234}),
+            ("/my-room/buy-item", {"itemSpecId": 503}),
+            ("/my-room/buy-item", {"itemSpecId": 504}),
+            ("/my-room/mark-favorites-music", {"itemSpecId": 501, "mark": True}),
+        ):
+            with self.assertRaises(PacketError):
+                self.call(body, route, 105)
         self.assertEqual(list(self.db.iterdump()), before)

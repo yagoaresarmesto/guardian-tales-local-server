@@ -155,3 +155,20 @@ Colosseum's individual rematch refresh accepts the native opponent ID and return
 the current three practice cards. The card therefore uses the latest saved defense
 team and positions. Both the single-card refresh and the regular list refresh were
 tested in signed packet sessions.
+
+## Guardian Base Camp
+
+The level-up call spends saved Guardian Points on one level, subject to the installed
+stage, hero, evolution and exclusive weapon requirements. The reward call records each
+earned level once. A copy of the imported account at the level cap retained its 37
+claimed milestones. A separate copy advanced from the first level and collected the
+100-gem milestone once across two claim attempts.
+
+## Backroom
+
+The Backroom can save a hero, room coordinates, wallpaper, music and favorite tracks.
+Purchases use the installed media price, spend free gems first and retain ownership on
+reconnect. The installed Global catalog contains eight purchasable media items at 300
+gems each. Event-limited media requires prior ownership. Changing settings and buying
+media have signed packet tests. Playback also requires the corresponding client asset.
+Visitor gifts and event friendship rewards have separate calls.
