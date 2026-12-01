@@ -55,6 +55,9 @@ def respond(request, references=None, db=None, request_body=None):
         value = dict(
             value, UserCharacterListPreset=group(db), CoopExpeditionSlots=coop_presets.slots(db)
         )
+        party = db.execute("SELECT value FROM party_preset_state WHERE id=1").fetchone()
+        if party:
+            value["UserPartyPreset2"] = json.loads(party[0])
     if request["api"] == "/content-book/recommend" and db is not None:
         from guardian_tales.modes.tetis.tetis_progress import load_catalog, stored_progress
         from guardian_tales.modes.tetis.tetis_sweep import counter

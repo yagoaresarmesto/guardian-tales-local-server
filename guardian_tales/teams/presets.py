@@ -13,6 +13,7 @@ SELECTION_FIELDS = {
     400: "InfiniteTower",
     600: "ColosseumAttack",
     700: "GuildRaidAndConquest",
+    800: "SingleRaid",
     1300: "GuildPunchKing",
     1700: "RogueChess",
 }
@@ -22,6 +23,7 @@ STOCK_ORBITAL_PRESET_COUNT = 5
 ORBITAL_PRESET_COUNT = 15
 COLOSSEUM_PRESET_COUNT = 30
 RAID_PRESET_COUNT = 30
+SINGLE_RAID_PRESET_COUNT = 10
 DKA_PRESET_COUNT = 7
 EXPEDITION_PRESET_COUNT = 20
 TETIS_PRESET_COUNT = 15
@@ -29,6 +31,7 @@ TETIS_ROSTER_SIZE = 8
 FIXED_CREATION_COUNTS = {
     600: COLOSSEUM_PRESET_COUNT,
     700: RAID_PRESET_COUNT,
+    800: SINGLE_RAID_PRESET_COUNT,
     1300: DKA_PRESET_COUNT,
     1700: TETIS_PRESET_COUNT,
 }
@@ -64,13 +67,16 @@ def create_tables(db):
     )
 
 
-def current_group(db, character_list=False):
+def current_group(db, character_list=False, *, allow_fresh=False):
     if character_list:
         from guardian_tales.modes.tetis.tetis_presets import group
 
         return group(db)
     captured = preserved_read(db, "/preset/get-presets")
     group = captured.get("UserPartyPreset2") if isinstance(captured, dict) else None
+    if captured is None and allow_fresh:
+        row = db.execute("SELECT value FROM party_preset_state WHERE id=1").fetchone()
+        group = json.loads(row[0]) if row else {"Cas": 0, "Presets": []}
     presets = group.get("Presets") if isinstance(group, dict) else None
     if not isinstance(presets, list):
         raise ValueError("Captured party presets are required")
@@ -100,7 +106,7 @@ def validate_members(profile, characters, allow_empty=False, limit=4):
 
 
 def owned_party_preset(db, profile, preset_id, character_list=False):
-    group = current_group(db, character_list)
+    group = current_group(db, character_list, allow_fresh=800 <= preset_id < 810)
     matches = [p for p in group["Presets"] if isinstance(p, dict) and p.get("Id") == preset_id]
     if len(matches) != 1 or not integer(matches[0]["Id"], 1):
         raise ValueError("Saved party preset is missing or ambiguous")
@@ -132,7 +138,7 @@ def choose_preset(user, preset_id, field, base):
     selected, revision = user.get("SelectedPresetId"), user.get("Cas")
     if not isinstance(selected, dict):
         raise ValueError("Invalid saved party selection")
-    current = selected.get(field, 0 if base in (600, 900, 1300, 1700) else None)
+    current = selected.get(field, 0 if base in (600, 800, 900, 1300, 1700) else None)
     if (
         not integer(current)
         or current != 0
@@ -180,7 +186,7 @@ def set_selected(account, body, operation_id):
         field = "Expedition"
     if (
         field is None
-        or base in (600, 1300, 1700)
+        or base in (600, 800, 1300, 1700)
         and body["PresetId"] >= base + FIXED_CREATION_COUNTS[base]
     ):
         raise ValueError("Select an existing supported preset within its mode's slots")
@@ -310,8 +316,8 @@ def save_party(account, body, operation_id, character_list=False):
     incoming = body[request_field]
     base = incoming["Id"] // 100 * 100
     if (
-        base not in ((1700,) if character_list else (400, 600, 700, 1300))
-        or base in (600, 1300, 1700)
+        base not in ((1700,) if character_list else (400, 600, 700, 800, 1300))
+        or base in (600, 800, 1300, 1700)
         and incoming["Id"] >= base + FIXED_CREATION_COUNTS[base]
     ):
         raise ValueError("Use an available preset slot for this mode and preset type")
@@ -320,7 +326,7 @@ def save_party(account, body, operation_id, character_list=False):
         "SELECT request FROM preset_edit_requests WHERE operation_id=?", (operation_id,)
     ).fetchone()
     profile = account.profile()
-    group = current_group(account.db, character_list)
+    group = current_group(account.db, character_list, allow_fresh=base == 800)
     if previous:
         if previous[0] != encoded:
             raise ValueError("Preset edit request identity was reused with different data")
@@ -420,8 +426,8 @@ def delete_existing(account, body, operation_id, character_list=False):
         raise ValueError("Delete an existing preset in a supported slot after the prologue")
     base = body["PresetId"] // 100 * 100
     if (
-        base not in ((1700,) if character_list else (400, 700, 1300))
-        or base in (1300, 1700)
+        base not in ((1700,) if character_list else (400, 700, 800, 1300))
+        or base in (800, 1300, 1700)
         and body["PresetId"] >= base + FIXED_CREATION_COUNTS[base]
     ):
         raise ValueError("Delete an existing preset in a supported slot after the prologue")
@@ -431,7 +437,7 @@ def delete_existing(account, body, operation_id, character_list=False):
         "SELECT request FROM preset_delete_requests WHERE operation_id=?", (operation_id,)
     ).fetchone()
     profile = account.profile()
-    group = current_group(account.db, character_list)
+    group = current_group(account.db, character_list, allow_fresh=base == 800)
     if previous:
         if previous[0] != encoded:
             raise ValueError("Preset deletion request identity was reused with different data")

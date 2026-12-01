@@ -8,6 +8,7 @@ from .presets import (
     MAX_REVISION,
     ORBITAL_PRESET_TYPE,
     RAID_PRESET_COUNT,
+    SINGLE_RAID_PRESET_COUNT,
     STOCK_ORBITAL_PRESET_COUNT,
     TETIS_PRESET_COUNT,
     current_group,
@@ -22,6 +23,7 @@ ROUTE = "/preset/reorder-preset"
 SLOT_COUNTS = {
     ORBITAL_PRESET_TYPE: STOCK_ORBITAL_PRESET_COUNT,
     7: RAID_PRESET_COUNT,
+    8: SINGLE_RAID_PRESET_COUNT,
     13: DKA_PRESET_COUNT,
     17: TETIS_PRESET_COUNT,
     18: RAID_PRESET_COUNT,
@@ -52,7 +54,7 @@ def reorder(account, body, operation_id):
     ).fetchone()
     character_list = body["PresetType"] == 17
     response_field = "UserCharacterListPreset" if character_list else "UserPartyPreset2"
-    group = current_group(account.db, character_list)
+    group = current_group(account.db, character_list, allow_fresh=body["PresetType"] == 8)
     if previous:
         if previous[0] != encoded:
             raise ValueError("Preset reorder request identity was reused with different data")
