@@ -38,11 +38,12 @@ class EquipmentBookTests(unittest.TestCase):
         self.store_profile()
         self.rules = (
             {101: ("Bow", 1, True), 102: ("Bow", 2, True), 103: ("Bow", 5, False)},
-            {4: {"ItemId": [101, 102], "ItemLevel": [0, 1]}},
+            {4: {"ItemId": [101, 102], "ItemLevel": [0, 1], "OptionId": 36, "Level": 5}},
             {"Bow": [20, 50, 80]},
             [100, 200, 300],
             70003,
             [10, 20, 30, 40, 50, 60],
+            {"bow": 23},
         )
         self.enterContext(patch.object(book, "selected_rules", return_value=self.rules))
 
@@ -67,7 +68,13 @@ class EquipmentBookTests(unittest.TestCase):
         self.store_profile()
         self.call(book.SET, {"CollectionId": 4})
         self.call(book.SETS, {"collectionIds": [4]}, 2)
-        self.assertEqual(self.call(book.MASTERY, {"ItemType": "Bow"}, 3), {"Level": 1})
+        mastery = self.call(book.MASTERY, {"ItemType": "Bow"}, 3)
+        self.assertEqual(mastery["Level"], 1)
+        self.assertEqual(
+            {r["OptionId"]: r["Level"] for r in mastery["User"]["Options"]["ItemCollection"]},
+            {36: 5, 23: 1},
+        )
+        self.assertEqual(mastery, self.call(book.MASTERY, {"ItemType": "Bow"}, 3))
         claimed = self.call(book.ITEMS, {"itemSpecIds": [101, 102, 102]}, 4)
         self.assertEqual(claimed["AddedItems"], [{"Id": 0, "ItemId": 70003, "Amount": 50}])
         self.assertEqual(claimed, self.call(book.ITEMS, {"itemSpecIds": [101, 102, 102]}, 4))

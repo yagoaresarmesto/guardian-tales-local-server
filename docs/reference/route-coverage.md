@@ -171,6 +171,14 @@ the current three practice cards. The card therefore uses the latest saved defen
 team and positions. Both the single-card refresh and the regular list refresh were
 tested in signed packet sessions.
 
+Claiming a set or mastery also updates the account's combat bonuses. The 305 recorded
+set claims and 17 mastery levels on an imported profile reproduced all 20 stored
+equipment collection bonuses. Claim retries return the current bonuses.
+
+The Co-op Expedition preset editor can save a healer, dealer and tanker for each of
+its six slots. Both the mode entry and the general preset read see edits. On a copied
+save, all six captured slots round-tripped with their owned heroes and equipment.
+
 ## Legacy Heavenhold village
 
 The Android 3.57 build still has UI callers for all 16 `/heavenhold/` routes.

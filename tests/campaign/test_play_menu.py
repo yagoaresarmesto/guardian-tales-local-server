@@ -17,6 +17,30 @@ from tests.account.test_snapshots import synthetic_snapshot
 
 
 class PlayMenuTests(unittest.TestCase):
+    def test_coop_slot_edit_on_import_roundtrips_through_both_reads(self):
+        self.install_import()
+        self.login()
+        member = {"Id": 1, "Weapon1": None}
+        route = "/coop-expedition/apply-slots"
+        saved = self.call(route, {"slots": {"0": {"Id": 0, "Dealer": member}}})[
+            "CoopExpeditionSlots"
+        ]
+        self.assertEqual(saved["0"]["Dealer"], member)
+        self.assertIn("1", saved)
+        self.assertEqual(
+            self.call(route, {"slots": {"0": {"Id": 0, "Dealer": member}}})["CoopExpeditionSlots"],
+            saved,
+        )
+        self.assertEqual(self.call("/preset/get-presets")["CoopExpeditionSlots"], saved)
+        self.assertEqual(
+            self.call("/coop-expedition/enter", {"IsPartial": False})["UserCoopExpedition"][
+                "Slots"
+            ],
+            saved,
+        )
+        with self.assertRaises(PacketError):
+            self.call(route, {"slots": {"0": {"Dealer": {"Id": 9999}}}})
+
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.store = GuestStore(self.db)

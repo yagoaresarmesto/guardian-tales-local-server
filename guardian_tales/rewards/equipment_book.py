@@ -11,6 +11,7 @@ from guardian_tales.accounts.snapshots import CLIENT, preserved_read
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.content.release import available_in_client
 from guardian_tales.modes.guild.raid_static import source_tables
+from guardian_tales.settlement.village import MAX_REVISION, integer
 
 BASE = "/collection/"
 ALL, NEW, CHECK, ITEMS, SET, SETS, MASTERY, HERO = (
@@ -89,6 +90,7 @@ def catalog(path, version, today):
         [r["TotalExps"] for r in thresholds],
         constants["CollectionRegisterItemReward"],
         constants["CollectionRegisterItemRewardAmountByRank"],
+        {r["Type"].lower(): r["OptionId"] for r in knowledge.get("ItemMasteryBuff", [])},
     )
 
 
@@ -173,7 +175,7 @@ def claims(body, field, multiple):
 
 
 def apply(profile, book, earned, rules, route, body):
-    specs, sets, _, _, reward, amounts = rules
+    specs, sets, _, _, reward, amounts, _ = rules
     if route == MASTERY:
         if (
             not isinstance(body, dict)
@@ -215,6 +217,34 @@ def apply(profile, book, earned, rules, route, body):
     wallet["Amount"] += amount
     user["Cas"] += 1
     return {"AddedItems": [{"Id": 0, "ItemId": reward, "Amount": amount}]}
+
+
+def update_options(user, book, rules):
+    levels = Counter()
+    for ident in book["CustomCollections"]:
+        entry = rules[1].get(ident)
+        if entry:
+            levels[entry["OptionId"]] += entry["Level"]
+    for kind, level in book["ItemMastery"].items():
+        option = rules[6].get(kind.lower())
+        if option is not None:
+            levels[option] += level
+    saved = user["Options"]["ItemCollection"]
+    existing = {r["OptionId"]: r for r in saved}
+    changed = False
+    for option, level in levels.items():
+        if option in existing:
+            if level > existing[option]["Level"]:
+                existing[option]["Level"] = level
+                changed = True
+        else:
+            saved.append(dict(OptionId=option, Level=level, Locked=False, OptionSource=0))
+            changed = True
+    if changed:
+        if not integer(user["Cas"], maximum=MAX_REVISION - 1):
+            raise ValueError("Invalid collection bonus revision")
+        user["Cas"] += 1
+    return changed
 
 
 def handle(account, route, body, operation_id=None):
@@ -272,7 +302,10 @@ def handle(account, route, body, operation_id=None):
                     result["Level"] = book["ItemMastery"][kind]
             else:
                 result = apply(profile, book, earned, rules, route, body)
-                if result.get("AddedItems"):
+                updated = route in (SET, SETS, MASTERY) and update_options(
+                    profile["User"], book, rules
+                )
+                if updated or result.get("AddedItems"):
                     save_profile(account, profile)
                 db.execute(
                     "INSERT INTO equipment_book_requests VALUES(?,?,?)",
@@ -281,6 +314,8 @@ def handle(account, route, body, operation_id=None):
             if route == ITEMS:
                 user = profile["User"]
                 result["User"] = {k: user[k] for k in ("Id", "Cas", "Assets")}
+            elif route in (SET, SETS, MASTERY):
+                result["User"] = {k: profile["User"][k] for k in ("Id", "Cas", "Options")}
         after = json.dumps(book, separators=(",", ":"))
         if after != before:
             db.execute("INSERT OR REPLACE INTO equipment_book VALUES(1,?)", (after,))

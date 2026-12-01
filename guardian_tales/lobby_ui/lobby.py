@@ -50,9 +50,12 @@ def respond(request, references=None, db=None, request_body=None):
     if request["api"] == "/lobby-village/enter-shop":
         value = village_shop(db, request_body, datetime.now(timezone.utc))
     if request["api"] == "/preset/get-presets" and db is not None:
+        from guardian_tales.modes.expedition import coop_presets
         from guardian_tales.modes.tetis.tetis_presets import group
 
-        value = dict(value, UserCharacterListPreset=group(db))
+        value = dict(
+            value, UserCharacterListPreset=group(db), CoopExpeditionSlots=coop_presets.slots(db)
+        )
     if request["api"] == "/content-book/recommend" and db is not None:
         from guardian_tales.modes.tetis.tetis_progress import load_catalog, stored_progress
         from guardian_tales.modes.tetis.tetis_sweep import counter

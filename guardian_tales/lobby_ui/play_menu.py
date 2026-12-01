@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Play menu prerequisites, saved mode entry and Co-op Expedition narrative history."""
 
-from guardian_tales.accounts.snapshots import preserved_read
-from guardian_tales.modes.expedition import coop_narratives
+from guardian_tales.modes.expedition import coop_narratives, coop_presets
 
 PLAY_MENU_ROUTES = (
     "/coop-expedition/enter",
@@ -48,10 +47,7 @@ def read(store, route, body):
         or type(body["IsPartial"]) is not bool
     ):
         raise ValueError("Cooperative expedition entry requires a Boolean IsPartial")
-    presets = preserved_read(store.db, "/preset/get-presets")
-    slots = {} if presets is None else presets.get("CoopExpeditionSlots", {})
-    if not isinstance(slots, dict):
-        raise ValueError("Invalid preserved cooperative expedition slots")
+    slots = coop_presets.slots(store.db)
     # Imports supply the slots. The local save tracks watched scenes.
     # Send the full resource even if the client enters with an older cache.
     narratives = (
