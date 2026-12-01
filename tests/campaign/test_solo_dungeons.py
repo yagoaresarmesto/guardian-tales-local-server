@@ -255,7 +255,12 @@ class SoloDungeonTests(unittest.TestCase):
         self.assertEqual(
             call(unexplored.ENTER, {"IsPartial": True})[unexplored.RESOURCE]["SeasonId"], 0
         )
-        self.assertEqual(self.store.account.profile()[unexplored.RESOURCE]["EventCoinBalance"], 300)
+        self.assertNotIn(unexplored.RESOURCE, self.store.account.profile())
+        now.return_value = datetime(2026, 4, 18, tzinfo=timezone.utc)
+        self.assertEqual(
+            call(unexplored.ENTER, {"IsPartial": True})[unexplored.RESOURCE]["EventCoinBalance"],
+            300,
+        )
 
     def test_tower_normal_entry_order_progress_rewards_and_replay(self):
         self.login()

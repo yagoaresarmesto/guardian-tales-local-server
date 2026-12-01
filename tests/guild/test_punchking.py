@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from guardian_tales.accounts.snapshots import CLIENT, import_snapshot
+from guardian_tales.modes.guild import punchking
 from guardian_tales.modes.guild.guild_raid import CATALOG as RAID_CATALOG
 from guardian_tales.modes.guild.guild_raid import SELECTION_LOCK, select_season
 from guardian_tales.modes.guild.punchking import (
@@ -51,7 +52,25 @@ class PunchkingTests(unittest.TestCase):
             clock.start()
             self.addCleanup(clock.stop)
         self.catalog = {"client": CLIENT, "practice_only": True, "variants": []}
-        arena = {"Seasons": [], "Monsters": []}
+        arena = {
+            "Seasons": [],
+            "Monsters": [],
+            "Constants": {"MaxMessageLetters": 10, "PlayCount": 1, "DailyReward": 1},
+            "HPBar": [{"HPBarTypeId": 10, "MonsterHp": hp} for hp in (100, 105, 110)],
+            "Rewards": [
+                {"SetId": 101, "Step": step, "GuildPoints": step, "CoinAmount": 2}
+                for step in (1, 2, 3)
+            ],
+            "Shops": [
+                {
+                    "PunchkingId": 3,
+                    "ShopId": 11,
+                    "Coins": 2,
+                    "MaxPurchase": 1,
+                    "Rewards": [{"ItemId": 70001, "Amount": 30}],
+                }
+            ],
+        }
         raid = synthetic_catalog()
         values = records(decode(synthetic_static(raid)))[1]
         content = {name: raw for name, (_, raw, _) in values.items()}
@@ -70,6 +89,7 @@ class PunchkingTests(unittest.TestCase):
                 arena["Monsters"].append(
                     {
                         "Id": row["id"],
+                        "HPBarType": 10,
                         "MonsterId": row["monster_id"],
                         "StageId": row["stage_id"],
                         "WeakPoint": row["weak_point"],
@@ -85,7 +105,12 @@ class PunchkingTests(unittest.TestCase):
                 }
             )
             arena["Seasons"].append(
-                {"Id": variant, "SeasonId": 5300000 + variant, "Monsters": [r["id"] for r in days]}
+                {
+                    "Id": variant,
+                    "SeasonId": 5300000 + variant,
+                    "RewardSet": 101,
+                    "Monsters": [r["id"] for r in days],
+                }
             )
             calendar["EventPeriod"].append(
                 {
@@ -101,6 +126,7 @@ class PunchkingTests(unittest.TestCase):
                 }
             )
         content["guildpunchking"] = json.dumps(arena)
+        content["items"] = json.dumps([{"Id": 70001, "Type": "goods"}])
         content["seasondate"] = json.dumps(calendar)
         self.source = self.root / "static_data_get.bin"
         self.source.write_bytes(
@@ -161,6 +187,61 @@ class PunchkingTests(unittest.TestCase):
         with self.assertRaises(PacketError):
             self.call(route, body, sequence)
         self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_calendar_bests_daily_coin_message_point_rewards_and_exchange(self):
+        (self.root / punchking.SELECTION).unlink()
+        self.reject(ENTRY, {"IsPartial": False})
+        now = self.enterContext(patch.object(punchking, "utc_now"))
+        now.return_value = datetime(2020, 1, 1, tzinfo=timezone.utc)
+        start = {"MonsterId": 301}
+        message = dict(start, Message="Go!")
+        self.assertEqual(self.call(ENTRY, {"IsPartial": False})["UserRaid"]["PunchKingSeasonId"], 3)
+        self.assertEqual(self.call(RANKINGS[0])["Rankings"], [])
+        self.reject(punchking.MESSAGE, message)
+        self.reject(punchking.BUY, {"BuyShopId": 11, "Count": 1})
+        self.reject(punchking.CLAIM, {"RewardSetId": 101, "Step": 1})
+        self.call(START, start, 21)
+        hit = self.call(END, {"Damage": 320, "Abandoned": False}, 22)
+        self.assertTrue(hit["IsRenew"])
+        self.assertEqual(hit["GuildRaid"]["PunchKingPoints"], 3)
+        self.assertEqual(hit["UserRaid"]["PunchKingCoins"], 1)
+        self.assertEqual(self.call(END, {"Damage": 320, "Abandoned": False}, 22), hit)
+        self.call(punchking.MESSAGE, message, 23)
+        self.assertEqual(self.call(START, start, 24), {"Messages": ["Go!"]})
+        second = self.call(END, {"Damage": 319, "Abandoned": False}, 25)
+        self.assertFalse(second["IsRenew"])
+        self.assertEqual(second["UserRaid"]["PunchKingCoins"], 1)
+        self.assertEqual(self.call(RANKINGS[2])["MyScore"], 3)
+        claim = self.call(punchking.CLAIM, {"RewardSetId": 101, "Step": 1}, 26)
+        self.assertEqual(claim["UserRaid"]["PunchKingCoins"], 3)
+        self.assertEqual(
+            self.call(punchking.ALL, {"RewardSetId": 101}, 27)["UserRaid"]["PunchKingCoins"], 7
+        )
+        bought = self.call(punchking.BUY, {"BuyShopId": 11, "Count": 1}, 28)
+        self.assertEqual(bought["UserRaid"]["PunchKingCoins"], 5)
+        self.assertEqual(bought["AddedItems"], [{"Id": 0, "ItemId": 70001, "Amount": 30}])
+        self.assertEqual(self.call(punchking.BUY, {"BuyShopId": 11, "Count": 1}, 28), bought)
+        self.reject(punchking.BUY, {"BuyShopId": 11, "Count": 1}, 29)
+        now.return_value += timedelta(days=1)
+        second_day = {"MonsterId": 302}
+        self.assertEqual(self.call(START, second_day, 30)["Messages"], [])
+        self.assertEqual(
+            self.call(END, {"Damage": 106, "Abandoned": False}, 31)["UserRaid"]["PunchKingCoins"], 6
+        )
+        self.assertEqual(self.call(RANKINGS[1])["Rankings"][0]["Value"], 4)
+
+    def test_practice_comment_is_local_to_day_and_has_no_spendable_coins(self):
+        start = {"MonsterId": 101}
+        message = dict(start, Message="Go!")
+        self.reject(punchking.MESSAGE, message)
+        self.call(START, start, 16)
+        self.call(END, {"Damage": 301, "Abandoned": False}, 17)
+        self.call(punchking.MESSAGE, message, 18)
+        self.assertEqual(self.call(START, start, 19)["Messages"], ["Go!"])
+        self.assertEqual(self.call(punchking.ALL, {"RewardSetId": 101})["AddedItems"], [])
+        self.reject(punchking.CLAIM, {"RewardSetId": 101, "Step": 1})
+        self.reject(punchking.BUY, {"BuyShopId": 1, "Count": 1})
+        self.assertEqual(self.profile, self.store.account.profile())
 
     def test_all_21_variant_day_choices_match_native_seven_day_calendar_and_boss(self):
         original = records(decode(self.original))[1]

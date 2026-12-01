@@ -69,8 +69,8 @@ def window(account):
     return None, None, False
 
 
-def state(profile, season):
-    saved = profile.get(RESOURCE)
+def state(profile, season, progress):
+    saved = (progress or {}).get("wallet") or profile.get(RESOURCE)
     if saved and saved.get("SeasonId") == season:
         return saved
     return {
@@ -112,17 +112,23 @@ def handle(account, route, body, operation_id=None):
     if route != DOT and account.needs_prologue():
         raise ValueError("Complete the prologue before playing Unexplored Expedition")
     profile = account.profile()
-    if route == DOT and not (profile.get(RESOURCE) or {}).get("SeasonId"):
+    if (
+        route == DOT
+        and not (profile.get(RESOURCE) or {}).get("SeasonId")
+        and not account.db.execute(
+            "SELECT 1 FROM solo_dungeon_active WHERE mode LIKE 'unexplored-%' LIMIT 1"
+        ).fetchone()
+    ):
         return {"SeasonId": 0, "SeasonClaimed": False, "PlayEarnedEventCoin": 0}
     data, season, playing = window(account)
     ident = season["Id"] if season else 0
-    saved = state(profile, ident)
+    row = dungeons.active(account.db, mode(ident), ident) or {}
+    saved = state(profile, ident, row)
     if route == DOT:
         return {key: saved[key] for key in DOT_FIELDS}
     if route == ENTER and not season:
         return {RESOURCE: saved, "IsPartial": False}
     if route in (TOP, MINE):
-        row = dungeons.active(account.db, mode(ident), ident) or {}
         best = row.get("score", 0)
         record = ranking(profile, best)
         if route == MINE:
@@ -130,7 +136,11 @@ def handle(account, route, body, operation_id=None):
         return {"MyEntry": record, "Rankings": [record] if record else []}
     if not season:
         raise ValueError("No current Unexplored Expedition season or claim period")
-    return dungeons.transact(account, route, body, operation_id, action, (data, season, playing))
+    result = dungeons.transact(account, route, body, operation_id, action, (data, season, playing))
+    result[RESOURCE] = state(
+        account.profile(), ident, dungeons.active(account.db, mode(ident), ident)
+    )
+    return result
 
 
 def mode(ident):
@@ -155,13 +165,13 @@ def rewards(account, profile, data, drops, count=1):
 def action(account, profile, route, body, context):
     data, season, playing = context
     ident = season["Id"]
-    current = state(profile, ident)
     rules = data["rules"]
     progress = dungeons.active(account.db, mode(ident), ident)
-    result = {RESOURCE: True}
+    current = state(profile, ident, progress)
+    result = {}
     if route == ENTER:
         if progress is None:
-            dungeons.save_run(account.db, mode(ident), ident, {"score": 0})
+            progress = {"score": 0}
         result["IsPartial"] = False
     elif progress is None:
         raise ValueError("Enter this Unexplored Expedition before playing or claiming rewards")
@@ -176,7 +186,7 @@ def action(account, profile, route, body, context):
         best = progress["score"]
         result.update(parts, TotalScore=total, NewRecord=total > best)
         if total > best:
-            dungeons.save_run(account.db, mode(ident), ident, {"score": total})
+            progress["score"] = total
         earned = min(
             max(0, season["EventCoinPlayLimit"] - current["PlayEarnedEventCoin"]),
             total // season["EventCoinExchangeMagnification"],
@@ -216,6 +226,10 @@ def action(account, profile, route, body, context):
             raise ValueError("This Unexplored Expedition season has no local rank reward")
         result.update(AddedItems=rewards(account, profile, data, tier["SeasonRewards"]), User=True)
         current["SeasonClaimed"] = True
-    profile[RESOURCE] = current
-    save_profile(account, profile)
+    progress["wallet"] = current
+    dungeons.save_run(account.db, mode(ident), ident, progress)
+    if RESOURCE in profile:
+        profile[RESOURCE] = current
+    if RESOURCE in profile or result.get("User"):
+        save_profile(account, profile)
     return result

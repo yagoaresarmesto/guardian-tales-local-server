@@ -139,7 +139,6 @@ def transact(account, route, body, operation_id, apply, spec):
             "UserDaily",
             "UserEvent",
             "UserRecord",
-            "UserUnexploredExpedition",
         ):
             if result.get(key) is True:
                 result[key] = profile[key]

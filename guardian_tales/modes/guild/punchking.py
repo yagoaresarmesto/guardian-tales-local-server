@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.content.reference import ReferenceData
+from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.teams.presets import DKA_PRESET_COUNT, owned_party_preset
 
 from .guild_menu import own_guild
@@ -16,7 +17,12 @@ ENTRY = PREFIX + "enter"
 START = PREFIX + "start-stage"
 END = PREFIX + "end-stage"
 RANKINGS = tuple(PREFIX + "get-" + kind + "-rankings" for kind in ("guild", "member", "user"))
-ROUTES = (ENTRY, START, END, *RANKINGS)
+MESSAGE = PREFIX + "set-message"
+CLAIM = PREFIX + "claim-point-rewards"
+ALL = PREFIX + "claim-all-point-rewards"
+BUY = PREFIX + "buy-items"
+ACTIONS = (START, END, MESSAGE, CLAIM, ALL, BUY)
+ROUTES = (ENTRY, *ACTIONS, *RANKINGS)
 CATALOG = "guild_punchking_catalog.json"
 SELECTION = "guild_punchking_selection.json"
 
@@ -117,7 +123,11 @@ def context(account):
     selection, variant = selected(account.references)
     profile = account.profile()
     saved = profile.get("UserRaid")
-    if saved is not None and (not isinstance(saved, dict) or saved.get("PunchKingSeasonId", 0)):
+    previous_season = saved.get("PunchKingSeasonId", 0) if isinstance(saved, dict) else 0
+    own_record = dungeons.active(
+        account.db, f"punchking-{previous_season}-{guild['Id']}", previous_season
+    )
+    if saved is not None and (not isinstance(saved, dict) or previous_season and not own_record):
         raise ValueError(
             "Preserved Dungeon Kingdom Arena progress needs its own validated contract"
         )
@@ -148,6 +158,8 @@ def context(account):
 
 
 def handle(account, route, body, operation_id):
+    from . import punchking_season
+
     if route == ENTRY:
         if (
             not isinstance(body, dict)
@@ -175,9 +187,28 @@ def handle(account, route, body, operation_id):
             raise ValueError(
                 "Arena completion requires nonnegative Int32 Damage and Boolean Abandoned"
             )
+    elif route in (MESSAGE, CLAIM, ALL, BUY):
+        fields = {
+            MESSAGE: {"MonsterId", "Message"},
+            CLAIM: {"RewardSetId", "Step"},
+            ALL: {"RewardSetId"},
+            BUY: {"BuyShopId", "Count"},
+        }
+        if (
+            not isinstance(body, dict)
+            or set(body) != fields[route]
+            or any(not integer(body[key], 1) for key in fields[route] - {"Message"})
+        ):
+            raise ValueError("Invalid Dungeon Kingdom Arena exchange or message request")
     else:
         raise ValueError("Unsupported Dungeon Kingdom Arena operation")
+    if not (account.references.directory / SELECTION).exists():
+        return punchking_season.handle(account, route, body, operation_id)
     selection, variant, profile, view = context(account)
+    if route in (MESSAGE, CLAIM, ALL, BUY):
+        return punchking_season.practice_action(
+            account, route, body, operation_id, selection, variant, view
+        )
     if route == ENTRY:
         return {
             "UserRaid": {
@@ -231,7 +262,7 @@ def handle(account, route, body, operation_id):
             )
     # Practice has no currency, reward, attempt, personal-best or official ranking writes.
     return (
-        {"Messages": []}
+        {"Messages": punchking_season.practice_messages(account, selection, variant)}
         if route == START
         else {"GuildRaid": view, "Abandoned": body["Abandoned"], "IsRenew": False}
     )
