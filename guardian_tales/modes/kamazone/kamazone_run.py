@@ -12,6 +12,7 @@ from threading import Lock
 
 from guardian_tales.modes.guild.punchking_static import atomic_write
 from guardian_tales.settlement.village import integer
+from guardian_tales.teams.presets import GEAR_FIELDS, owned_party_preset, validate_members
 
 from . import (
     kamazone,
@@ -29,12 +30,18 @@ SELECT = "/kamazonland/select-characters"
 START = "/kamazonland/start-stage"
 BATTLE = "/kamazonland/start-battle"
 CONCLUDE = "/kamazonland/conclude"
+INFINITY = "/kamazonland/infinitize"
+PRESET = "/kamazonland/apply-preset"
+SET_PRESET = "/kamazonland/apply-set-preset"
 ROUTES = (
     CHALLENGE,
     SELECT,
     START,
     BATTLE,
     CONCLUDE,
+    INFINITY,
+    PRESET,
+    SET_PRESET,
     kamazone_aids.PICK,
     *kamazone_battle.ROUTES,
     *kamazone_events.ROUTES,
@@ -78,14 +85,22 @@ def catalog(source, season_id, floor=1):
     if not integer(maximum, maximum=32, minimum=1):
         raise ValueError("Invalid Kama-ZONE season difficulty range")
     layouts = season.get("Floors", [1])
-    if not isinstance(layouts, list) or not 1 <= floor <= len(layouts):
+    if not isinstance(layouts, list) or not layouts or not integer(floor, minimum=1):
         raise ValueError("Missing seasonal Kama-ZONE floor layout")
+    # The last authored layout repeats for infinity. The native client computes
+    # enemy levels via GetInfiniteLevel and uses floor 8 for reward lookups.
+    last_regular = max(row["Floor"] for row in mode["Difficulty"])
+    if floor > last_regular and len(layouts) <= last_regular:
+        raise ValueError("This season has no infinity floor layout")
+    regular = min(floor, last_regular)
     tiers = {}
     for difficulty in range(1, maximum + 1):
         rows = [
             r
             for r in mode.get("Difficulty", [])
-            if isinstance(r, dict) and r.get("Difficulty") == difficulty and r.get("Floor") == floor
+            if isinstance(r, dict)
+            and r.get("Difficulty") == difficulty
+            and r.get("Floor") == regular
         ]
         if len(rows) != 1 or any(
             not integer(rows[0].get(k), minimum=1)
@@ -96,7 +111,7 @@ def catalog(source, season_id, floor=1):
     floors = [
         r
         for r in mode.get("FloorPresets", [])
-        if isinstance(r, dict) and r.get("FloorId") == layouts[floor - 1]
+        if isinstance(r, dict) and r.get("FloorId") == layouts[min(floor, len(layouts)) - 1]
     ]
     if not 2 <= len(floors) <= 128 or any(
         not integer(r.get("Id"), minimum=1) or not integer(r.get("Step")) for r in floors
@@ -179,6 +194,7 @@ def catalog(source, season_id, floor=1):
         starting=roots[0],
         groups=groups,
         next_tiers=next_tiers,
+        infinity_floor=last_regular if len(layouts) > last_regular else None,
         loot=kamazone_loot.pools(mode, season, COMBAT),
     )
 
@@ -259,6 +275,10 @@ def load(references, filename=STATE):
         value.setdefault("floor", 1)
         value.setdefault("keeping_artifact_id", None)
         value.setdefault("opening_aids", {})
+        value.setdefault("infinite", False)
+        value.setdefault("clear_records", {})
+        value.setdefault("season_points", 0)
+        value.setdefault("preset_members", [])
     if isinstance(value, dict) and "shops" not in value:
         value = dict(value, shops={})
     if (
@@ -281,6 +301,10 @@ def load(references, filename=STATE):
             "states",
             "keeping_artifact_id",
             "opening_aids",
+            "infinite",
+            "clear_records",
+            "season_points",
+            "preset_members",
             "seen_operations",
             "shops",
             *kamazone_shelter.defaults(),
@@ -300,6 +324,17 @@ def load(references, filename=STATE):
         or type(value["active"]) is not bool
         or type(value["stage_started"]) is not bool
         or type(value["battle_started"]) is not bool
+        or type(value["infinite"]) is not bool
+        or not integer(value["season_points"])
+        or not isinstance(value["clear_records"], dict)
+        or any(
+            not k.isdecimal()
+            or not integer(int(k), minimum=1, maximum=32)
+            or not integer(v, minimum=1)
+            for k, v in value["clear_records"].items()
+        )
+        or not isinstance(value["preset_members"], list)
+        or len(value["preset_members"]) > 4
         or not isinstance(value["characters"], list)
         or len(value["characters"]) > 4
         or any(not integer(i, minimum=1) for i in value["characters"])
@@ -340,6 +375,8 @@ def owner(account):
 
 def matching(account, source, season_id):
     value = load(account.references, run_file(source, season_id))
+    if value and value["season_id"] != season_id:
+        value = load(account.references, f"kamazone_season_run_{season_id}.json")
     user_id, owned = owner(account)
     if (
         value is None
@@ -404,6 +441,30 @@ def project(account, source, season_id, response):
     user.update(Characters=list(value["characters"]), Hps={str(i): HP_SCALE for i in sorted(owned)})
     if value["formation"] is not None:
         user["Formation"] = copy.deepcopy(value["formation"])
+    if value["clear_records"]:
+        records = [0] * (1 + max(int(k) for k in value["clear_records"]))
+        for key, floor in value["clear_records"].items():
+            records[int(key)] = floor
+        user.update(
+            ClearRecords=records,
+            ClearRecordsInSeason=records[:],
+            KamazonEventPoint=value["season_points"],
+        )
+        if max(records) > 8:
+            user["InfinityRecordInSeason"] = max(records)
+    if value["preset_members"]:
+        # Older clients build combat units from User.Characters. Supply the
+        # mode loadout with the same roster kept in UserKamazonLand.Characters.
+        original = account.profile()["User"]
+        members = {r["Id"]: r for r in value["preset_members"]}
+        heroes = copy.deepcopy(original["Characters"])
+        for hero in heroes:
+            if hero["Id"] in members:
+                for field in GEAR_FIELDS:
+                    hero["Accessory1" if field == "Accessory" else field] = (
+                        members[hero["Id"]].get(field) or None
+                    )
+        response["User"] = {"Id": original["Id"], "Cas": original["Cas"], "Characters": heroes}
     if value["active"] or value["states"]:
         nodes = copy.deepcopy(floor_nodes(source, season_id, value["seed"], value["floor"]))
         for node in nodes:
@@ -422,6 +483,8 @@ def project(account, source, season_id, response):
         kamazone_shop.project(value, user)
         kamazone_shelter.project(value, user)
         kamazone_events.project(value, user)
+        if value["infinite"]:
+            user["Progress"]["Infinitized"] = True
     return response
 
 
@@ -451,6 +514,24 @@ def _handle(account, source, season_id, route, request, operation_id):
             raise ValueError(
                 "Select a preserved Kama-ZONE difficulty from 1 to " + str(max(data["tiers"]))
             )
+    elif route in (PRESET, SET_PRESET):
+        key = "PresetId" if route == PRESET else "PartyPreset"
+        if not isinstance(request, dict) or set(request) != {key}:
+            raise ValueError("Select a Kama-ZONE party preset")
+        if route == PRESET:
+            if not integer(request[key], minimum=1):
+                raise ValueError("Invalid Kama-ZONE preset ID")
+            preset = owned_party_preset(account.db, account.profile(), request[key])
+        else:
+            preset = request[key]
+        if not isinstance(preset, dict) or not isinstance(preset.get("Characters"), list):
+            raise ValueError("Invalid Kama-ZONE preset characters")
+        preset_members = [r for r in preset["Characters"] if r is not None]
+        validate_members(account.profile(), preset_members)
+        preset_members = [{k: r[k] for k in ("Id", *GEAR_FIELDS) if k in r} for r in preset_members]
+    elif route == INFINITY:
+        if request not in (None, {}) or not previous or not previous["active"]:
+            raise ValueError("Enter infinity from a completed Kama-ZONE challenge")
     elif route == SELECT:
         ids = request.get("CharacterIds") if isinstance(request, dict) else None
         if (
@@ -535,6 +616,10 @@ def _handle(account, source, season_id, route, request, operation_id):
             states={},
             keeping_artifact_id=None,
             opening_aids={},
+            infinite=False,
+            clear_records={},
+            season_points=0,
+            preset_members=[],
             seen_operations=[],
             shops={},
             **kamazone_battle.defaults(),
@@ -558,6 +643,7 @@ def _handle(account, source, season_id, route, request, operation_id):
                 battle_started=False,
                 current_node_id=data["starting"],
                 states={str(data["starting"]): 8},
+                infinite=False,
                 shops={},
                 **kamazone_battle.defaults(),
                 **kamazone_shelter.defaults(),
@@ -567,10 +653,30 @@ def _handle(account, source, season_id, route, request, operation_id):
             kamazone_aids.start(
                 value, kamazone_aids.selected(account.references, source, season_id), source
             )
-    elif route == SELECT:
+    elif route in (SELECT, PRESET, SET_PRESET):
         if value["battle_started"] or value["pending_result"] == 1:
             raise ValueError("Cannot change Kama-ZONE characters during an active stage")
-        value["characters"] = list(ids)
+        if route == SELECT:
+            value["characters"] = list(ids)
+            value["preset_members"] = [r for r in value["preset_members"] if r["Id"] in ids]
+        else:
+            value["characters"] = [r["Id"] for r in preset_members]
+            value["preset_members"] = preset_members
+    elif route == INFINITY:
+        node_id = value["current_node_id"]
+        if not value["infinite"]:
+            if (
+                value["difficulty"] != max(data["tiers"])
+                or floor != data["infinity_floor"]
+                or data["nodes"][node_id].get("NextNodeIds")
+                or not value["states"].get(str(node_id), 0) & 2
+            ):
+                raise ValueError(
+                    "Clear the final boss on the highest difficulty before entering infinity"
+                )
+            value["infinite"] = True
+            if value["pending_result"] is None:
+                next_floor(value, source, season_id)
     elif route == BATTLE:
         if not value["stage_started"] or request["NodeId"] != value["current_node_id"]:
             raise ValueError("Enter the selected Kama-ZONE node before loading its battle")
@@ -601,24 +707,17 @@ def _handle(account, source, season_id, route, request, operation_id):
         settled_victory = kamazone_battle.apply(
             value, route, request, nodes, data["loot"], source, account.references
         )
-        if (
-            settled_victory
-            and value["difficulty"] in data["next_tiers"]
-            and not data["nodes"][request["NodeId"]].get("NextNodeIds")
-        ):
-            next_floor = floor + 1
-            starting = catalog(source, season_id, next_floor)["starting"]
-            floor_nodes(source, season_id, value["seed"], next_floor)
-            value.update(
-                floor=next_floor,
-                current_node_id=starting,
-                states={str(starting): 8},
-                monster_hps={},
-                shops={},
-                shelters={},
-                events={},
-                last_result_hash=None,
-            )
+        if settled_victory and not data["nodes"][request["NodeId"]].get("NextNodeIds"):
+            key = str(value["difficulty"])
+            best = value["clear_records"].get(key, 0)
+            tier = data["tiers"][value["difficulty"]]
+            if floor <= (data["infinity_floor"] or floor):
+                value["season_points"] += tier.get("SeasonPoint", 0)
+                if floor > best:
+                    value["season_points"] += tier.get("SeasonPointSpecial", 0)
+            value["clear_records"][key] = max(best, floor)
+            if value["difficulty"] in data["next_tiers"] or value["infinite"]:
+                next_floor(value, source, season_id)
         if value["battle_count"] != count:
             kamazone_event_effects.tick(value, "Battle")
     elif route in kamazone_shop.ROUTES:
@@ -713,8 +812,34 @@ def _handle(account, source, season_id, route, request, operation_id):
     encoded = json.dumps(value, indent=2).encode() + b"\n"
     if not kamazone_events.valid(value) or len(encoded) > 32768:
         raise ValueError("Local Kama-ZONE event state exceeds its bounded format")
-    atomic_write(account.references.directory / run_file(source, season_id), encoded)
+    filename = run_file(source, season_id)
+    if filename == STATE:
+        old = load(account.references)
+        if old is not None and old["season_id"] != season_id:
+            atomic_write(
+                account.references.directory / f"kamazone_season_run_{old['season_id']}.json",
+                json.dumps(old).encode(),
+            )
+    atomic_write(account.references.directory / filename, encoded)
     return response_extras(route, request, value)
+
+
+def next_floor(value, source, season_id):
+    floor = value["floor"] + 1
+    starting = catalog(source, season_id, floor)["starting"]
+    floor_nodes(source, season_id, value["seed"], floor)
+    value.update(
+        floor=floor,
+        current_node_id=starting,
+        states={str(starting): 8},
+        monster_hps={},
+        shops={},
+        shelters={},
+        events={},
+        last_result_hash=None,
+        pending_result=None,
+        stage_started=False,
+    )
 
 
 def response_extras(route, request, value):

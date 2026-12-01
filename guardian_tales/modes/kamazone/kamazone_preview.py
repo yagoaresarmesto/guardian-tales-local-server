@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from guardian_tales.settlement.village import integer
 
-from . import kamazone, kamazone_practice, kamazone_run
+from . import kamazone, kamazone_economy, kamazone_practice, kamazone_run
 
 ROUTE = "/kamazonland/enter"
 RANKINGS = "/kamazonland/get-rankings"
@@ -109,4 +109,5 @@ def enter(account, request):
     response = kamazone_practice.project(
         account.references, source, selected["season_id"], response
     )
-    return kamazone_run.project(account, source, selected["season_id"], response)
+    response = kamazone_run.project(account, source, selected["season_id"], response)
+    return kamazone_economy.project(account, selected["season_id"], response)

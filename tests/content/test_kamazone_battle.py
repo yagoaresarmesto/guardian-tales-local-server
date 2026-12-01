@@ -72,8 +72,6 @@ class KamazoneBattleTests(unittest.TestCase):
             "Benefits",
             "KamazonPoint",
             "KamazonPointTotal",
-            "ClearRecords",
-            "ClearRecordsInSeason",
         ):
             self.assertEqual(user[key], self.initial[key], key)
         self.owner.assert_untouched()
@@ -175,6 +173,9 @@ class KamazoneBattleTests(unittest.TestCase):
                     self.assertEqual(packet["AddedSilverCoin"], amount)
                     self.assertEqual(packet["UserKamazonLand"], ended)
                 case.assert_no_account_or_static_changes(ended)
+                expected_records = [0, 0, 0, 1] if kind == "Boss" else []
+                self.assertEqual(ended["ClearRecordsInSeason"], expected_records)
+                self.assertEqual(ended["ClearRecords"], expected_records)
 
     def test_recent_results_and_close_retries_cannot_replace_a_newer_battle(self):
         self.call(battle.END, self.result, 401)

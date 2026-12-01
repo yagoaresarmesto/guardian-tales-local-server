@@ -80,8 +80,7 @@ def event_mode(tables, season_id):
     )
     event["Seasons"].append(season)
     # The lobby looks up the active NPC's likeability thresholds by season ID.
-    # Link its display rows to the practice season as well. Practice grants no
-    # likeability points, claims, or account inventory.
+    # The archived challenge shares the modern lobby's NPC and gift thresholds.
     if "PointRewards" in event:
         event["PointRewards"] += [
             dict(row, SeasonId=season_id)

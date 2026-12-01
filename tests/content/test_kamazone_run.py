@@ -397,7 +397,7 @@ class KamazoneRunTests(unittest.TestCase):
                 self.challenge()
             self.assertFalse((self.root / run.STATE).exists())
 
-    def test_map_entry_does_not_enable_unimplemented_loot_scores_shops_or_reward_routes(self):
+    def test_map_entry_alone_does_not_qualify_for_rewards_or_infinity(self):
         self.challenge()
         previous = (self.root / run.STATE).read_bytes()
         for route in (

@@ -8,6 +8,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from guardian_tales.modes.kamazone import kamazone_battle as battle
+from guardian_tales.modes.kamazone import kamazone_economy as economy
 from guardian_tales.modes.kamazone import kamazone_run as run
 from guardian_tales.runtime.bootstrap import BootstrapSession
 from guardian_tales.runtime.protocol import PacketError
@@ -39,6 +40,99 @@ class KamazoneConcludeTests(unittest.TestCase):
 
     def entry(self):
         return self.call("/kamazonland/enter", {"IsPartial": False})["UserKamazonLand"]
+
+    def test_infinity_preset_and_season_reward_transactions(self):
+        fixture = self.owner.fixture
+        tables = fixture.tables
+        archive = {"Gacha": [], "Seasons": [], "Constants": {"BottleCapGoldExchangeRate": 45}}
+        tables["kamazonland"] = archive
+        tables["items"] = [{"Id": 70001, "Type": "goods"}, {"Id": 70020, "Type": "goods"}]
+        mode = tables["kamazonland2"]
+        mode.setdefault("Constants", {}).update(GachaPrice=50, MaxTokenCount=15)
+        mode["Missions"] = [
+            dict(
+                Id=1,
+                GroupId=1,
+                EventId=43,
+                ResetType="None",
+                Type="KamazonLandClear",
+                Key=1,
+                Value=3,
+                RewardPoint=2,
+                RewardToken=1,
+            )
+        ]
+        mode["Gacha"] = [
+            dict(Id=1, GachaSetId=1, Weight=1, Rewards=[{"ItemId": 70001, "Amount": 15}])
+        ]
+        mode["PointRewards"] = [
+            dict(Step=1, Points=2, SeasonId=43, Rewards=[{"ItemId": 70001, "Amount": 11}])
+        ]
+        for season in mode["Seasons"]:
+            season.update(GachaSetId=1, Floors=[1, 1])
+        for row in mode["Difficulty"]:
+            row.update(SeasonPoint=100, TicketReward=45)
+        fixture.write_source()
+        self.owner.owner.command("select", "--season-id", "43")
+        hero = self.owner.characters[0]
+        preset = {"PartyPreset": {"Characters": [{"Id": hero}, None]}}
+        selected = self.call(run.SET_PRESET, preset)
+        self.assertEqual(selected["UserKamazonLand"]["Characters"], [hero])
+        self.assertIn("Characters", selected["User"])
+        self.call(run.CHALLENGE, {"Difficulty": 3})
+        with self.assertRaises(PacketError):
+            self.call(run.INFINITY, None)
+        with self.assertRaises(PacketError):
+            self.call(economy.SWEEP, {"count": 1})
+        self.assertEqual(self.call(economy.EXCEPT, None), {"ExceptItemSpecIds": []})
+        for node in (110, 120):
+            user = self.entry()
+            if node == 110:
+                node = next(
+                    n["Id"] for n in user["Nodes"] if n["Step"] == 1 and n["Type"] in run.COMBAT
+                )
+            self.call(run.START, {"NodeId": node})
+            selected = self.call(run.BATTLE, {"NodeId": node, "Formation": [1, 2, 3, 4]})[
+                "UserKamazonLand"
+            ]
+            n = next(n for n in selected["Nodes"] if n["Id"] == node)
+            self.call(
+                battle.END,
+                dict(
+                    NodeId=node,
+                    Result=1,
+                    CharacterHps={str(hero): 10000},
+                    MonsterHps=[0] * len(n["BattleMonsters"]),
+                ),
+            )
+            self.call(battle.CLOSE, {"NodeId": node})
+        self.assertEqual(self.entry()["ClearRecordsInSeason"], [0, 0, 0, 1])
+        infinite = self.call(run.INFINITY, None)["UserKamazonLand"]["Progress"]
+        self.assertTrue(infinite["Infinitized"])
+        self.assertEqual(infinite["Floor"], 2)
+        mission = self.call(economy.MISSIONS, {"missionIds": [1]})
+        self.assertEqual(mission["UserKamazonLand"]["KamazonTicket"], 1)
+        sweep = self.call(economy.SWEEP, {"count": 1})
+        self.assertEqual(sweep["UserKamazonLand"]["KamazonEventPoint"], 147)
+        gift = self.call(economy.GIFT, {"Count": 2}, 9901)
+        self.assertEqual(gift["AddedItems"][0]["Amount"], 30)
+        self.assertEqual(self.call(economy.GIFT, {"Count": 2}, 9901), gift)
+        self.assertEqual(gift["UserKamazonLand"]["Likeability"]["Points"], 2)
+        with self.assertRaises(PacketError):
+            self.call(economy.GIFT, {"Count": 1})
+        claim = self.call(economy.CLAIM, None)
+        self.assertEqual(claim["AddedItems"][0]["Amount"], 11)
+        with self.assertRaises(PacketError):
+            self.call(economy.CLAIM, None)
+        account = self.session.store.account
+        profile = account.profile()
+        economy.caps(profile["User"])["Amount"]=4
+        with account.db:
+            account.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        exchanged = self.call(economy.EXCHANGE, None)
+        self.assertEqual(exchanged["ExchangeItems"][0]["Amount"], 4)
+        self.assertEqual(exchanged["AddedItems"][0]["Amount"], 180)
+        self.assertEqual(self.call(economy.EXCHANGE, None)["AddedItems"], [])
 
     def finish(self, sequence=None):
         return self.call(run.CONCLUDE, self.body, sequence)["UserKamazonLand"]

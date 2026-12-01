@@ -59,6 +59,7 @@ def read(account, request):
         "DeathMatchHighestTrophy",
     ):
         card[key] = _number(misc.get(key), key, nullable=True)
-    # Both keys are consumed directly by the native success callback. Empty
-    # packs/stickers describe this view only; no ownership record is reset.
-    return {"UserProfileCard": card, "UserStickerPacks": []}
+    packs = profile.get("UserStickerPacks") or []
+    if not isinstance(packs, list) or not all(type(i) is int and i > 0 for i in packs):
+        raise ValueError("Invalid saved profile-card sticker packs")
+    return {"UserProfileCard": card, "UserStickerPacks": list(packs)}

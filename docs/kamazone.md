@@ -8,8 +8,8 @@ without a card tap. Difficulties 1, 2 and 3 use the preserved regular floor layo
 victories offer seasonal artifacts. Confirming a boss reward opens the next
 regular floor and carries the party, HP and inventory forward. Shops sell preserved seasonal artifacts for run-local silver coins. Shelters support resting, reviving and purification. Special nodes
 support weighted events, local effects and story continuations.
-Reactive battle artifact effects, event battles/bottle caps and season rewards remain
-unimplemented. APK combat entry,
+Some reactive battle artifact effects, special-event battles and their bottle-cap
+awards remain unavailable. APK combat entry,
 accepted victory results, map return, further normal/elite encounters and shop
 entry/exit, shelter Rest and the following boss battle are observed. Finish
 Challenge can conclude the local run; an accepted finish followed by a fresh
@@ -30,7 +30,7 @@ while representative APK runs verify scene loading, action feedback and caching.
 | Starting (1) | Initial challenge position and original connections | No separate encounter action |
 | Normal (2) | Battle, HP, silver, seasonal artifact choice and connected progression | Other reactive battle effects |
 | Elite (3) | Same lifecycle with elite enemies, silver and loot weights | Elite affixes |
-| Boss (4) | Boss silver, artifact selection and transition to the next regular floor | Final season clear, infinity and season rewards |
+| Boss (4) | Boss silver, artifact selection, clear records, seasonal points and floor transitions including Infinity | Online rankings |
 | Shelter (5) | Rest, one random revive, one random curse removal, skip and resume; Rest observed in the APK | Artifact-based recovery modifiers; revive/purify APK verification |
 | Shop (6) | Buy seasonal normal artifacts with silver, apply artifact discounts, replace at capacity, resume and exit | Curse and effect goods, including shop refresh |
 | Special (7) | Weighted seasonal events, conditions, persistent choice/results, local effects, random conclusions and story continuations | Event battles, bottle-cap awards, additional condition/effect kinds and APK validation |
@@ -245,8 +245,8 @@ The preserved Global season defines exactly **three difficulties**, numbered
 **1, 2 and 3**, each with eight original difficulty/floor rows. The backend accepts
 each retained difficulty, without rewriting their enemy levels. For season 43,
 floor one's normal/elite/boss levels are 59/62/64, 85/88/90 and 116/116/118.
-Subsequent regular floors use their own layouts and difficulty rows. Final
-season scoring and infinity mode are outside the implemented flow.
+Subsequent regular floors use their own layouts and difficulty rows. Clearing
+the final boss on the highest difficulty offers Infinity when the season supports it.
 
 After updating, close the game and restart only the backend using the usual
 working state, certificate and reference arguments. Keep CDN and bridge open.
@@ -302,10 +302,8 @@ preserved nonhidden monster groups and preset positions, and guarantees one
 reachable opening battle with an originally allowed type. Elite affixes are not
 generated yet. Shops and special nodes retain their original probabilities.
 Shop, shelter and supported special-event navigation are implemented.
-Account currency rewards, scored rankings and
-season completion remain unimplemented.
-Only reported wins in an active matching battle clear a local combat node;
-reward balances and season-wide clears are not fabricated.
+Seasonal points and floor records update after settling a winning boss battle.
+Online rankings remain unavailable.
 
 The reported difficulty-3 challenge request is APK observed. Its APK retry reached
 the generated map, then sent `/kamazonland/start-stage` with `NodeId:111` for a
@@ -464,20 +462,21 @@ the shop visit persisted its sold flag, artifact and 50 remaining silver.
 
 The [client route inventory](reference/client-api-inventory.json) lists 23 direct
 `/kamazonland/` routes. Adding the separately identified ranking read gives 24.
-The current backend registers 16. The following eight have no handler.
+The local backend registers all 24. The following actions complete the route list.
 
-| Player action | Missing routes under `/kamazonland/` |
+| Action | Local behavior |
 | --- | --- |
-| Apply a preset or set preset | `apply-preset`, `apply-set-preset` |
-| Open the gacha reward list (excluded item specs) | `get-except-item-spec-ids` |
-| Enter infinite mode or sweep | `infinitize`, `sweep` |
-| Buy a random box or gacha draw | `buy-random-box`, `buy-gacha` |
-| Claim a likeability reward | `claim-likeability-reward` |
+| `apply-preset`, `apply-set-preset` | Load an owned preset or the party sent by the editor and project its saved equipment onto the run. |
+| `infinitize` | Continue from the defeated final boss on the highest difficulty. Additional floors reuse the authored Infinity map. |
+| `sweep` | Spend held tickets for the reward at the best recorded difficulty and floor in the selected season. |
+| `buy-gacha`, `claim-likeability-reward` | Spend seasonal chocolates on gifts from the season's weighted reward set and claim the NPC reward at each threshold. |
+| `get-except-item-spec-ids`, `buy-random-box` | Exclude owned unique prizes and spend bottle caps on an archived box where the original season defines one (39 and 40). |
+| `/exchange/kamazon-land` | Exchange saved bottle caps for gold at the installed rate, currently 45 gold per cap. |
+| `/mission/claim-event-all` | Claim completed Kama-ZONE floor missions or eligible saved daily missions for chocolates and tickets. Some daily activities still lack a local progress producer. |
 
-A related exchange operation, `/exchange/kamazon-land`, also lacks a handler
-outside that namespace. A registered route can have partial behavior. Rankings
-return an empty list. The final regular floor has no season scoring or payout. Normal shops do
-not yet offer curses, effect goods or stock refresh. Special-event combat and
+Boss clears earn the authored regular floor points. The local first-clear bonus uses the floor's
+special point value. Each season retains its records and wallet across new challenges.
+Rankings return an empty list. Normal shops do not yet offer curses, effect goods or stock refresh. Special-event combat and
 bottle-cap award branches remain unavailable. Elite affixes, additional reactive
 artifact effects (including percentage-based coin variance) and artifact-based
 shelter recovery remain incomplete. This audit covers known requests and code paths. A complete
