@@ -345,6 +345,23 @@ keeps one entry. Stage progress and rewards are independent of this history.
 Android 3.57.0's installed `coopexpedition` table lists 19 scenes across four
 chapters. Packet tests cover a repeat request and reconnect.
 
+## Awakening Dungeon
+
+The Recommended and Rift tabs use `/garage/sweep-stage` for the Awakening
+Dungeon. A three-star clear enables sweeping that stage. Each run draws
+awakening materials from the installed stage's normal cars, golden cars and
+clear rewards. Sweeps use the daily ticket allowance and can spend gems for
+additional runs at the price quoted by the game's sweep confirmation.
+
+Manual battles open the stage, start its timer, report time lost during
+interruptions, submit the cleared phases and return to the menu. A first
+clear reimburses its ticket and opens the next level for that day. A paid
+ticket refill uses `/garage/reset-playcount`. Android 3.57 Global lists 15
+available levels in each of seven groups. The server uses the ordinary drop
+tables. Event multipliers and rewarded advertisements are outside this
+implementation. Packet tests cover manual play, first clear, paid refill,
+sweep and retries. The live client still needs an in-game check.
+
 ## Co-op Expedition coin exchange
 
 When the client requests `/user/exchange-coop-expedition-coin`, the local
