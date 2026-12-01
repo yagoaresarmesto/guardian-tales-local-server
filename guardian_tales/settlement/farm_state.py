@@ -20,6 +20,11 @@ def catalog(body):
     data["PastureFood"] = [r for r in items if r.get("Type") == "pasturefood"]
     data["Seeds"] = [r for r in items if r.get("Type") == "seed"]
     data["FarmMaterials"] = [r for r in items if r.get("Type") == "farmmaterial"]
+    data["FishingTools"] = [r for r in items if r.get("Type") == "fishingtool"]
+    data["FarmBlueprints"] = [r for r in items if r.get("Type") == "farmblueprint"]
+    data["PartyCountLimit"] = json.loads(tables.get("constants", (None, "{}"))[1]).get(
+        "NumSlideMaxCount"
+    )
     data["Currencies"] = {r["Id"] for r in items if r.get("Type") == "goods"}
     data["MaterialStorage"] = {
         r["Id"]: r["FarmMaterialStorage"] for r in items if r.get("FarmMaterialStorage")
@@ -30,6 +35,13 @@ def catalog(body):
 
 
 def create_tables(db):
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS farm_cast "
+        "(id INTEGER PRIMARY KEY CHECK(id=1), last_id INTEGER NOT NULL, candidates TEXT NOT NULL)"
+    )
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS farm_fish_collection (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)"
+    )
     db.execute(
         "CREATE TABLE IF NOT EXISTS farm_obstacle_regrowth (slot INTEGER PRIMARY KEY, due INTEGER NOT NULL)"
     )

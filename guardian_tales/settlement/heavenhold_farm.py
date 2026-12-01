@@ -4,7 +4,7 @@
 import time
 from functools import partial
 
-from . import farm_state, farm_work
+from . import farm_fishing, farm_state, farm_work, farm_workshop
 from .village import INT_MAX, integer
 
 RESOURCE = "UserHeavenHoldFarm"
@@ -17,6 +17,8 @@ MOVE_SPOT = "/heavenholdfarm/move-obstacle-spot"
 LOCK = "/heavenholdfarm/lock-fish"
 UNLOCK = "/heavenholdfarm/unlock-fish"
 FIELDS = {
+    **farm_workshop.FIELDS,
+    **farm_fishing.FIELDS,
     **farm_work.FIELDS,
     CREATE: {"FarmBuildingSpecId"},
     MOVE: {"BuildingId", "Position"},
@@ -26,7 +28,8 @@ FIELDS = {
     LOCK: {"FishIds"},
     UNLOCK: {"FishIds"},
 }
-ROUTES = (ENTER, *FIELDS)
+READS = (ENTER, farm_fishing.ALL, farm_fishing.UPDATED)
+ROUTES = (*READS, *FIELDS)
 
 
 def new_building(ident, spec):
@@ -144,6 +147,8 @@ def regrow(db, farm, rules, now):
 
 
 def apply(db, user, farm, rules, route, body):
+    if body is None and not FIELDS[route]:
+        body = {}
     if not isinstance(body, dict) or set(body) != FIELDS[route]:
         raise ValueError("Invalid Heavenhold Farm request fields")
     now = int(time.time())
@@ -156,6 +161,9 @@ def apply(db, user, farm, rules, route, body):
         "GardenId",
         "TargetSpecId",
         "SeedSpecId",
+        "RecipeId",
+        "ItemId",
+        "ChangeBuildingSpecId",
     ):
         if key in body and not integer(body[key], minimum=1):
             raise ValueError("Invalid Heavenhold Farm ID")
@@ -169,6 +177,10 @@ def apply(db, user, farm, rules, route, body):
             raise ValueError("Farm positions require two grid coordinates")
     if route in farm_work.FIELDS:
         return farm_work.apply(user, farm, rules, route, body)
+    if route in farm_workshop.FIELDS:
+        return farm_workshop.apply(user, farm, rules, route, body)
+    if route in farm_fishing.FIELDS:
+        return farm_fishing.apply(db, user, farm, rules, route, body)
     if route == CREATE:
         return create(user, farm, rules, body["FarmBuildingSpecId"])
     if route in (MOVE, REMOVE):
@@ -202,6 +214,13 @@ def apply(db, user, farm, rules, route, body):
 
 
 def handle(account, route, body, operation_id):
+    if route in (farm_fishing.ALL, farm_fishing.UPDATED):
+        if body not in (None, {}):
+            raise ValueError("The farm fish collection accepts no arguments")
+        book = farm_fishing.collection(account.db)
+        if route == farm_fishing.ALL:
+            return book
+        return {key: book.get(key, []) for key in ("NewFishes", "MaxFishes")}
     if route == ENTER:
         # Older minimal reference packs still support the empty Expedition farm read.
         rules = None
