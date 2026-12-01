@@ -238,3 +238,11 @@ At 90, the popup previews a reserve refill of 10. A full storage balance rejects
 exchange before spending grinders. On a copied save, the capped exchange raised reserve
 stamina by exactly 10, switching a mythic Knight preserved the equipped weapon, and buying
 the same 300-gem Backroom track twice with the same request charged once.
+
+## Summon history
+
+The history popup reads separate local character and weapon draw receipts. For
+Android 3.57.0 it shows up to 30 batches per tab from the last seven days. The native
+decoder takes the item or hero spec, acquisition state and duplicate crystal amount
+for each result. A repeated summon contributes one history entry. Draws made on
+another server do not have local receipts.

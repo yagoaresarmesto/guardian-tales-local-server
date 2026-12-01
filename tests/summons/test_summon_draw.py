@@ -18,6 +18,30 @@ FIXTURE = FIXTURES / "summon_draw_catalog.json"
 
 
 class SummonDrawTests(unittest.TestCase):
+    def test_native_history_lists_existing_draws_once_in_a_read_only_session(self):
+        from guardian_tales.summons.history import ROUTE
+        from tests.account.test_snapshots import request
+
+        with patch("guardian_tales.summons.summon_draw.secrets.randbelow", return_value=0):
+            rewards = self.draw()["Summons"]
+            self.draw()
+        self.db.execute(
+            "INSERT INTO character_summon_requests SELECT 'expired',request,results, "
+            "'2000-01-01T00:00:00+00:00' FROM character_summon_requests LIMIT 1"
+        )
+        self.db.commit()
+        self.db.execute("PRAGMA query_only=ON")
+        session = BootstrapSession(self.store)
+        session.signed_in = True
+        log = json.loads(session.handle(request(ROUTE)).body)
+        self.assertEqual(log["WeaponHistories"], [])
+        self.assertEqual(len(log["CharacterHistories"]), 1)
+        row = log["CharacterHistories"][0]
+        self.assertEqual(row["SummonKind"], 3)
+        self.assertEqual(
+            row["Results"], [[r["SpecId"], r["State"], r["StateValue"]] for r in rewards]
+        )
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.references = Path(self.tmp.name)
