@@ -117,6 +117,23 @@ list resource, including edits made locally. The older party lookup uses its sep
 saved list. Both lookup methods have native send signatures, although the installed
 build yielded no direct call sites for them.
 
+## Heavenhold village buildings
+
+The eight building calls cover changing a building's artwork, swapping occupied
+or empty plots, removing a building, unlocking a monument, raising a manufacture
+level, starting an upgrade, cancelling it and completing it. The Global client
+contains 276 building records and opens the first three village sections. Costs,
+appearance choices, workers, plot types and inn requirements come from this build.
+The native quick-completion calculator uses one-minute units for the first day
+and two-minute units afterwards.
+
+Local jobs save the original building alongside the timer. Cancelling a local job
+restores that building and refunds the recorded catalog cost. A village imported
+mid-construction lacks that job record. Construction management therefore covers
+new local jobs. A copied village was used for building appearance, moving,
+demolition, construction, refunds and quick completion. Packet tests also cover a
+finished timer, a locked manufacture level and repeated requests.
+
 ## Equipment Book and Colosseum rematches
 
 Opening the Book compares owned equipment and costumes with the existing collection.
