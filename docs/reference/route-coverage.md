@@ -98,3 +98,21 @@ kick and chat. The native multiplayer client also expects room updates and
 peer events for those actions. `save-troll` reports a moderation event from
 both Co-op and Death Match. `claim-extreme-open-reward` belongs to the Extreme
 unlock reward. The local Easy practice does not establish that entitlement.
+
+## Knight Training, Training Room and presets
+
+The three Knight Training calls record mission completion, claim mission rewards and
+advance a world with its fixed or selected prize. The native client checks the
+mission conditions, including events that happen inside a battle. The server checks
+current-world membership, completion, prior claims and the offered reward choices.
+The installed Global catalog covers 18 worlds, 251 missions and 520 regional reward
+choices. New guests enroll after the prologue. Existing imports retain their own
+enrollment status. Replaying all 18 worlds used a temporary copy with enrollment
+explicitly enabled.
+
+Training Room unlock checks the ordered slot options against saved quest, stage,
+hero and equipment progress. The stock client defines 24 options across six slots.
+The typed preset lookup returns the current regular party, multi-party or character
+list resource, including edits made locally. The older party lookup uses its separate
+saved list. Both lookup methods have native send signatures, although the installed
+build yielded no direct call sites for them.
