@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from guardian_tales.lobby_ui.play_menu import PLAY_MENU_ROUTES
+from guardian_tales.lobby_ui.play_menu import COOP_STAGE_RANKINGS, PLAY_MENU_ROUTES
 from guardian_tales.modes.expedition.coop_narratives import MARK
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
@@ -17,6 +17,14 @@ from tests.account.test_snapshots import synthetic_snapshot
 
 
 class PlayMenuTests(unittest.TestCase):
+    def test_coop_hall_of_fame_can_open_without_any_shared_room_finishes(self):
+        self.login()
+        before = list(self.db.iterdump())
+        self.assertEqual(self.call(COOP_STAGE_RANKINGS, {"stageId": 320010001}), {"Rankings": []})
+        with self.assertRaises(PacketError):
+            self.call(COOP_STAGE_RANKINGS, {"stageId": True})
+        self.assertEqual(list(self.db.iterdump()), before)
+
     def test_coop_slot_edit_on_import_roundtrips_through_both_reads(self):
         self.install_import()
         self.login()
@@ -223,6 +231,7 @@ class PlayMenuTests(unittest.TestCase):
             set(PLAY_MENU_ROUTES),
             {
                 "/coop-expedition/enter",
+                COOP_STAGE_RANKINGS,
                 MARK,
                 "/rift/enter",
                 "/tower-infinity/enter",

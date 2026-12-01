@@ -3,8 +3,10 @@
 
 from guardian_tales.modes.expedition import coop_narratives, coop_presets
 
+COOP_STAGE_RANKINGS = "/coop-expedition/get-stage-rankings"
 PLAY_MENU_ROUTES = (
     "/coop-expedition/enter",
+    COOP_STAGE_RANKINGS,
     coop_narratives.MARK,
     "/rift/enter",
     "/tower-infinity/enter",
@@ -13,6 +15,14 @@ PLAY_MENU_ROUTES = (
 
 
 def read(store, route, body):
+    if route == COOP_STAGE_RANKINGS:
+        if not isinstance(body, dict) or set(body) not in ({"stageId"}, {"StageId"}):
+            raise ValueError("Select one Co-op Expedition stage for the Hall of Fame")
+        stage = next(iter(body.values()))
+        if type(stage) is not int or not 1 <= stage <= 0x7FFFFFFF:
+            raise ValueError("Invalid Co-op Expedition stage ID")
+        # The Hall of Fame caches one ranking list per stage. Local solo runs have no room ranking.
+        return {"Rankings": []}
     if route == "/tower-infinity/get-rankings":
         if body not in (None, {}):
             raise ValueError("Infinite tower rankings accept no parameters")

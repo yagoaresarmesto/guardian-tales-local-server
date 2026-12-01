@@ -181,6 +181,8 @@ equipment collection bonuses. Claim retries return the current bonuses.
 The Co-op Expedition preset editor can save a healer, dealer and tanker for each of
 its six slots. Both the mode entry and the general preset read see edits. On a copied
 save, all six captured slots round-tripped with their owned heroes and equipment.
+The stage Hall of Fame also opens. Its native overlay reads a Rankings list for the
+selected stage. A standalone server with no multiplayer clears returns an empty list.
 
 ## Legacy Heavenhold village
 
