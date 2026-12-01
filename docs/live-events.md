@@ -1,10 +1,9 @@
 # Temporal events and offline integration
 
-The observed failure was `/live-event/enter`, rather than a pass claim. Entry now
-returns the account's saved `UserEvent`. This is a read: it does not initialize a
-season, change a revision, spend currency or grant rewards. Opening an event does
-not yet implement its gameplay or claims. APK rendering remains to be checked
-after reloading the backend and reconnecting.
+The local server handles live-event entry, the three Roadmap reward actions and
+special-calendar attendance. Start an eligible new local guest, complete the
+prologue, then open the lobby to use the current new-player attendance calendar.
+Existing imported accounts use the event records preserved in their save.
 
 ## Entry contract and saved state
 
@@ -14,20 +13,29 @@ object. Scene loaders await the request and then read global `UserEvent`, whose
 native apply method consumes 13 event dictionaries and nullable `ReturnEvent`.
 The handler checks the saved owner, revision and dictionary record identities,
 retains additional fields, and leaves absent collections absent. It uses the
-ordinary authenticated account dispatch for fresh and imported accounts.
+ordinary authenticated account dispatch for fresh and imported accounts. Account
+fetch and event entry also enroll a new local guest in the stock Global
+new-player attendance calendar when the guest is within its signup period.
+Opening the screen never claims a reward.
 
 The private test account has one Roadmap record and one Bingo record; its other
 event dictionaries are empty and `ReturnEvent` is null. The saved Roadmap record
 matches public event ID 33. No private account payload or player identifier is
 included in the source tree.
 
-Eight synthetic regressions cover fresh/imported state, the native no-body
+Eight entry regressions cover fresh/imported state, the native no-body
 packet, all dictionary families, retained metadata, repeated reads, reconnect,
 authentication, malformed input/state and the boundary with unsupported claims.
 A real-account check used a read-only, query-only SQLite connection and sent the
 entry packet through the session and wire codec twice. Both responses matched
 the saved resource exactly; the source profile was unchanged with zero writes.
-These are native-contract and host checks, not an APK gameplay result.
+Three further packet regressions cover Roadmap and attendance claims, reward
+cutoffs, rollback and retries. In a separate stock-table check, a fresh guest
+collected all 28 rewards on successive simulated dates. An in-memory copy of the
+imported save redeemed an accessible Roadmap node during its reward window.
+A separate full-path test redeemed all 138 nodes and exchanged 60 leftover
+points for 1,200 gold, leaving the other seven points. APK reward screens have
+not been tested.
 
 ## Families present in the matching content snapshot
 
@@ -40,12 +48,12 @@ before selecting a season. The content itself remains external.
 | Family | Source table / collection | Base rows | Main additional work |
 |---|---|---:|---|
 | Point/story live events | `s3liveevents.LiveEvents` | 38 | Point rules, claims; stage support for story/rift variants |
-| Roadmap reward paths | `s3roadmapevents.RoadmapEvents` | 34 | Node prerequisites, point deductions, selected and remaining reward claims |
+| Roadmap reward paths | `s3roadmapevents.RoadmapEvents` | 34 | Single, multi-node and remaining-point claims implemented. Uses points already earned on the saved path |
 | Bingo | `s3bingoevents.BingoEvents` | 23 | Board state, ordinary/fixed draws, coins, round transitions and rewards |
 | Giant gachapon | `s3gachaevents.GiantGachaMachineEvents` | 18 | Draw pool, costs, counters and giveaway claims |
 | Marble/dice boards | `s3marbleevents.MarbleEvents` | 19 | Rolls, positions, laps, fixed draws and monopoly rewards |
 | Roulette | `turntable.TurntableEvents` | 2 | Weighted draws, costs, progress and rewards |
-| Event attendance | `liveevent.AttendanceEvents` | 227 | Eligibility, per-day claims and reward storage |
+| Event attendance | `liveevent.AttendanceEvents` | 227 | New guest enrollment and per-day claims implemented. All 28 rewards in calendar 231 verified on the host |
 | Returning players | `s3returnevents.ReturnEvents` | 22 | Return eligibility, missions, days and point claims |
 | Quiz | `quizevents.QuizEvents` | 5 | Board setup, answers, progress and claims |
 | Hero growth | `s3herogrowthevent.Seasons` | 3 | Objective evaluation, clear/claim state and rewards |
@@ -80,26 +88,36 @@ rule saving, stage start/end, conclusion and reward claims still require work.
 
 ## Calendar and account eligibility
 
-The source calendar is `seasondate.EventPeriod`; the prepared snapshot has 6,634
-period rows. Matching Global period checks for 2026-11-18 UTC identified Roadmap
-33 (season 3000127), returning-player event 22 (season 10000022), and new-player
-attendance 231 (season 6000228) among these families. Source timestamps with no
-offset were treated as UTC for this inspection. This is a snapshot observation,
-not a query of the live service or proof of account eligibility.
+Global dates come from the matching `seasondate.EventPeriod` table. The client
+uses the separate `RewardUntil` date for Roadmap claims. On December 1, 2026
+at 12:00 UTC the private imported account had no eligible outstanding live-event
+request among the 30 previously missing APIs.
 
-Only Roadmap 33 already has a matching saved record in the private account.
-Returning-player and new-player schedules do not make an existing imported
-account eligible. Native current-event lookup can return no event when its
-calendar or account record is missing. Entry deliberately leaves that situation
-unchanged instead of inventing an entitlement or resetting old progress.
+| Family | What must exist for its buttons to work | Global state on December 1 at 12:00 UTC |
+|---|---|---|
+| Roadmap | Saved event, an open reward window, a connected path and sufficient points. Exchange becomes available after completing the path | Roadmap 33 stopped earning November 24 at 04:59:59 UTC. Its claim window closed December 1 at 04:59:59 UTC |
+| Bingo | Saved board, active event or claim grace, draw coins and round state | Bingo 23 closed November 10. Its reward grace closed November 17 at 04:59:59 UTC |
+| Attendance | A saved calendar or a genuinely new local guest within the signup window. One sequential reward per UTC day | New-player calendar 231 runs November 10 through February 2, 2027 at 04:59:59 UTC. It offers 28 rewards during the first 30 account days |
+| Returning players | A return record, quest 27 and the configured 56-day absence. Attendance and missions use separate return-event APIs | Calendar 22 is open. The imported account has no return record |
+| Point/story and hero growth | Event record, points or completed objectives and a matching reward tier | Both families closed |
+| Giant gachapon, roulette, marble | Active machine or board and its draw currency. Marble lap/monopoly claims also need matching board progress | All closed |
+| Quiz and slime juice | Enrolled board or shop, available run or question, earned reward/upgrade currency | Both closed |
+| Web/Yutnori | Active event, web session and its point/cash balance. The external web app is absent from the source snapshot | Closed |
+
+Attendance claims do not use the installation date of an imported save for
+signup eligibility. For Roadmap, a multi-select claim validates the entire path
+and its point cost before delivering the rewards. The remaining-point exchange
+uses the stock ratio of 200 gold per 10 points. Retries reuse their original
+reward result, including random draws. Earning new Roadmap points from ordinary
+stage activity is a separate integration.
 
 ## Practical integration stages
 
-1. **Preserved menus (implemented entry).** Return current event state and test
-   the actual client screen. A later unsupported action needs its own contract.
-2. **Roadmap, then Bingo.** These already have saved records in the test account.
-   Roadmap is the best first target because its current scheduled record exists.
-   Implement one observed action at a time with catalog rules and saved progress.
+1. **Preserved menus.** Check the native reward screens for the implemented
+   actions and preserve account state across reconnects.
+2. **Roadmap earning and Bingo.** These have saved records in the test account.
+   The remaining work is to connect earned Roadmap points and model Bingo draws
+   and round transitions during eligible windows.
 3. **Points, attendance and milestones.** Connect only verified activity counters
    to event conditions. Reward claims need explicit asset/item mappings and
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward

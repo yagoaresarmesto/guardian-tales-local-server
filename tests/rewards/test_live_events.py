@@ -4,8 +4,14 @@
 import copy
 import json
 import sqlite3
+import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards import live_event_rewards as claims
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -163,3 +169,184 @@ class LiveEventTests(unittest.TestCase):
             value = read_json_body(parse_packet(encode_packet(self.session.handle(request(route)))))
             self.assertEqual(value, {section: profile[section]})
         self.assertEqual(list(self.db.iterdump()), before)
+
+
+class EventClaims(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        directory = Path(temp.name)
+        self.now = datetime.now(timezone.utc)
+        past = (self.now - timedelta(days=8)).isoformat()
+        tomorrow = (self.now + timedelta(days=1)).isoformat()
+        later = (self.now + timedelta(days=90)).isoformat()
+        self.rewards = [{"ItemId": 70001, "Amount": 4}]
+        tables = {
+            "seasondate": {
+                "EventPeriod": [
+                    {"Id": 22, "From": past, "To": later},
+                    {"Id": 33, "From": past, "To": past, "RewardUntil": tomorrow},
+                ]
+            },
+            "liveevent": {
+                "AttendanceEvents": [
+                    {"Id": 2, "SeasonId": 22, "Target": "New", "ValidWIthinDays": 30, "Days": 3}
+                ],
+                "AttendanceDayRewards": [
+                    {"EventId": 2, "Day": 1, "Rewards": self.rewards},
+                    {"EventId": 2, "Day": 2, "Rewards": [{"ItemId": 90011, "Amount": 1}]},
+                    {"EventId": 2, "Day": 3, "Rewards": [{"ItemId": 90057, "Amount": 2}]},
+                ],
+            },
+            "s3roadmapevents": {
+                "Constants": {
+                    "RemainRoadmapPointExchangeGoldRate": 200,
+                    "RemainRoadmapPointExchangePerPoint": 10,
+                },
+                "RoadmapEvents": [{"Id": 3, "SeasonId": 33}],
+                "RoadmapPointRewards": [
+                    {
+                        "EventId": 3,
+                        "NodeId": k,
+                        "NextNodeIds": targets,
+                        "Cost": 10,
+                        "Rewards": self.rewards,
+                    }
+                    for k, targets in ((100, [101]), (101, [102]), (102, None))
+                ],
+            },
+            "items": [
+                {"Id": 70001, "Type": "goods"},
+                {
+                    "Id": 90057,
+                    "Type": "gachaitem",
+                    "BoxType": "DropItemList",
+                    "DropItems": {"FixedItems": self.rewards},
+                },
+                {
+                    "Id": 90011,
+                    "Type": "gachaitem",
+                    "BoxType": "Weapon",
+                    "WeaponType": "All",
+                    "ExclusiveProbability": 1,
+                    "Rarity": 4,
+                    "OriginRarity": 4,
+                },
+                *[
+                    {
+                        "Id": i,
+                        "Type": "weapon",
+                        "WeaponType": "Bow",
+                        "ExclusiveCharacterId": hero,
+                        "Rarity": 4,
+                        "OriginRarity": 4,
+                        "Summonable": True,
+                        "Limited": False,
+                    }
+                    for i, hero in ((900001, 0), (900002, 120))
+                ],
+            ],
+        }
+        source = []
+        for key, value in tables.items():
+            raw = json.dumps(value)
+            source.extend([key, raw, "1", digest(raw.encode())])
+        (directory / "static_data_get.bin").write_bytes(
+            compress(("\n".join(source) + "\n").encode())
+        )
+        self.db = sqlite3.connect(":memory:")
+        self.addCleanup(self.db.close)
+        self.store = GuestStore(self.db, directory)
+        self.account = self.store.account
+        self.session = BootstrapSession(self.store)
+        self.seq = 0
+        self.call("/auth/sign-in", {"AuthKind": 0, "AccessToken": "local", "Reconnect": False})
+
+    def call(self, route, body=None, seq=None):
+        self.seq += 1
+        packet = request(route, body)
+        packet["sequence_id"] = seq or self.seq
+        return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
+
+    def imported(self, points):
+        profile = synthetic_snapshot()["profile"]
+        profile["UserEvent"]["RoadmapEvents"] = {
+            "3": {"Id": 3, "ClaimedRewardNodeIds": [], "Points": points}
+        }
+        with self.db:
+            save_profile(self.account, profile)
+            self.db.execute(
+                "INSERT INTO imported_account VALUES(1,?,?,?,?)", ("0" * 64, "test", "{}", "{}")
+            )
+        return profile
+
+    def test_selected_nodes_can_arrive_unsorted_and_grace_exchange_is_retry_safe(self):
+        self.imported(67)
+        event = {"EventId": 3}
+        select = {**event, "NodeIds": [102, 101]}
+        with self.assertRaises(PacketError):
+            self.call(claims.SELECTED, select)
+        with self.assertRaises(PacketError):
+            self.call(claims.EXCHANGE, event)
+        first = self.call(claims.NODE, {**event, "NodeId": 100})
+        self.assertEqual(first["UserEvent"]["RoadmapEvents"]["3"]["Points"], 57)
+        self.assertFalse(self.call(claims.NODE, {**event, "NodeId": 100})["AddedItems"])
+        later = self.call(claims.SELECTED, select)
+        seq = self.seq
+        self.assertEqual(len(later["AddedItems"]), 2)
+        self.assertEqual(self.call(claims.SELECTED, select, seq)["AddedItems"], later["AddedItems"])
+        exchanged = self.call(claims.EXCHANGE, event)
+        self.assertEqual(exchanged["AddedItems"][0]["Amount"], 600)
+        self.assertEqual(exchanged["UserEvent"]["RoadmapEvents"]["3"]["Points"], 7)
+        self.assertFalse(self.call(claims.EXCHANGE, event)["AddedItems"])
+        with self.assertRaises(ValueError):
+            claims.handle(
+                self.account, claims.EXCHANGE, event, "expired", self.now + timedelta(days=2)
+            )
+
+    def test_insufficient_total_rolls_back_whole_batch_and_import_does_not_enroll(self):
+        self.imported(19)
+        before = self.account.profile()
+        self.assertFalse(self.call(ROUTE)["UserEvent"]["AttendanceEvents"])
+        with self.assertRaises(PacketError):
+            self.call(claims.SELECTED, {"EventId": 3, "NodeIds": [101, 100]})
+        with self.assertRaises(PacketError):
+            self.call(claims.ATTENDANCE, {"EventId": 2, "Day": 1})
+        self.assertEqual(before, self.account.profile())
+
+    def test_new_guest_enrolls_and_claims_only_one_day_at_a_time(self):
+        self.assertFalse(self.call(ROUTE)["UserEvent"]["AttendanceEvents"])
+        with self.db:
+            self.db.execute("INSERT INTO prologue_selection VALUES(1,?,?)", ("Local", "{}"))
+        fetched = self.call("/auth/fetch-account")
+        self.assertEqual(fetched["UserEvent"]["AttendanceEvents"]["2"]["ClaimedRewardDay"], 0)
+        self.assertEqual(self.call(ROUTE)["UserEvent"], fetched["UserEvent"])
+        body = {"EventId": 2, "Day": 1}
+        first = self.call(claims.ATTENDANCE, body)
+        seq = self.seq
+        self.assertEqual(first["AddedItems"][0]["Amount"], 4)
+        self.assertEqual(first["AddedItems"], self.call(claims.ATTENDANCE, body, seq)["AddedItems"])
+        self.assertFalse(self.call(claims.ATTENDANCE, body)["AddedItems"])
+        with self.assertRaises(PacketError):
+            self.call(claims.ATTENDANCE, {**body, "Day": 2})
+        tomorrow = self.now + timedelta(days=1)
+        second = claims.handle(self.account, claims.ATTENDANCE, {**body, "Day": 2}, "d2", tomorrow)
+        self.assertEqual(second["AddedItems"][0]["ItemId"], 900002)
+        self.assertEqual(
+            second["AddedItems"],
+            claims.handle(self.account, claims.ATTENDANCE, {**body, "Day": 2}, "d2", tomorrow)[
+                "AddedItems"
+            ],
+        )
+        third = claims.handle(
+            self.account, claims.ATTENDANCE, {**body, "Day": 3}, "d3", tomorrow + timedelta(days=1)
+        )
+        self.assertEqual(third["AddedItems"][0]["Amount"], 8)
+        with self.assertRaises(ValueError):
+            claims.handle(
+                self.account,
+                claims.ATTENDANCE,
+                {**body, "Day": 3},
+                "out-of-age",
+                self.now + timedelta(days=30),
+            )

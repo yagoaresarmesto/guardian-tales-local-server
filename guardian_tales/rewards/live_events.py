@@ -2,6 +2,7 @@
 """Read preserved temporal-event progress without initializing seasons or rewards."""
 
 from guardian_tales.inventory.weapon_enhance import decimal_id
+from guardian_tales.rewards.live_event_rewards import enroll_attendance
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
 ROUTE = "/live-event/enter"
@@ -49,6 +50,5 @@ def enter(account, body):
     returning = events.get("ReturnEvent")
     if returning is not None and not isinstance(returning, dict):
         raise ValueError("Invalid saved return-event record")
-    # Scene loaders await this read and use the globally applied UserEvent.
-    # Missing seasons remain missing; entry cannot grant or reset progression.
-    return {"UserEvent": events}
+    # Scene loaders await this request and use the globally applied UserEvent.
+    return {"UserEvent": enroll_attendance(account, profile)["UserEvent"]}
