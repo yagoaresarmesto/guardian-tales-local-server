@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from guardian_tales.heroes import knight_training as knight, training_unlock as room
+from guardian_tales.heroes import knight_training as knight
+from guardian_tales.heroes import training_unlock as room
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import PacketError, encode_packet

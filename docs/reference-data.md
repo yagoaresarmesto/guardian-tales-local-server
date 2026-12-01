@@ -336,6 +336,15 @@ and an empty reward list. The Colosseum requests require sign-in and a
 completed prologue. Defense saves update the defense and its retry receipt
 together. Practice battles leave the ticket balance intact.
 
+## Guild evolution stone requests
+
+In the Guild menu, Request Evolution Materials posts a request for the selected
+stone. The local backend uses the installed `guilditemrequest` limits of 10,
+5 and 3 stones for rarities 1, 2 and 3 respectively. Guild members can request
+again after 12 hours. The request remains visible for 6 hours, including after
+a reconnect. Creating a request leaves inventory quantities intact. Receiving
+stones would require another guild member to donate.
+
 ## Co-op Expedition narrative history
 
 When a story scene finishes, `/coop-expedition/mark-narrative` records its
@@ -398,8 +407,17 @@ native requests. The result uses the run's kill score and the preserved time,
 survivor, and party-switching bonus settings. Practice runs preserve stamina,
 collectibles, rewards, and saved records. Stage Rankings displays an empty local
 leaderboard. Selecting a saved Expedition preset updates the selected slot.
-The trial covers stage replay and the preset operations below. New stage unlocks
-and Expedition reward claims remain outside that scope.
+The map also accepts six explicit progression actions. Discovering a linked hidden
+stage opens it. Picking up a normal collectible or a special document adds it
+to the regional collection. A grade promotion checks the current grade's score
+and clear requirements before opening eligible stages in the new district.
+District rewards use capped stage records, hidden clear bonuses and owned
+collectible points. Document play rewards use the save's claimed-bit field.
+Both claims update the inventory once, including retries. The Global reward
+table defines currencies, stackables, special documents and relic boxes.
+For a relic box the local server draws a family within its listed groups and
+rolls the rarity and option slots from the item definitions. Practice clears
+continue to leave the underlying score records alone.
 
 The native `/expedition/clear-stage/v2` request serializes `PlayTime` as a
 nonnegative invariant TimeSpan string, `[d.]hh:mm:ss[.fffffff]`. The backend
@@ -1620,8 +1638,25 @@ inventory quantities, buffs, missions, village and all unrelated fields remain
 unchanged. Profile and canonical receipt commit together. Old retries return
 current state without rolling or overwriting later work, including after catalog
 or material removal; changed parameters under the same identity reject. New
-first-engraving requests on an already engraved target reject. Engraving rerolls,
-their apply/discard routes and repeated ceiling progression remain unsupported.
+first-engraving requests on an already engraved target reject.
+
+The forge uses `/item/change-engrave-options` to reroll an existing engraving.
+Select a matching limit break hammer or an ordinary duplicate of the target
+weapon. Optional enhancement hammers and ordinary equipment contribute material
+XP. The matching `weaponenhance` table selects the five option weights from the
+current engraving count and XP bracket. Each preview advances the count once.
+The EU 3.57 build guarantees the highest option when the previous count is four.
+The client immediately displays a maximum result. Otherwise its comparison
+dialog sends `/item/apply-engrave-options` to keep the new or previous value.
+A reconnect can resume the same preview.
+
+On a standard installation, requesting a preview consumes the selected materials
+and 500,000 gold, or 300,000 during the matching regional engraving discount.
+Discarding a preview keeps that charge. With the explicit local
+`weapon_engrave_mock_catalog.json` installed and covering the target, previews
+use those same odds and preserve the gold and materials. Upgraded fodder that
+would require a refund is unsupported. Remove a paid material from saved
+presets or the Training Room before using it.
 
 Subsequent ordinary option changes validate and preserve the saved engraving.
 Subsequent experience enhancement includes its configured level coefficient.
@@ -2622,9 +2657,10 @@ day/boss data. **Fully close and reopen the game after each selector change**;
 Reconnect alone retains its old static objects. The first code update also
 requires restarting the backend. No CDN or bridge reconfiguration is needed.
 
-The six implemented routes cover native entry, guild/member/user rankings,
-start and completion. This is a free practice policy: no official ranking data,
-rewards, coins, attempts, personal bests or imported profile state are written.
+The selector opens a free practice version of the Arena. Its seven-day calendar,
+rankings and results use the selected practice variant. After finishing a local
+fight, a member can set a comment for that monster and day. The next practice
+entry supplies that comment. The selected practice variant has zero spendable coins.
 The native result screen still receives the client battle result. Entry returns
 a seven-day `GuildRaid` status and partial `UserRaid` season pointer, preserving
 unrelated cached currencies. DKA uses the shared party preset editor. The pinned
@@ -2634,7 +2670,9 @@ the same routes as Raid with DKA's own `GuildPunchKing` pointer. Start requires 
 and an existing nonempty owned team. Start/end store only local practice-session
 and epoch/sequence receipts, commit atomically and fence variant/day changes.
 Replays do not clear a later active battle. Unknown preserved arena progress is
-guarded rather than reset. Reward/shop/message operations remain separate.
+guarded. The stock calendar also supports dated battles, daily scores and coins,
+point rewards, and the Arena Exchange. See [offline seasonal events](seasonal-offline-events.md)
+for the normal schedule and the separate Unexplored Expedition event.
 
 ## Original-client content boundary
 

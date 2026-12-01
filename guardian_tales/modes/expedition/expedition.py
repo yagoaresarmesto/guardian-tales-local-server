@@ -7,11 +7,14 @@ from functools import lru_cache
 
 from guardian_tales.content.static_cache import prepare_static
 from guardian_tales.modes.guild.raid_static import compress, decode, digest, records
+from guardian_tales.settlement import heavenhold_farm
 from guardian_tales.settlement.village import integer
 
+from . import progression
+
 ENTRY = "/expedition/enter"
+FARM_ENTRY = heavenhold_farm.ENTER
 TODAY_SCORE = "/expedition/get-today-max-score"
-FARM_ENTRY = "/heavenholdfarm/enter"
 START = "/expedition/start-stage"
 BEAT = "/expedition/beat-monsters"
 CLEAR = "/expedition/clear-stage/v2"
@@ -32,7 +35,7 @@ STAGE_FIELDS = {
     END: {"StageId"},
     RANKINGS: {"StageId"},
 }
-ROUTES = (ENTRY, TODAY_SCORE, FARM_ENTRY, *STAGE_FIELDS)
+ROUTES = (ENTRY, TODAY_SCORE, *STAGE_FIELDS, *progression.FIELDS)
 TRIAL = "expedition_trial.enabled"
 FEATURE_IDS = (31, 110)
 REGION_ID = 1
@@ -130,16 +133,14 @@ def play_time_ticks(value):
     return ticks
 
 
-def practice_result(request, stage, constants):
+def battle_score(request, seconds, party_size, constants):
     ticks = play_time_ticks(request["PlayTime"])
-    if (
-        not all(integer(request[key]) for key in ("KillScore", "PartySwitchingCount", "Kills"))
-        or not integer(request["Survivors"], maximum=4 * stage["PartyCount"])
-        or type(request["SupportSkillUsed"]) is not bool
-    ):
-        raise ValueError("Invalid Expedition practice result")
+    if not all(
+        integer(request[key]) for key in ("KillScore", "PartySwitchingCount")
+    ) or not integer(request["Survivors"], maximum=party_size):
+        raise ValueError("Invalid Expedition score")
     elapsed = ticks // DOTNET_TICKS_PER_MILLISECOND
-    remaining = max(0, stage["Time"] * 1000 - elapsed)
+    remaining = max(0, seconds * 1000 - elapsed)
     time_score = int(remaining * constants["RemainingTimeBonus"])
     base = request["KillScore"] + time_score
     survivor_score = int(constants["RemainingPartyBonus"] * request["Survivors"] * base)
@@ -147,11 +148,19 @@ def practice_result(request, stage, constants):
     if base + survivor_score + switch_score > 0x7FFFFFFF:
         raise ValueError("Expedition practice score exceeds the native integer range")
     return {
-        "RegionId": REGION_ID,
         "KillScore": request["KillScore"],
         "TimeScore": time_score,
         "SurvivorsScore": survivor_score,
         "PartySwitchingScore": switch_score,
+    }
+
+
+def practice_result(request, stage, constants):
+    if not integer(request["Kills"]) or type(request["SupportSkillUsed"]) is not bool:
+        raise ValueError("Invalid Expedition practice result")
+    return {
+        "RegionId": REGION_ID,
+        **battle_score(request, stage["Time"], 4 * stage["PartyCount"], constants),
         "TodayMaxScore": [],
         "NewRecord": False,
         "Rankings": [],
@@ -191,33 +200,9 @@ def practice_stage(references, saved, route, request):
     return {}
 
 
-def read(store, route, request):
+def read(store, route, request, operation_id=None):
     if not enabled(store.references) or store.account.needs_prologue():
         raise ValueError("The local Expedition trial requires activation and a completed prologue")
-    if route == FARM_ENTRY:
-        if (
-            not isinstance(request, dict)
-            or set(request) != {"IsPartial"}
-            or type(request["IsPartial"]) is not bool
-        ):
-            raise ValueError("Heavenhold Farm entry requires Boolean IsPartial")
-        profile = store.account.profile()
-        farm = profile.get("UserHeavenHoldFarm")
-        if farm is None:
-            # The Expedition map loads the farm resource during scene setup.
-            farm = {
-                "UserId": profile["User"]["Id"],
-                "Obstacles": [],
-                "Buildings": [],
-                "PurchasedShopItemCount": {},
-                "SaleProductIds": [],
-                "ExtraBuildingCount": {},
-                "FishInventory": [],
-                "Aquariums": [],
-                "Villagers": [],
-                "ObstacleSpots": {},
-            }
-        return {"IsPartial": False, "UserHeavenHoldFarm": farm}
     profile = store.account.profile()
     saved = profile.get("UserExpedition")
     if (
@@ -228,6 +213,8 @@ def read(store, route, request):
         raise ValueError("The Expedition trial requires saved Expedition progress")
     if route in STAGE_FIELDS:
         return practice_stage(store.references, saved, route, request)
+    if route in progression.FIELDS:
+        return progression.apply(store.account, route, request, operation_id)
     fields = {"RegionId", "IsPartial"} if route == ENTRY else {"RegionId"}
     if (
         not isinstance(request, dict)

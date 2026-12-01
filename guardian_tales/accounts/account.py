@@ -108,8 +108,9 @@ from guardian_tales.inventory.weapon_options import (
     change_or_apply as change_or_apply_weapon_options,
 )
 from guardian_tales.inventory.weapon_options import create_tables as create_weapon_option_tables
-from guardian_tales.modes import colosseum
+from guardian_tales.modes import colosseum, mini_games, solo_dungeons
 from guardian_tales.modes.expedition import coop_coins
+from guardian_tales.modes.guild import guild_arcade, guild_meteor
 from guardian_tales.modes.guild.guild_menu import GUILD_MENU_ROUTES
 from guardian_tales.modes.guild.guild_menu import read as read_guild_menu
 from guardian_tales.modes.guild.guild_meteor import ROUTE as METEOR_ENTRY
@@ -154,7 +155,7 @@ from guardian_tales.modes.guild.punchking import create_tables as create_punchki
 from guardian_tales.modes.guild.scarecrow import create_tables as create_scarecrow_tables
 from guardian_tales.modes.orbital.orbital import create_tables as create_orbital_tables
 from guardian_tales.modes.tetis import tetis_presets
-from guardian_tales.rewards import festival_missions
+from guardian_tales.rewards import equipment_book, festival_missions
 from guardian_tales.rewards.attendance import claim as claim_imported_attendance
 from guardian_tales.rewards.attendance import create_tables as create_attendance_tables
 from guardian_tales.rewards.beginner import claim_beginner
@@ -182,6 +183,7 @@ from guardian_tales.rewards.passes import (
 )
 from guardian_tales.rewards.stamina_purchase import purchase_stamina
 from guardian_tales.rewards.stamina_regen import charge_stamina
+from guardian_tales.settlement import farm_state
 from guardian_tales.settlement.basecamp import create_tables as create_basecamp_tables
 from guardian_tales.settlement.basecamp import harvest as harvest_basecamp
 from guardian_tales.settlement.mastery import create_tables as create_mastery_tables
@@ -394,6 +396,12 @@ class AccountStore:
             # Offline editors bind only after validating the existing schema.
             return
         create_snapshot_tables(db)
+        equipment_book.create_tables(db)
+        farm_state.create_tables(db)
+        mini_games.create_tables(db)
+        solo_dungeons.create_tables(db)
+        guild_meteor.create_tables(db)
+        guild_arcade.create_tables(db)
         create_preset_tables(db)
         multi_presets.create_tables(db)
         colosseum.create_tables(db)
@@ -595,6 +603,12 @@ class AccountStore:
         )
         with self.db:
             self.db.execute("INSERT INTO prologue_selection VALUES(1,?,?)", (name, encoded))
+            profile["UserProgress"]["KnightTraining"] = {
+                "Enabled": True,
+                "World": 1,
+                "Missions": {},
+                "SlotRewardId": {},
+            }
             self.db.execute(
                 "UPDATE local_account SET profile=? WHERE id=1",
                 (json.dumps(profile, separators=(",", ":")),),
@@ -1379,10 +1393,10 @@ class AccountStore:
     def charge_stamina(self, request, now=None):
         return charge_stamina(self, request, now)
 
-    def claim_hero_knowledge(self, request, operation_id):
+    def claim_hero_knowledge(self, request, operation_id, objective_id=None):
         if is_imported(self.db):
-            return claim_imported_hero_knowledge(self, request, operation_id)
-        return claim_hero_knowledge(self, request, operation_id)
+            return claim_imported_hero_knowledge(self, request, operation_id, objective_id)
+        return claim_hero_knowledge(self, request, operation_id, objective_id)
 
     def redeem_festival_points(self, request, operation_id):
         return redeem_points(self, request, operation_id)
@@ -1433,7 +1447,10 @@ class AccountStore:
         if route == "/guild-raid2/enter":
             return enter_guild_raid(self, request)
         if route in GUILD_MENU_ROUTES:
-            return read_guild_menu(self, route, request)
+            result = read_guild_menu(self, route, request)
+            if route == "/guild/claim-guild-daily-attendance":
+                result.update(guild_meteor.attendance(self))
+            return result
         if route == "/user/get-user-profile-card":
             return read_profile_card(self, request)
         if route == PROFILE_BADGE_ROUTE:
@@ -1507,17 +1524,8 @@ class AccountStore:
             ):
                 raise ValueError("Local empty-channel listening requires a null history cursor")
             return {"History": []}
-        if route == "/collection/list-all":
-            return {
-                "ItemCollections": {},
-                "CustomCollections": [],
-                "ItemMastery": {},
-                "NewItems": [],
-                "NewCustomCollections": [],
-                "NewItemMastery": [],
-            }
-        if route == "/collection/list-new":
-            return {"NewItems": [], "NewCustomCollections": [], "NewItemMastery": []}
+        if route in (equipment_book.ALL, equipment_book.NEW):
+            return equipment_book.handle(self, route, request)
         if route == "/heavenholdfarm/collection-all":
             return {"FishCollections": {}, "NewFishes": [], "MaxFishes": []}
         if route == "/pasture/collection-all":

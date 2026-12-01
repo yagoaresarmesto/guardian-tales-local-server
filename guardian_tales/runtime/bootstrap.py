@@ -15,6 +15,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 
+from guardian_tales.accounts import appearance, my_room
 from guardian_tales.accounts.account import (
     ACCOUNT_ROUTES,
     AccountStore,
@@ -47,20 +48,25 @@ from guardian_tales.campaigns.story_quests import ROUTES as STORY_QUEST_ROUTES
 from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
 from guardian_tales.heroes import (
+    guardian_level,
     hero_awakening,
     hero_blessing,
     hero_evolution,
     hero_limit_break,
     hero_myth,
     hero_reset,
+    knight_training,
     training_room,
+    training_unlock,
 )
 from guardian_tales.heroes.hero_equipment import ROUTES as HERO_EQUIPMENT_ROUTES
 from guardian_tales.inventory import (
+    engrave_reroll,
     inventory_expansion,
     jewel_socket,
     merch_enhance,
     mystery_evolution,
+    relic_forge,
     selection_box,
     weapon_evolution,
 )
@@ -73,15 +79,28 @@ from guardian_tales.lobby_ui.lobby import LOBBY_ROUTES
 from guardian_tales.lobby_ui.lobby import respond as lobby_response
 from guardian_tales.lobby_ui.play_menu import PLAY_MENU_ROUTES
 from guardian_tales.lobby_ui.play_menu import read as play_menu_read
-from guardian_tales.modes import classic_coop, colosseum
-from guardian_tales.modes.expedition import coop_coins, expedition
-from guardian_tales.modes.guild import scarecrow
+from guardian_tales.modes import (
+    classic_coop,
+    colosseum,
+    garage,
+    mini_games,
+    rift,
+    single_raid,
+    solo_dungeons,
+)
+from guardian_tales.modes.expedition import coop_coins, coop_presets, expedition, unexplored
+from guardian_tales.modes.guild import (
+    guild_arcade,
+    guild_meteor,
+    guild_requests,
+    guild_war_actions,
+    scarecrow,
+)
 from guardian_tales.modes.guild.guild_war_static import (
     bootstrap_override as guild_war_bootstrap_override,
 )
-from guardian_tales.modes.guild.punchking import END as PUNCHKING_END
+from guardian_tales.modes.guild.punchking import ACTIONS as PUNCHKING_ACTIONS
 from guardian_tales.modes.guild.punchking import ROUTES as PUNCHKING_ROUTES
-from guardian_tales.modes.guild.punchking import START as PUNCHKING_START
 from guardian_tales.modes.guild.punchking import handle as handle_punchking
 from guardian_tales.modes.guild.punchking_static import (
     bootstrap_override as punchking_bootstrap_override,
@@ -90,6 +109,7 @@ from guardian_tales.modes.guild.raid_static import bootstrap_override as raid_bo
 from guardian_tales.modes.guild.raid_static import selected_static_seed
 from guardian_tales.modes.kamazone import (
     kamazone,
+    kamazone_economy,
     kamazone_practice,
     kamazone_preview,
     kamazone_run,
@@ -104,12 +124,28 @@ from guardian_tales.modes.orbital.orbital import end as end_orbital
 from guardian_tales.modes.orbital.orbital import enter as enter_orbital
 from guardian_tales.modes.orbital.orbital import save_formation as save_orbital_formation
 from guardian_tales.modes.tetis import tetis, tetis_map_trial, tetis_presets
-from guardian_tales.rewards import festival_missions
-from guardian_tales.settlement import village_dispatch
+from guardian_tales.rewards import (
+    coffee_grinders,
+    daily_compass,
+    daily_progress,
+    equipment_book,
+    festival_missions,
+    guardian_pass,
+    inbox,
+    one_act_play,
+)
+from guardian_tales.settlement import (
+    heavenhold_farm,
+    pasture,
+    village_buildings,
+    village_dispatch,
+    village_purchase,
+)
 from guardian_tales.settlement.village import INT_MAX
+from guardian_tales.summons import history as summon_history
 from guardian_tales.summons.summon_payment import CHARACTER_ROUTE, WEAPON_ROUTE
 from guardian_tales.summons.weapon_summon import ROUTE as WEAPON_SUMMON_ROUTE
-from guardian_tales.teams import multi_presets
+from guardian_tales.teams import multi_presets, preset_reads
 from guardian_tales.teams.party_members import ROUTE as PARTY_MEMBER_ROUTE
 from guardian_tales.teams.preset_order import ROUTE as PRESET_REORDER_ROUTE
 
@@ -128,6 +164,50 @@ HERO_MUTATION_HANDLERS = {
     training_room.REACTIVATE_V2: training_room.reactivate,
 }
 
+LOCAL_MODE_HANDLERS = {
+    village_purchase.ROUTE: village_purchase.handle,
+    summon_history.ROUTE: summon_history.read,
+    **dict.fromkeys(relic_forge.ROUTES, relic_forge.handle),
+    coop_presets.APPLY: coop_presets.handle,
+    **dict.fromkeys((*daily_compass.ROUTES, daily_compass.READ), daily_compass.handle),
+    coffee_grinders.ROUTE: coffee_grinders.handle,
+    **dict.fromkeys(inbox.ROUTES, inbox.handle),
+    **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),
+    **dict.fromkeys(appearance.ROUTES, appearance.handle),
+    **dict.fromkeys(my_room.ACTIONS, my_room.handle),
+    **dict.fromkeys(engrave_reroll.ROUTES, engrave_reroll.handle),
+    **dict.fromkeys(guardian_level.ROUTES, guardian_level.handle),
+    **dict.fromkeys(guardian_pass.ROUTES, guardian_pass.handle),
+    **dict.fromkeys(unexplored.ROUTES, unexplored.handle),
+    **dict.fromkeys(equipment_book.ROUTES, equipment_book.handle),
+    **dict.fromkeys(guild_war_actions.ROUTES, guild_war_actions.handle),
+    **dict.fromkeys(kamazone_economy.ROUTES, kamazone_economy.handle),
+    **dict.fromkeys(guild_arcade.ROUTES, guild_arcade.handle),
+    **dict.fromkeys(solo_dungeons.TOWER_ROUTES, solo_dungeons.tower),
+    **dict.fromkeys(rift.ROUTES, rift.handle),
+    **dict.fromkeys(garage.ROUTES, garage.handle),
+    **dict.fromkeys(heavenhold_farm.ROUTES, heavenhold_farm.handle),
+    **dict.fromkeys(pasture.ROUTES, pasture.handle),
+    **dict.fromkeys(guild_meteor.ROUTES, guild_meteor.handle),
+    **dict.fromkeys(guild_requests.ROUTES, guild_requests.handle),
+}
+
+LOCAL_MODE_READS = {
+    summon_history.ROUTE,
+    daily_compass.READ,
+    inbox.LIST,
+    *unexplored.READS,
+    *equipment_book.READS,
+    *heavenhold_farm.READS,
+    pasture.ENTER,
+    pasture.COLLECTION,
+    guild_arcade.ENTER,
+    guild_requests.LIST,
+    kamazone_economy.EXCEPT,
+    *guild_meteor.READS,
+    *guild_war_actions.READS,
+}
+
 BOOTSTRAP_ROUTES = (
     "/auth/get-server-info",
     "/announcement/all",
@@ -139,8 +219,14 @@ BOOTSTRAP_ROUTES = (
     "/static-data/get",
     "/static-data/check-update",
     *ACCOUNT_ROUTES,
+    *mini_games.ROUTES,
+    *(r for r in LOCAL_MODE_HANDLERS if r not in ACCOUNT_ROUTES and r not in LOBBY_ROUTES),
     *LOBBY_ROUTES,
     *PLAY_MENU_ROUTES,
+    *preset_reads.ROUTES,
+    *village_buildings.ROUTES,
+    *knight_training.ROUTES,
+    training_unlock.ROUTE,
     *expedition.ROUTES,
     *multi_presets.ROUTES,
     *classic_coop.ROUTES,
@@ -153,6 +239,7 @@ BOOTSTRAP_ROUTES = (
     ORBITAL_FORMATION_ROUTE,
     *PUNCHKING_ROUTES,
     *scarecrow.ROUTES,
+    *single_raid.ROUTES,
 )
 STATIC_SEEDS = {
     "/static-data/resource-url": ("resource_urls.bin", 2),
@@ -250,6 +337,7 @@ class GuestStore:
                 "UPDATE guest SET last_sign_in=?,sign_in_count=sign_in_count+1 WHERE id=1", (now,)
             )
         _, guest_uuid, created_at, last = identity
+        daily_progress.begin_day(self.account, datetime.fromisoformat(now))
         user_id = self.account.profile()["User"]["Id"]
         return {
             "GuildMember": None,
@@ -319,13 +407,33 @@ class BootstrapSession:
             selection = andras_trial.load(self.store.references)
             if selection is None or not selection["active"]:
                 self.andras_trial_selection = None
-                return self._handle(request)
+                return self.game_response(request)
             if selection != self.andras_trial_selection:
                 andras_trial.validate_active(self.store, selection)
                 self.andras_trial_selection = selection
-            return andras_trial.project_response(self._handle(request), selection, self.store)
+            return andras_trial.project_response(self.game_response(request), selection, self.store)
         except ValueError as error:
             raise PacketError(str(error)) from error
+
+    def game_response(self, request):
+        route = request["api"]
+        data = (
+            daily_compass.rules(self.store.account)
+            if self.signed_in and route in daily_progress.WATCH
+            else None
+        )
+        if data:
+            daily_progress.begin_day(self.store.account, datetime.now(timezone.utc))
+        response = self._handle(request)
+        if data:
+            payload = json.loads(response.body)
+            # Guild attendance advertises a verified check-in in its event mission response.
+            check_in = route == "/guild/claim-guild-daily-attendance" and "UserMission" in payload
+            payload["UserMission"] = daily_progress.read(
+                self.store.account, attendance=check_in, data=data
+            )
+            return json_response(request, payload)
+        return response
 
     def _handle(self, request):
         if (
@@ -341,6 +449,59 @@ class BootstrapSession:
         if route not in BOOTSTRAP_ROUTES:
             raise PacketError("API operation not implemented")
         body = read_json_body(request)
+        if route in village_buildings.ROUTES:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            epoch = self.request_epoch or self.store.request_epoch(True)
+            operation_id = epoch + ":" + str(request["sequence_id"])
+            result = village_buildings.handle(self.store.account, route, body, operation_id)
+            return json_response(request, result)
+        if route in knight_training.ROUTES or route == training_unlock.ROUTE:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            epoch = self.request_epoch or self.store.request_epoch(True)
+            operation_id = epoch + ":" + str(request["sequence_id"])
+            if route == training_unlock.ROUTE:
+                result = training_unlock.unlock(self.store.account, body, operation_id)
+            else:
+                result = knight_training.handle(self.store.account, route, body, operation_id)
+            return json_response(request, result)
+        if route in preset_reads.ROUTES:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            return json_response(request, preset_reads.read(self.store.account, route, body))
+        if route in mini_games.ROUTES:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            try:
+                operation = None
+                if route == mini_games.SAVE:
+                    epoch = self.request_epoch or self.store.request_epoch(True)
+                    operation = epoch + ":" + str(request["sequence_id"])
+                return mini_games.respond(self.store.account, request, body, operation)
+            except ValueError as exc:
+                raise PacketError(str(exc)) from exc
+        if route in LOCAL_MODE_HANDLERS:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            try:
+                operation_id = None
+                if route not in LOCAL_MODE_READS:
+                    epoch = self.request_epoch or self.store.request_epoch(True)
+                    operation_id = epoch + ":" + str(request["sequence_id"])
+                handler = LOCAL_MODE_HANDLERS[route]
+                return json_response(
+                    request, handler(self.store.account, route, body, operation_id)
+                )
+            except (ValueError, FileNotFoundError) as exc:
+                raise PacketError(str(exc)) from exc
+        if route in single_raid.ROUTES:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            try:
+                return json_response(request, single_raid.handle(self.store.account, route, body))
+            except (OSError, ValueError) as exc:
+                raise PacketError(str(exc)) from exc
         if route in scarecrow.ROUTES:
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
@@ -385,7 +546,7 @@ class BootstrapSession:
                 raise PacketError("Local guest sign-in required")
             try:
                 operation_id = None
-                if route in (PUNCHKING_START, PUNCHKING_END):
+                if route in PUNCHKING_ACTIONS:
                     epoch = self.request_epoch or self.store.request_epoch(True)
                     operation_id = epoch + ":" + str(request["sequence_id"])
                 return json_response(
@@ -413,7 +574,12 @@ class BootstrapSession:
                 raise PacketError(
                     "Imported account requires campaign test mode for story feature rewards"
                 )
-            preserved = None if test_story else preserved_read(self.store.db, route)
+            # The Secret Shop overlays its saved offers with the current village's counters.
+            preserved = (
+                None
+                if test_story or route == "/lobby-village/enter-shop"
+                else preserved_read(self.store.db, route)
+            )
             if preserved is not None:
                 try:
                     validate_preserved_request(route, body)
@@ -511,15 +677,26 @@ class BootstrapSession:
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
             try:
-                return json_response(request, expedition.read(self.store, route, body))
+                operation_id = None
+                if route in expedition.progression.FIELDS:
+                    epoch = self.request_epoch or self.store.request_epoch(True)
+                    operation_id = epoch + ":" + str(request["sequence_id"])
+                return json_response(
+                    request, expedition.read(self.store, route, body, operation_id)
+                )
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
         if route in classic_coop.ROUTES:
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
             try:
+                operation_id = None
+                if route == classic_coop.SELECT:
+                    epoch = self.request_epoch or self.store.request_epoch(True)
+                    operation_id = epoch + ":" + str(request["sequence_id"])
                 return json_response(
-                    request, self.classic_coop.respond(self.store.references, route, body)
+                    request,
+                    self.classic_coop.respond(self.store.account, route, body, operation_id),
                 )
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc
@@ -1060,11 +1237,6 @@ class BootstrapSession:
                     raise PacketError(str(exc)) from exc
             if route == festival_missions.ROUTE:
                 return json_response(request, festival_missions.claim(self.store.account, body))
-            if route == "/guardian-pass/claim-all":
-                try:
-                    return json_response(request, self.store.account.claim_guardian_pass(body))
-                except ValueError as exc:
-                    raise PacketError(str(exc)) from exc
             if route == "/festival-pass/claim-all":
                 try:
                     return json_response(request, self.store.account.claim_festival_pass(body))

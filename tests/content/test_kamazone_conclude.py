@@ -126,7 +126,7 @@ class KamazoneConcludeTests(unittest.TestCase):
             self.call(economy.CLAIM, None)
         account = self.session.store.account
         profile = account.profile()
-        economy.caps(profile["User"])["Amount"]=4
+        economy.caps(profile["User"])["Amount"] = 4
         with account.db:
             account.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
         exchanged = self.call(economy.EXCHANGE, None)
