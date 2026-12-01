@@ -403,8 +403,10 @@ def validate_snapshot(value):
             if reference is not None and (type(reference) is not int or reference not in item_ids):
                 raise ValueError("Snapshot equipment references an unowned item")
     reads = value.get("startup_reads")
-    if not isinstance(reads, dict) or set(reads) != STARTUP_READS:
-        raise ValueError("Snapshot must contain all four preserved startup reads")
+    if not isinstance(reads, dict) or not STARTUP_READS <= reads.keys() <= STARTUP_READS | {
+        "/inbox/list"
+    }:
+        raise ValueError("Snapshot requires the four startup reads and may preserve its inbox")
     for response in reads.values():
         if (
             not isinstance(response, dict)
@@ -414,6 +416,10 @@ def validate_snapshot(value):
             or not isinstance(response["value"], dict)
         ):
             raise ValueError("Invalid preserved startup response")
+    if "/inbox/list" in reads and not isinstance(
+        reads["/inbox/list"]["value"].get("InboxItems"), list
+    ):
+        raise ValueError("The optional inbox read must contain its InboxItems list")
     collection = reads["/collection/list-all"]["value"]
     if any(
         not isinstance(collection.get(key), list)
