@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read preserved temporal-event progress without initializing seasons or rewards."""
+"""Load preserved temporal events and their eligible local calendar state."""
+
+from datetime import datetime, timezone
 
 from guardian_tales.inventory.weapon_enhance import decimal_id
+from guardian_tales.rewards import return_event
 from guardian_tales.rewards.live_event_rewards import enroll_attendance
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
@@ -51,4 +54,6 @@ def enter(account, body):
     if returning is not None and not isinstance(returning, dict):
         raise ValueError("Invalid saved return-event record")
     # Scene loaders await this request and use the globally applied UserEvent.
-    return {"UserEvent": enroll_attendance(account, profile)["UserEvent"]}
+    now = datetime.now(timezone.utc)
+    profile = enroll_attendance(account, profile, now)
+    return {"UserEvent": profile["UserEvent"], **return_event.mission_state(account, profile, now)}

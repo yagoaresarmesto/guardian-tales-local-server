@@ -179,4 +179,10 @@ def read(account, now=None, *, attendance=False, data=None):
         if json.dumps(mission, sort_keys=True) != before:
             mission["Cas"] += 1
             save_profile(account, profile)
+        if (profile.get("UserEvent") or {}).get("ReturnEvent"):
+            from . import live_event_rewards, return_event
+
+            events = live_event_rewards.definitions(account)
+            if events and return_event.refresh(account, profile, events, now):
+                save_profile(account, profile)
         return mission

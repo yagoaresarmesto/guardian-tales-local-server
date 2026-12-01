@@ -12,6 +12,7 @@ from pathlib import Path
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.rewards import live_event_rewards as claims
+from guardian_tales.rewards import return_event
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -188,6 +189,49 @@ class EventClaims(unittest.TestCase):
                     {"Id": 33, "From": past, "To": past, "RewardUntil": tomorrow},
                 ]
             },
+            "s3returnevents": {
+                "ReturnEvents": [
+                    {
+                        "Id": 4,
+                        "SeasonId": 22,
+                        "Days": 14,
+                        "RewardDays": 16,
+                        "TargetRequireQuestId": 27,
+                        "ReturnDaysMin": 56,
+                        "ReturnDaysMax": 60,
+                    }
+                ],
+                "ReturnDayRewards": [
+                    {"EventId": 4, "Day": d, "Rewards": self.rewards} for d in (1, 2)
+                ],
+                "Missions": [
+                    {
+                        "Id": i,
+                        "EventId": 4,
+                        "Type": "GarageClear",
+                        "GroupId": group,
+                        "ResetType": reset,
+                        "Value": threshold,
+                        "ReturnPointRewards": 40,
+                        "Rewards": self.rewards,
+                    }
+                    for i, group, reset, threshold in (
+                        (80, 80, "Daily", 1),
+                        (90, 90, "None", 1),
+                        (91, 90, "None", 3),
+                    )
+                ],
+                "ReturnShop": [
+                    {
+                        "Id": 45,
+                        "EventId": 4,
+                        "UseDynamicLimit": True,
+                        "ExchangeLimitCount": 2,
+                        "Price": 10,
+                        "Rewards": self.rewards,
+                    }
+                ],
+            },
             "liveevent": {
                 "AttendanceEvents": [
                     {"Id": 2, "SeasonId": 22, "Target": "New", "ValidWIthinDays": 30, "Days": 3}
@@ -279,6 +323,113 @@ class EventClaims(unittest.TestCase):
                 "INSERT INTO imported_account VALUES(1,?,?,?,?)", ("0" * 64, "test", "{}", "{}")
             )
         return profile
+
+    def test_return_requires_a_qualified_absence_and_tracks_earned_mission_progress(self):
+        with self.db:
+            self.db.execute("INSERT INTO prologue_selection VALUES(1,?,?)", ("Local", "{}"))
+            self.db.execute(
+                "UPDATE guest SET last_sign_in=?", ((self.now - timedelta(days=70)).isoformat(),)
+            )
+        auth = {"AuthKind": 0, "AccessToken": "local", "Reconnect": False}
+        self.call("/auth/sign-in", auth)
+        self.assertIsNone(self.account.profile()["UserEvent"]["ReturnEvent"])
+        profile = self.account.profile()
+        profile["UserProgress"]["QuestProgresses"] = [{"Id": 27, "Grade": 0}]
+        with self.db:
+            save_profile(self.account, profile)
+            self.db.execute(
+                "UPDATE guest SET last_sign_in=?", ((self.now - timedelta(days=70)).isoformat(),)
+            )
+        self.call("/auth/sign-in", auth)
+        state = self.account.profile()["UserEvent"]["ReturnEvent"]
+        self.assertEqual((state["Id"], state["InactiveDays"], state["Point"]), (4, 70, 0))
+        first = self.call(return_event.DAY, {"day": 1})
+        seq = self.seq
+        self.assertEqual(
+            first["AddedItems"], self.call(return_event.DAY, {"day": 1}, seq)["AddedItems"]
+        )
+        self.assertFalse(self.call(return_event.DAY, {"day": 1})["AddedItems"])
+        with self.assertRaises(PacketError):
+            self.call(return_event.DAY, {"day": 2})
+        with self.assertRaises(PacketError):
+            self.call(return_event.MISSION, {"missionIds": [80]})
+        profile = self.account.profile()
+        profile["UserRecord"]["GarageClearCount"] += 1
+        with self.db:
+            save_profile(self.account, profile)
+        refreshed = self.call(ROUTE)
+        self.assertEqual(refreshed["UserMission"]["Event"]["80"]["Value"], 1)
+        with self.assertRaises(PacketError):
+            self.call(return_event.MISSION, {"missionIds": [80, 91]})
+        grant = self.call(return_event.MISSION, {"missionIds": [80, 90]})
+        self.assertEqual(grant["UserEvent"]["ReturnEvent"]["Point"], 80)
+        self.assertFalse(grant["UserMission"]["Event"]["90"]["Rewarded"])
+        seq = self.seq
+        self.assertEqual(
+            grant["AddedItems"],
+            self.call(return_event.MISSION, {"missionIds": [80, 90]}, seq)["AddedItems"],
+        )
+        self.assertFalse(self.call(return_event.MISSION, {"missionIds": [80, 90]})["AddedItems"])
+        shop = {"rewardId": 45, "amount": 5}
+        with self.assertRaises(PacketError):
+            self.call(return_event.SHOP, {**shop, "amount": 7})
+        late = self.now + timedelta(days=18)
+        result = return_event.handle(self.account, return_event.SHOP, shop, "purchase", late)
+        self.assertEqual(
+            (result["UserEvent"]["ReturnEvent"]["Point"], result["AddedItems"][0]["Amount"]),
+            (30, 20),
+        )
+        self.assertEqual(
+            result["AddedItems"],
+            return_event.handle(self.account, return_event.SHOP, shop, "purchase", late)[
+                "AddedItems"
+            ],
+        )
+        with self.assertRaises(ValueError):
+            return_event.handle(self.account, return_event.DAY, {"day": 2}, "day2", late)
+        with self.assertRaises(ValueError):
+            return_event.handle(
+                self.account,
+                return_event.SHOP,
+                {**shop, "amount": 1},
+                "late",
+                self.now + timedelta(days=31),
+            )
+
+    def test_return_import_keeps_original_enrollment_and_daily_expiry(self):
+        profile = self.imported(19)
+        with self.db:
+            self.db.execute(
+                "UPDATE guest SET last_sign_in=?", ((self.now - timedelta(days=90)).isoformat(),)
+            )
+        self.call("/auth/sign-in", {"AuthKind": 0, "AccessToken": "local", "Reconnect": False})
+        with self.assertRaises(PacketError):
+            self.call(return_event.DAY, {"day": 1})
+        profile["UserProgress"]["QuestProgresses"] = [{"Id": 27, "Grade": 0}]
+        profile["UserEvent"]["ReturnEvent"] = {
+            "Id": 4,
+            "UserId": profile["User"]["Id"],
+            "DateStart": (self.now - timedelta(days=2)).isoformat(),
+            "InactiveDays": 56,
+            "LastAttendanceDate": (self.now - timedelta(days=1)).isoformat(),
+            "ClaimedRewardDay": 1,
+            "Point": 3,
+            "Purchase": {},
+        }
+        profile["UserMission"]["Event"]["80"] = {
+            "Id": 80,
+            "Value": 1,
+            "Rewarded": False,
+            "RewardedIds": None,
+            "ExpireAt": (self.now - timedelta(hours=1)).isoformat(),
+        }
+        with self.db:
+            save_profile(self.account, profile)
+        expired = self.call(return_event.MISSION, {"missionIds": [80]})
+        self.assertTrue(expired["DateChanged"])
+        self.assertFalse(expired["AddedItems"])
+        self.assertEqual(expired["UserEvent"]["ReturnEvent"]["Point"], 3)
+        self.assertEqual(self.call(return_event.DAY, {"day": 2})["AddedItems"][0]["Amount"], 4)
 
     def test_selected_nodes_can_arrive_unsorted_and_grace_exchange_is_retry_safe(self):
         self.imported(67)

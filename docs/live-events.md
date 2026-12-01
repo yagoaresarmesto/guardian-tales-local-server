@@ -54,7 +54,7 @@ before selecting a season. The content itself remains external.
 | Marble/dice boards | `s3marbleevents.MarbleEvents` | 19 | Rolls, positions, laps, fixed draws and monopoly rewards |
 | Roulette | `turntable.TurntableEvents` | 2 | Weighted draws, costs, progress and rewards |
 | Event attendance | `liveevent.AttendanceEvents` | 227 | New guest enrollment and per-day claims implemented. All 28 rewards in calendar 231 verified on the host |
-| Returning players | `s3returnevents.ReturnEvents` | 22 | Return eligibility, missions, days and point claims |
+| Returning players | `s3returnevents.ReturnEvents` | 22 | Eligible sign-in, seven attendance rewards, earned missions and the return-point shop |
 | Quiz | `quizevents.QuizEvents` | 5 | Board setup, answers, progress and claims |
 | Hero growth | `s3herogrowthevent.Seasons` | 3 | Objective evaluation, clear/claim state and rewards |
 | Slime juice shop | `s3slimejuiceevents.SlimeJuiceEvents` | 2 | Run results, upgrades, coin/social claims and persistence |
@@ -98,7 +98,7 @@ request among the 30 previously missing APIs.
 | Roadmap | Saved event, an open reward window, a connected path and sufficient points. Exchange becomes available after completing the path | Roadmap 33 stopped earning November 24 at 04:59:59 UTC. Its claim window closed December 1 at 04:59:59 UTC |
 | Bingo | Saved board, active event or claim grace, draw coins and round state | Bingo 23 closed November 10. Its reward grace closed November 17 at 04:59:59 UTC |
 | Attendance | A saved calendar or a genuinely new local guest within the signup window. One sequential reward per UTC day | New-player calendar 231 runs November 10 through February 2, 2027 at 04:59:59 UTC. It offers 28 rewards during the first 30 account days |
-| Returning players | A return record, quest 27 and the configured 56-day absence. Attendance and missions use separate return-event APIs | Calendar 22 is open. The imported account has no return record |
+| Returning players | A return record, quest 27 and an absence of at least 56 days. Attendance, missions and the point shop use their own three APIs | Calendar 22 is open. The imported account has no return record |
 | Point/story and hero growth | Event record, points or completed objectives and a matching reward tier | Both families closed |
 | Giant gachapon, roulette, marble | Active machine or board and its draw currency. Marble lap/monopoly claims also need matching board progress | All closed |
 | Quiz and slime juice | Enrolled board or shop, available run or question, earned reward/upgrade currency | Both closed |
@@ -110,6 +110,34 @@ and its point cost before delivering the rewards. The remaining-point exchange
 uses the stock ratio of 200 gold per 10 points. Retries reuse their original
 reward result, including random draws. Earning new Roadmap points from ordinary
 stage activity is a separate integration.
+
+### Returning-player rewards
+
+The local server supports `/return-event/claim-day-rewards`,
+`/return-event/claim-mission` and `/return-event/claim-point-rewards`. The client
+uses the saved return record at login. A locally created guest who has cleared
+quest 27 can also enroll on sign-in after at least 56 days away while season 22
+accepts new participants. An imported account needs its preserved return record.
+
+The stock event offers seven sequential daily attendance rewards, 37 mission
+tiers and 12 point-shop offers. Attendance and mission redemption run for 14
+days from the player's recorded return. The shop stays open for 16 further
+days. Earlier editions also use the recorded absence to expand the stock of
+specified offers. All purchases check the season, point balance and remaining
+stock before granting items.
+
+The host reconciles spent stamina, evolution Rift and Garage clears, successful
+Tetis clears/sweeps, summon counters and saved equipment-enhancement counts.
+Imported mission counters and previously claimed tiers are preserved. The free
+equipment enhancement and Colosseum practice paths do not award rated mission
+progress. Co-op Expedition clear objectives require an earned completion
+counter. Saved eligible counters from those modes can still be redeemed.
+
+Temporary account checks exercised the normal sign-in and reward packets,
+day rollover, receipt retries, group milestone payouts and insufficient points
+or stock. A separate stock-catalog test redeemed all seven days, all 37
+already-earned mission tiers and one of every shop offer. These returning-player
+changes have not been verified through an eligible APK session.
 
 ## Practical integration stages
 

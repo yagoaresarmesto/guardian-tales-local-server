@@ -32,6 +32,7 @@ def catalog(path, stamp, size):
 
     roadmap = table("s3roadmapevents")
     attendance = table("liveevent")
+    returning = table("s3returnevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
     def schedules(data, key, reward_period):
@@ -53,6 +54,15 @@ def catalog(path, stamp, size):
     return {
         "roadmaps": schedules(roadmap, "RoadmapEvents", True),
         "attendance": schedules(attendance, "AttendanceEvents", False),
+        "returns": schedules(returning, "ReturnEvents", False),
+        "return_days": {
+            (r["EventId"], r["Day"]): r["Rewards"] for r in returning.get("ReturnDayRewards", [])
+        },
+        "return_shop": {r["Id"]: r for r in returning.get("ReturnShop", [])},
+        "return_missions": {r["Id"]: r for r in returning.get("Missions", [])},
+        "evo_chapters": {
+            r["ChapterId"] for r in table("stages") if "RiftEvolve" in (r.get("Event") or [])
+        },
         "nodes": nodes,
         "constants": roadmap.get("Constants", {}),
         "days": {
@@ -257,7 +267,12 @@ def claim(account, profile, route, body, args):
             rewards = data["days"].get((key, day))
             if not rewards:
                 raise ValueError("No stock reward for this attendance day")
-            state.update(ClaimedRewardDay=day, LastAttendanceDate=now.isoformat())
+            state.update(
+                ClaimedRewardDay=day,
+                LastAttendanceDate=now.replace(
+                    hour=0, minute=0, second=0, microsecond=0
+                ).isoformat(),
+            )
     else:
         rewards = roadmap_claim(data, state, route, body)
     added = award(account, profile, data, rewards)
