@@ -7,7 +7,7 @@ import sqlite3
 import unittest
 
 from guardian_tales.heroes.characters import new_character
-from guardian_tales.heroes.hero_equipment import EQUIP_COSTUME, ROUTES
+from guardian_tales.heroes.hero_equipment import EQUIP_COSTUME, EQUIP_PARTY, ROUTES
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
@@ -137,6 +137,40 @@ class HeroEquipmentTests(VillageFixture, unittest.TestCase):
         self.assertEqual((self.references / "static_data_get.bin").read_bytes(), static)
         self.open_session(reconnect=True)
         self.assertEqual(self.store.account.profile(), expected)
+
+    def test_party_equipment_can_swap_full_loadouts_in_one_revision_and_retry(self):
+        body = {
+            "equipInfos": [
+                {"Id": 2, "Weapon1": 1, "Accessory": 12, "Orb1": 20},
+                {"Id": 1, "Weapon1": 11, "Orb1": 21},
+            ]
+        }
+        before = self.store.account.profile()["User"]
+        response = self.call(body, EQUIP_PARTY)
+        first, second, _ = response["User"]["Characters"]
+        self.assertEqual(
+            (first["Weapon1"], first["Accessory1"], first["Weapon2"], first["Orb1"]),
+            (11, None, None, 21),
+        )
+        self.assertEqual(
+            (second["Weapon1"], second["Accessory1"], second["Orb1"], second["Merch"]),
+            (1, 12, 20, None),
+        )
+        self.assertEqual(response["User"]["Cas"], before["Cas"] + 1)
+        self.assertEqual(self.store.account.profile()["User"]["ItemWeapons"], before["ItemWeapons"])
+        self.assertEqual(self.call(body, EQUIP_PARTY), response)
+
+    def test_party_equipment_rejects_bad_last_member_and_duplicate_slots_atomically(self):
+        for last in (
+            {"Id": 3, "Weapon1": 2},
+            {"Id": 2, "Weapon1": 11},
+            {"Id": 999},
+            {"Id": 2, "Orb1": False},
+        ):
+            with self.subTest(last=last):
+                self.reject_without_writes(
+                    {"equipInfos": [{"Id": 1, "Weapon1": 11}, last]}, EQUIP_PARTY
+                )
 
     def test_accessory_merch_and_relic_transfers_clear_only_the_previous_matching_slot(self):
         for sequence, (route, field, ident, target) in enumerate(

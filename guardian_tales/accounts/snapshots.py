@@ -110,6 +110,7 @@ IMPORTED_MUTATIONS = frozenset(
         "/user/reset-guardian-mastery-level",
         "/user/save-party-member/v2",
         "/user/change-weapons",
+        "/user/change-characters-equipments",
         "/user/change-accessory",
         "/user/change-costume",
         "/user/change-equip-costume",

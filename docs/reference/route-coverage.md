@@ -302,6 +302,17 @@ rounded up once over the account's combined stacks. Both responses include
 the consumed and awarded counts for the game's conversion notice.
 [Official Global conversion rates](https://www.guardiantales.com/news/4743)
 
+## Party auto-equipment
+
+The Party Settings screen submits its selected characters together to
+`/user/change-characters-equipments`. Each entry names an inventory hero and
+its weapon, shield, accessory, two cards, merch and relic. The server validates
+the whole selection, transfers the equipped items, then saves one account revision.
+An omitted slot unequips that slot. Costumes are edited separately in the game.
+Resubmitting the currently equipped items of all 141 armed heroes on an in-memory
+copy of the imported account preserved the profile exactly. Signed tests also cover
+swapping two heroes' gear, retrying the request and rejecting an invalid last hero.
+
 ## Village parties, harvest tickets and airships
 
 The modern Guardian Base Camp exposes 19 party slots. Unlock checks the published

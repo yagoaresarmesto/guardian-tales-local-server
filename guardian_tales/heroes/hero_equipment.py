@@ -8,10 +8,12 @@ from guardian_tales.administration.head_hunter_static import active_spec as head
 from guardian_tales.administration.test_item_static import active_specs
 from guardian_tales.modes.guild.raid_static import decode, records
 from guardian_tales.settlement.village import MAX_REVISION, integer
+from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 
 from .characters import hero_resource as resource
 
 EQUIP_COSTUME = "/user/change-equip-costume"
+EQUIP_PARTY = "/user/change-characters-equipments"
 # The character's EquipCostumes map uses the numeric client weapon type as its key.
 COSTUME_WEAPON_TYPES = {
     1: "onehandsword",
@@ -34,6 +36,7 @@ ROUTES = {
     "/user/change-relic": ("Relic",),
 }
 SLOTS = ("Weapon1", "Weapon2", "Accessory1", "Orb1", "Orb2", "Merch", "Relic", "Costume")
+ALL_ROUTES = (*ROUTES, EQUIP_PARTY)
 
 
 def create_tables(db):
@@ -185,8 +188,32 @@ def change(account, body, operation_id, route):
         return _change_in_transaction(account, body, operation_id, route)
 
 
+def requested_changes(route, body, profile):
+    if route != EQUIP_PARTY:
+        changes = selection(route, body)
+        return {body["CharacterId"]: changes}
+    if not isinstance(body, dict) or set(body) != {"equipInfos"}:
+        raise ValueError("Provide the party's equipment selections")
+    members = body["equipInfos"]
+    validate_members(profile, members)
+    assignments = {}
+    seen_items = set()
+    for member in members:
+        if set(member) - {"Id", *GEAR_FIELDS}:
+            raise ValueError("Unexpected party equipment field")
+        changes = {}
+        for field in GEAR_FIELDS:
+            item = member.get(field) or None
+            if item is not None:
+                if item in seen_items:
+                    raise ValueError("One item cannot occupy two party slots")
+                seen_items.add(item)
+            changes["Accessory1" if field == "Accessory" else field] = item
+        assignments[member["Id"]] = changes
+    return assignments
+
+
 def _change_in_transaction(account, body, operation_id, route):
-    changes = selection(route, body)
     if (
         not isinstance(operation_id, str)
         or not 1 <= len(operation_id) <= 200
@@ -217,10 +244,7 @@ def _change_in_transaction(account, body, operation_id, route):
         )
     ):
         raise ValueError("Invalid saved hero roster, equipment references or revision")
-    targets = [c for c in characters if c["Id"] == body["CharacterId"]]
-    if len(targets) != 1:
-        raise ValueError("Select one owned inventory hero")
-    target = targets[0]
+    roster = {character["Id"]: character for character in characters}
     owned = {}
     for kind in ("ItemWeapons", "ItemMiscs", "ItemStackables"):
         rows = user.get(kind)
@@ -234,6 +258,7 @@ def _change_in_transaction(account, body, operation_id, route):
             ):
                 raise ValueError("Owned inventory IDs must be unambiguous")
             owned[row["Id"]] = kind, row
+    assignments = requested_changes(route, body, profile)
     heroes, originals = catalog(account.references.read_bytes("static_data_get.bin"))
     items = dict(originals)
     for encoded_spec in active_specs(account.db):
@@ -247,31 +272,34 @@ def _change_in_transaction(account, body, operation_id, route):
         if spec["Id"] in items:
             raise ValueError("Head Hunter trial collides with the original catalog")
         items[spec["Id"]] = spec
-    hero = (
-        heroes.get(target.get("CharacterId"))
-        if integer(target.get("CharacterId"), minimum=1)
-        else None
-    )
-    if hero is None:
-        raise ValueError("Missing owned hero specification")
-    for field, ident in changes.items():
-        if ident is None:
-            continue
-        kind, row = owned.get(ident, (None, {}))
-        if not integer(row.get("ItemId"), minimum=1):
-            raise ValueError("Invalid owned equipment specification")
-        spec = items.get(row.get("ItemId"))
-        if spec is None:
-            raise ValueError("Equipment must identify an owned catalog item")
-        validate_item(
-            field, row, kind, spec, hero, COSTUME_WEAPON_TYPES.get(body.get("WeaponType"))
+    changed = False
+    for character_id, changes in assignments.items():
+        target = roster.get(character_id)
+        hero = (
+            heroes.get(target["CharacterId"])
+            if target and integer(target.get("CharacterId"), minimum=1)
+            else None
         )
-    if route == EQUIP_COSTUME:
-        changed = set_weapon_costume(
-            characters, target, body["WeaponType"], changes["EquipCostume"]
-        )
-    else:
-        changed = set_equipment_slots(characters, target, changes)
+        if hero is None:
+            raise ValueError("Missing owned hero or hero specification")
+        for field, ident in changes.items():
+            if ident is None:
+                continue
+            kind, row = owned.get(ident, (None, {}))
+            if not integer(row.get("ItemId"), minimum=1):
+                raise ValueError("Invalid owned equipment specification")
+            spec = items.get(row["ItemId"])
+            if spec is None:
+                raise ValueError("Equipment must identify an owned catalog item")
+            validate_item(
+                field, row, kind, spec, hero, COSTUME_WEAPON_TYPES.get(body.get("WeaponType"))
+            )
+        if route == EQUIP_COSTUME:
+            changed |= set_weapon_costume(
+                characters, target, body["WeaponType"], changes["EquipCostume"]
+            )
+        else:
+            changed |= set_equipment_slots(characters, target, changes)
     if changed:
         if user["Cas"] == MAX_REVISION:
             raise ValueError("Hero equipment revision overflow")

@@ -49,6 +49,7 @@ from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
 from guardian_tales.heroes import (
     guardian_level,
+    hero_ascent,
     hero_awakening,
     hero_blessing,
     hero_evolution,
@@ -59,14 +60,17 @@ from guardian_tales.heroes import (
     training_room,
     training_unlock,
 )
-from guardian_tales.heroes.hero_equipment import ROUTES as HERO_EQUIPMENT_ROUTES
+from guardian_tales.heroes.hero_equipment import ALL_ROUTES as HERO_EQUIPMENT_ROUTES
 from guardian_tales.inventory import (
+    awakening_materials,
     engrave_reroll,
     inventory_expansion,
     jewel_socket,
     merch_enhance,
+    merch_trade,
     mystery_evolution,
     relic_forge,
+    retired_raid_currency,
     selection_box,
     weapon_evolution,
 )
@@ -125,6 +129,7 @@ from guardian_tales.modes.orbital.orbital import enter as enter_orbital
 from guardian_tales.modes.orbital.orbital import save_formation as save_orbital_formation
 from guardian_tales.modes.tetis import tetis, tetis_map_trial, tetis_presets
 from guardian_tales.rewards import (
+    achievements,
     coffee_grinders,
     daily_compass,
     daily_progress,
@@ -132,7 +137,9 @@ from guardian_tales.rewards import (
     festival_missions,
     guardian_pass,
     inbox,
+    live_event_rewards,
     one_act_play,
+    return_event,
 )
 from guardian_tales.settlement import (
     heavenhold_farm,
@@ -140,6 +147,7 @@ from guardian_tales.settlement import (
     village_buildings,
     village_dispatch,
     village_purchase,
+    village_tickets,
 )
 from guardian_tales.settlement.village import INT_MAX
 from guardian_tales.summons import history as summon_history
@@ -154,6 +162,7 @@ from .protocol import Packet, PacketError
 
 HERO_MUTATION_HANDLERS = {
     hero_awakening.ROUTE: hero_awakening.awaken,
+    hero_awakening.RECALL: hero_awakening.recall,
     hero_evolution.ROUTE: hero_evolution.evolve,
     hero_limit_break.ROUTE: hero_limit_break.limit_break,
     hero_myth.ROUTE: hero_myth.promote,
@@ -165,13 +174,21 @@ HERO_MUTATION_HANDLERS = {
 }
 
 LOCAL_MODE_HANDLERS = {
+    **dict.fromkeys(achievements.ROUTES, achievements.read),
+    hero_ascent.ROUTE: hero_ascent.handle,
     village_purchase.ROUTE: village_purchase.handle,
+    **dict.fromkeys(village_tickets.ROUTES, village_tickets.handle),
     summon_history.ROUTE: summon_history.read,
+    **dict.fromkeys(awakening_materials.ROUTES, awakening_materials.handle),
     **dict.fromkeys(relic_forge.ROUTES, relic_forge.handle),
+    **dict.fromkeys(retired_raid_currency.ROUTES, retired_raid_currency.handle),
+    **dict.fromkeys(merch_trade.ROUTES, merch_trade.handle),
     coop_presets.APPLY: coop_presets.handle,
     **dict.fromkeys((*daily_compass.ROUTES, daily_compass.READ), daily_compass.handle),
     coffee_grinders.ROUTE: coffee_grinders.handle,
     **dict.fromkeys(inbox.ROUTES, inbox.handle),
+    **dict.fromkeys(live_event_rewards.ROUTES, live_event_rewards.handle),
+    **dict.fromkeys(return_event.ROUTES, return_event.handle),
     **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),
     **dict.fromkeys(appearance.ROUTES, appearance.handle),
     **dict.fromkeys(my_room.ACTIONS, my_room.handle),
@@ -193,6 +210,7 @@ LOCAL_MODE_HANDLERS = {
 }
 
 LOCAL_MODE_READS = {
+    *achievements.ROUTES,
     summon_history.ROUTE,
     daily_compass.READ,
     inbox.LIST,
@@ -333,12 +351,14 @@ class GuestStore:
             identity = self.db.execute(
                 "SELECT id,uuid,created_at,last_sign_in FROM guest WHERE id=1"
             ).fetchone()
+            profile = self.account.profile()
+            return_event.on_login(self.account, profile, identity[3], datetime.fromisoformat(now))
             self.db.execute(
                 "UPDATE guest SET last_sign_in=?,sign_in_count=sign_in_count+1 WHERE id=1", (now,)
             )
         _, guest_uuid, created_at, last = identity
         daily_progress.begin_day(self.account, datetime.fromisoformat(now))
-        user_id = self.account.profile()["User"]["Id"]
+        user_id = profile["User"]["Id"]
         return {
             "GuildMember": None,
             "ServerTime": now,
@@ -499,7 +519,13 @@ class BootstrapSession:
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
             try:
-                return json_response(request, single_raid.handle(self.store.account, route, body))
+                operation_id = None
+                if route in single_raid.MUTATIONS:
+                    epoch = self.request_epoch or self.store.request_epoch(True)
+                    operation_id = epoch + ":" + str(request["sequence_id"])
+                return json_response(
+                    request, single_raid.handle(self.store.account, route, body, operation_id)
+                )
             except (OSError, ValueError) as exc:
                 raise PacketError(str(exc)) from exc
         if route in scarecrow.ROUTES:

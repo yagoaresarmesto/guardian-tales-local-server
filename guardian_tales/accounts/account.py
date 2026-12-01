@@ -60,7 +60,7 @@ from guardian_tales.heroes import (
     training_room,
 )
 from guardian_tales.heroes.characters import hero_transaction, new_character
-from guardian_tales.heroes.hero_equipment import ROUTES as HERO_EQUIPMENT_ROUTES
+from guardian_tales.heroes.hero_equipment import ALL_ROUTES as HERO_EQUIPMENT_ROUTES
 from guardian_tales.heroes.hero_equipment import change as change_hero_equipment
 from guardian_tales.heroes.hero_equipment import create_tables as create_hero_equipment_tables
 from guardian_tales.heroes.imported_training import create_tables as create_imported_training_tables
@@ -167,6 +167,7 @@ from guardian_tales.rewards.imported_hero_knowledge import claim as claim_import
 from guardian_tales.rewards.imported_hero_knowledge import (
     create_tables as create_imported_knowledge_tables,
 )
+from guardian_tales.rewards.live_event_rewards import enroll_attendance
 from guardian_tales.rewards.live_events import enter as enter_live_events
 from guardian_tales.rewards.missions import (
     FIRST_HERO_CHALLENGE_GEMS,
@@ -259,6 +260,7 @@ ACCOUNT_ROUTES = (
     hero_reset.ROUTE,
     *hero_blessing.ROUTES,
     hero_awakening.ROUTE,
+    hero_awakening.RECALL,
     hero_evolution.ROUTE,
     hero_limit_break.ROUTE,
     hero_myth.ROUTE,
@@ -1462,7 +1464,7 @@ class AccountStore:
         if route == WEAPON_SELECTION_ROUTE:
             return select_summon_weapons(self, request)
         if route == "/auth/fetch-account":
-            return self.profile()
+            return enroll_attendance(self, self.profile())
         if route == "/mission/get-user-mission":
             return {"UserMission": self.profile()["UserMission"]}
         if route == "/guardian-pass/enter":

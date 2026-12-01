@@ -21,7 +21,7 @@
   },
   "inventory": {
     "description": "Item protection/sales/extraction, weapons, relic options and jewels",
-    "modules": ["inventory.test_inventory_panel", "inventory.test_inventory_expansion", "inventory.test_selection_box", "inventory.test_item_lock", "inventory.test_item_sell", "inventory.test_item_extract", "inventory.test_merch_enhance", "inventory.test_mystery_evolution", "inventory.test_weapon_evolution", "inventory.test_weapon_enhance", "inventory.test_weapon_limit_break", "inventory.test_weapon_engrave", "inventory.test_weapon_options", "inventory.test_weapon_option_lock", "inventory.test_relic_options", "inventory.test_relic_forge", "inventory.test_jewel_decompose", "inventory.test_jewel_socket", "inventory.test_jewel_upgrade", "inventory.test_head_hunter"]
+    "modules": ["inventory.test_inventory_panel", "inventory.test_inventory_expansion", "inventory.test_selection_box", "inventory.test_awakening_materials", "inventory.test_item_lock", "inventory.test_item_sell", "inventory.test_item_extract", "inventory.test_merch_enhance", "inventory.test_merch_trade", "inventory.test_retired_raid_currency", "inventory.test_mystery_evolution", "inventory.test_weapon_evolution", "inventory.test_weapon_enhance", "inventory.test_weapon_limit_break", "inventory.test_weapon_engrave", "inventory.test_weapon_options", "inventory.test_weapon_option_lock", "inventory.test_relic_options", "inventory.test_relic_forge", "inventory.test_jewel_decompose", "inventory.test_jewel_socket", "inventory.test_jewel_upgrade", "inventory.test_head_hunter"]
   },
   "teams": {
     "description": "Normal parties, preset selection/editing and compact resources",
@@ -37,7 +37,7 @@
   },
   "village": {
     "description": "Harvest, gifts, obstacles, basecamp and guardian mastery",
-    "modules": ["village.test_village_harvest", "village.test_village_buildings", "village.test_heavenhold", "village.test_farm_fishing", "village.test_village_shop", "village.test_village_dispatch", "village.test_village_gift_mock", "village.test_village_obstacle_mock", "village.test_basecamp_harvest", "village.test_guardian_mastery", "village.test_mastery_reset"]
+    "modules": ["village.test_village_harvest", "village.test_village_buildings", "village.test_heavenhold", "village.test_farm_fishing", "village.test_village_shop", "village.test_village_tickets", "village.test_village_dispatch", "village.test_village_gift_mock", "village.test_village_obstacle_mock", "village.test_basecamp_harvest", "village.test_guardian_mastery", "village.test_mastery_reset"]
   },
   "guild": {
     "description": "Guild reads, Raid, Meteor, Dungeon Kingdom Arena and Guild War",
