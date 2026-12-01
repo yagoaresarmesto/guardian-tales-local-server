@@ -161,7 +161,7 @@ def progress(character, hero, origin, levels):
     }
 
 
-def claim(account, request, operation_id):
+def claim(account, request, operation_id, objective_id=None):
     if (
         not isinstance(request, dict)
         or set(request) != {"CharacterIds"}
@@ -174,7 +174,12 @@ def claim(account, request, operation_id):
     ):
         raise ValueError("Invalid imported hero-knowledge batch or identity")
     ids = sorted(set(request["CharacterIds"]))
-    encoded = json.dumps({"CharacterIds": ids}, separators=(",", ":"))
+    identity = {"CharacterIds": ids}
+    if objective_id is not None:
+        if not integer(objective_id, 1) or len(ids) != 1:
+            raise ValueError("Individual hero knowledge requires one owned hero and objective")
+        identity["SpecId"] = objective_id
+    encoded = json.dumps(identity, separators=(",", ":"))
     saved = account.db.execute(
         "SELECT request,rewards FROM imported_hero_knowledge_requests WHERE operation_id=?",
         (operation_id,),
@@ -244,8 +249,19 @@ def claim(account, request, operation_id):
             local_flags |= bit(knowledge_id)
         if set(receipts) != expected or base | local_flags != flags:
             raise ValueError("Hero-knowledge receipts do not match saved flags")
-        for row in origin["objectives"]:
+        objectives = origin["objectives"]
+        if objective_id is not None:
+            objectives = [r for r in objectives if r["id"] == objective_id]
+            if not objectives:
+                raise ValueError("Knowledge objective belongs to another hero")
+        for row in objectives:
             threshold = {"Get": 1, "Ascend": 1, "Myth": 1}.get(row["type"], row["value"])
+            if (
+                objective_id is not None
+                and not flags & bit(row["id"])
+                and values[row["type"]] < threshold
+            ):
+                raise ValueError("Hero has not reached this knowledge objective")
             if not flags & bit(row["id"]) and values[row["type"]] >= threshold:
                 pending.append((origin_id, character, row))
 

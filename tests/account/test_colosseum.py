@@ -18,6 +18,7 @@ from guardian_tales.modes.colosseum import (
     PRACTICE_CONFIG,
     RANKING,
     RANKINGS,
+    RECHALLENGE,
     REFRESH,
     ROUTES,
     SAVE_ATTACK_FORMATION,
@@ -311,6 +312,9 @@ class ColosseumEntryTests(unittest.TestCase):
         self.assertEqual(user["Characters"][0]["Weapon1"], user["ItemWeapons"][0]["Id"])
         self.assertIsNone(user["Characters"][0]["Weapon2"])
         self.assertEqual(self.call(REFRESH, None)["Opponents"], opponents)
+        self.assertEqual(self.call(RECHALLENGE, {"OpponentId": user["Id"]})["Opponents"], opponents)
+        with self.assertRaises(PacketError):
+            self.call(RECHALLENGE, {"OpponentId": 2147483647})
         lobby = self.call(ENTRY, None)["UserColosseum"]
         self.assertEqual(lobby["OpponentIds"], opponent_ids)
         self.assertEqual(lobby["Challenges"], [0, 0, 0])

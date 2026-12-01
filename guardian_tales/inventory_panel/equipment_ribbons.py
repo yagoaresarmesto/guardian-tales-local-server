@@ -5,18 +5,7 @@ import json
 from datetime import datetime, timezone
 
 from guardian_tales.accounts.snapshots import CLIENT, preserved_read
-
-
-def available_in_client(row, version, now):
-    # This panel serves the supported EU (KakaoGlobal) client.
-    start_version = row.get("VersionFrom", {}).get("KakaoGlobal")
-    if start_version and tuple(map(int, start_version.lstrip("v").split("."))) > version:
-        return False
-    start_date = row.get("DateFrom", {}).get("KakaoGlobal")
-    if start_date:
-        start = datetime.fromisoformat(start_date)
-        return (start if start.tzinfo else start.replace(tzinfo=timezone.utc)) <= now
-    return True
+from guardian_tales.content.release import available_in_client
 
 
 def completed_weapon_books(specs, knowledge, saved):

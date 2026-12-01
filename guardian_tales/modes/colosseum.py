@@ -18,6 +18,7 @@ from guardian_tales.teams.presets import (
 ENTRY = "/colosseum/enter"
 OPPONENTS = "/colosseum/get-opponents"
 REFRESH = "/colosseum/refresh-opponents"
+RECHALLENGE = "/colosseum/refresh-rechallenge"
 RANKING = "/colosseum/get-my-ranking"
 RANKINGS = "/colosseum/get-rankings"
 BATTLE_RECORDS = "/colosseum/get-battle-records"
@@ -28,7 +29,7 @@ SET_DEFENSE_FORMATION = "/colosseum/set-defense-party-formation"
 SAVE_ATTACK_FORMATION = "/colosseum/save-formation"
 START = "/colosseum/start-stage/v2"
 END = "/colosseum/end-stage/v3"
-OPPONENT_LIST_ROUTES = (OPPONENTS, REFRESH)
+OPPONENT_LIST_ROUTES = (OPPONENTS, REFRESH, RECHALLENGE)
 READ_ROUTES = (
     ENTRY,
     *OPPONENT_LIST_ROUTES,
@@ -352,7 +353,14 @@ def read(account, route, request, *, last_served_opponents=()):
         ):
             raise ValueError("Season Stats expects SeasonId, Tier and a Boolean IsAttack")
         return {"Infos": []}
-    if route not in BATTLE_ROUTES and request not in (None, {}):
+    if route == RECHALLENGE:
+        if (
+            not isinstance(request, dict)
+            or set(request) != {"OpponentId"}
+            or not integer(request["OpponentId"], minimum=1)
+        ):
+            raise ValueError("Select an opponent to refresh for a rematch")
+    elif route not in BATTLE_ROUTES and request not in (None, {}):
         if route != ENTRY:
             raise ValueError("This Colosseum read accepts no parameters")
         if (
@@ -373,6 +381,10 @@ def read(account, route, request, *, last_served_opponents=()):
         return {"Ranking": ranking or 0}
     defense, practice_enabled = defense_state(account, profile)
     opponents = practice_opponents(profile, defense) if practice_enabled else []
+    if route == RECHALLENGE and request["OpponentId"] not in {
+        row["User"]["Id"] for row in opponents
+    }:
+        raise ValueError("Unknown Colosseum rematch opponent")
     if route in BATTLE_ROUTES:
         return practice_battle(route, request, opponents, last_served_opponents)
     opponent_ids = [opponent["User"]["Id"] for opponent in opponents]

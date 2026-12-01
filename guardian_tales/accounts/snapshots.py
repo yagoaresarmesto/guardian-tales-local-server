@@ -128,6 +128,7 @@ ACCOUNT_READS = frozenset(
         "/colosseum/enter",
         "/colosseum/get-opponents",
         "/colosseum/refresh-opponents",
+        "/colosseum/refresh-rechallenge",
         "/colosseum/get-my-ranking",
         "/colosseum/get-rankings",
         "/colosseum/get-battle-records",
@@ -208,6 +209,18 @@ def is_imported(db):
 
 
 def preserved_read(db, route):
+    if (
+        route in ("/collection/list-all", "/collection/list-new")
+        and db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='equipment_book'"
+        ).fetchone()
+    ):
+        book = db.execute("SELECT value FROM equipment_book WHERE id=1").fetchone()
+        if book:
+            value = json.loads(book[0])
+            if route == "/collection/list-all":
+                return value
+            return {k: value[k] for k in ("NewItems", "NewCustomCollections", "NewItemMastery")}
     row = db.execute("SELECT startup_reads FROM imported_account WHERE id=1").fetchone()
     if row is None:
         return None

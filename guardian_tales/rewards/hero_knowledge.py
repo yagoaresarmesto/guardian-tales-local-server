@@ -44,7 +44,7 @@ def load_knowledge_catalog(references):
     return heroes
 
 
-def claim_hero_knowledge(account, request, operation_id):
+def claim_hero_knowledge(account, request, operation_id, objective_id=None):
     if (
         not isinstance(request, dict)
         or set(request) != {"CharacterIds"}
@@ -57,7 +57,12 @@ def claim_hero_knowledge(account, request, operation_id):
     ):
         raise ValueError("Invalid hero-knowledge batch or request identity")
     ids = list(dict.fromkeys(request["CharacterIds"]))
-    encoded = json.dumps({"CharacterIds": sorted(ids)}, separators=(",", ":"))
+    identity = {"CharacterIds": sorted(ids)}
+    if objective_id is not None:
+        if type(objective_id) is not int or objective_id <= 0 or len(ids) != 1:
+            raise ValueError("Invalid individual knowledge objective")
+        identity["SpecId"] = objective_id
+    encoded = json.dumps(identity, separators=(",", ":"))
     previous = account.db.execute(
         "SELECT request,rewards FROM hero_knowledge_requests WHERE operation_id=?", (operation_id,)
     ).fetchone()
@@ -88,6 +93,8 @@ def claim_hero_knowledge(account, request, operation_id):
             raise ValueError("Initial knowledge currently supports untrained base heroes only")
         if row["origin_id"] in origins:
             raise ValueError("A hero-knowledge batch cannot repeat an owned hero origin")
+        if objective_id is not None and objective_id != row["knowledge_id"]:
+            raise ValueError("Unknown acquisition objective for this hero")
         origins.add(row["origin_id"])
         flags = character.get("Knowledge")
         if type(flags) is not int or not 0 <= flags <= 0x7FFFFFFF:

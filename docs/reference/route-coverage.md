@@ -116,3 +116,18 @@ The typed preset lookup returns the current regular party, multi-party or charac
 list resource, including edits made locally. The older party lookup uses its separate
 saved list. Both lookup methods have native send signatures, although the installed
 build yielded no direct call sites for them.
+
+## Equipment Book and Colosseum rematches
+
+Opening the Book compares owned equipment and costumes with the existing collection.
+It preserves the highest recorded item level and uses the installed set requirements,
+rarity payouts and mastery thresholds. Individual hero claims pay only the selected
+objective. A batch or a reconnect cannot pay the same collected item twice. The stock
+catalog reproduced all 17 claimed mastery levels and the empty claim queue on the
+imported test profile. The server discovers new equipment on Book requests; an item
+acquired and disposed of between those requests can escape discovery.
+
+Colosseum's individual rematch refresh accepts the native opponent ID and returns
+the current three practice cards. The card therefore uses the latest saved defense
+team and positions. Both the single-card refresh and the regular list refresh were
+tested in signed packet sessions.

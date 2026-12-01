@@ -137,6 +137,25 @@ class ImportedHeroKnowledgeTests(unittest.TestCase):
         self.assertEqual(sum(r["Amount"] for r in result["AddedItems"]), 48)
         self.assertEqual(self.counts(), (2, 10, 1))
 
+    def test_individual_claim_uses_only_the_selected_owned_objective(self):
+        from guardian_tales.rewards.equipment_book import HERO
+
+        self.profile["User"]["Characters"][0].update(CharacterId=102, Experience=222)
+        self.save()
+        session = BootstrapSession(self.store)
+        session.signed_in = True
+        packet = request(HERO, {"CharacterId": 1, "SpecId": 10004})
+        paid = json.loads(session.handle(packet).body)
+        self.assertEqual(paid["AddedItems"][0]["Amount"], 4)
+        self.assertEqual(paid["User"]["Characters"][0]["Knowledge"], 8)
+        self.assertEqual(json.loads(session.handle(packet).body), paid)
+        for objective in (20001, 10005):
+            invalid = request(HERO, {"CharacterId": 1, "SpecId": objective})
+            invalid["sequence_id"] += 1
+            with self.assertRaises(PacketError):
+                session.handle(invalid)
+        self.assertEqual(self.counts(), (1, 1, 1))
+
     def test_native_xp_index_and_raw_evolution_thresholds_collect_new_progress(self):
         self.claim()
         self.profile = self.account.profile()
