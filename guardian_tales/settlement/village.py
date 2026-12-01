@@ -128,10 +128,8 @@ def load_catalog(references):
     return value
 
 
-def collect(user, village, catalog, now):
-    """Mutate detached values only; the caller commits them together."""
-    if not integer(now, MAX_TIME, 1) or village.get("UserId") != user.get("Id"):
-        raise ValueError("Invalid village clock or owner")
+def production(village, catalog, now, ticket_seconds=0):
+    """Return inn and facility yields. Timed tickets preview uncapped production."""
     buildings, clocks = village.get("Buildings"), village.get("LastHarvestTime")
     if (
         not isinstance(buildings, list)
@@ -185,18 +183,20 @@ def collect(user, village, catalog, now):
                 )
                 for i in ids
             )
-            elapsed = now - building["EndTime"]
+            elapsed = ticket_seconds or now - building["EndTime"]
             amount = 0
-            if building["EndTime"] > 0 and elapsed >= catalog["min_seconds"]:
-                production = sum(
+            if ticket_seconds or building["EndTime"] > 0 and elapsed >= catalog["min_seconds"]:
+                produced = sum(
                     e["value"] / catalog["facility_divisor"] * (elapsed // e["period"])
                     for e in spec["effects"]
                 )
                 # Native code divides the percentage in float32, then applies
                 # it to double production before the per-building cap/truncate.
                 percentage = struct.unpack("<f", struct.pack("<f", bonus / 100))[0]
-                production += production * percentage
-                amount = int(min(production, sum(e["storage"] for e in spec["effects"])))
+                produced += produced * percentage
+                if not ticket_seconds:
+                    produced = min(produced, sum(e["storage"] for e in spec["effects"]))
+                amount = int(produced)
             producers.append((building, spec["effects"][0]["item_id"], amount))
     if len(inn) != 1:
         raise ValueError("Harvesting requires exactly one saved inn")
@@ -210,20 +210,27 @@ def collect(user, village, catalog, now):
         or any(not integer(row.get("Level"), inn["manufacture_max"], 1) for row in manufacture)
     ):
         raise ValueError("Invalid saved inn manufacture levels")
-    elapsed_sp, elapsed_gold = now - clocks["SoulPoint"], now - clocks["Gold"]
+    elapsed_sp = ticket_seconds or now - clocks["SoulPoint"]
+    elapsed_gold = ticket_seconds or now - clocks["Gold"]
     inn_sp = inn_gold = 0
-    if clocks["SoulPoint"] > 0 and elapsed_sp >= catalog["min_seconds"]:
-        inn_sp = int(
-            min(
-                inn["sp_storage"],
-                sum(
-                    inn["sp_rate"] * (catalog["inn_factor"] + row["Level"]) * elapsed_sp / 3
-                    for row in sorted(manufacture, key=lambda row: row["Type"])
-                ),
-            )
+    if ticket_seconds or clocks["SoulPoint"] > 0 and elapsed_sp >= catalog["min_seconds"]:
+        inn_sp = sum(
+            inn["sp_rate"] * (catalog["inn_factor"] + row["Level"]) * elapsed_sp / 3
+            for row in sorted(manufacture, key=lambda row: row["Type"])
         )
-    if clocks["Gold"] > 0 and elapsed_gold >= catalog["min_seconds"]:
-        inn_gold = int(min(inn["gold_storage"], inn["gold_rate"] * elapsed_gold))
+        inn_sp = int(inn_sp if ticket_seconds else min(inn_sp, inn["sp_storage"]))
+    if ticket_seconds or clocks["Gold"] > 0 and elapsed_gold >= catalog["min_seconds"]:
+        inn_gold = inn["gold_rate"] * elapsed_gold
+        inn_gold = int(inn_gold if ticket_seconds else min(inn_gold, inn["gold_storage"]))
+    return inn_sp, inn_gold, producers
+
+
+def collect(user, village, catalog, now):
+    """Mutate detached values only; the caller commits them together."""
+    if not integer(now, MAX_TIME, 1) or village.get("UserId") != user.get("Id"):
+        raise ValueError("Invalid village clock or owner")
+    inn_sp, inn_gold, producers = production(village, catalog, now)
+    clocks = village["LastHarvestTime"]
     totals = {SOUL_POINTS: inn_sp, GOLD: inn_gold}
     for _, item, amount in producers:
         totals[item] += amount
