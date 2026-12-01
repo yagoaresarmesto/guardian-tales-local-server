@@ -9,12 +9,176 @@ from unittest.mock import patch
 
 from guardian_tales.accounts.account import AccountStore
 from guardian_tales.accounts.snapshots import CLIENT
+from guardian_tales.inventory import engrave_reroll
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.inventory.weapon_engrave import ROUTE
 from guardian_tales.inventory.weapon_options import APPLY, CHANGE
+from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession
+from guardian_tales.runtime.packet_reader import PacketError
 from guardian_tales.settlement.village import MAX_REVISION, current_village
 from tests.village.test_village_harvest import NOW, VillageFixture
+
+
+class EngravingPreviewTests(VillageFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        options = [dict(OptionId=101, Level=i) for i in [15, 12, 9, 6, 3]]
+        catalog = {
+            "items": [
+                dict(
+                    Id=101,
+                    Type="weapon",
+                    Rarity=4,
+                    OriginRarity=4,
+                    NameWithoutRarity="target",
+                    ExclusiveCharacterId=1,
+                    EngraveRandomOptions=options,
+                ),
+                dict(Id=501, Type="limitbreakhammer", Rarity=4),
+                dict(Id=502, Type="enhancehammer", Rarity=0, Level=0),
+            ],
+            "weaponenhance": {
+                "Constants": dict(
+                    WeaponEngravingLevelRequirement=1,
+                    WeaponMaxLimitBreak=5,
+                    WeaponEngravingCeiling=5,
+                    WeaponEngravingGoldCost=500000,
+                    WeaponEngravingDiscountGoldCost=300000,
+                ),
+                "LevelExps": [dict(TotalExps=1, MaterialExp0=20000, MaterialExp4=300)],
+                "WeaponEngraveOptionProbability": [
+                    dict(CeilingCount=1, WeaponExp=0, OptionWeights=[0, 0, 0, 1, 0]),
+                    dict(CeilingCount=1, WeaponExp=30000, OptionWeights=[0, 1, 0, 0, 0]),
+                    dict(CeilingCount=4, WeaponExp=0, OptionWeights=[1, 0, 0, 0, 0]),
+                ],
+            },
+        }
+        records = []
+        for key, data in catalog.items():
+            content = json.dumps(data)
+            records.append(f"{key}\n{content}\n1\n{digest(content.encode())}\n")
+        (self.references / "static_data_get.bin").write_bytes(compress("".join(records).encode()))
+        profile = self.store.account.profile()
+        target = profile["User"]["ItemWeapons"][0]
+        self.weapon = target["Id"]
+        target.update(
+            ItemId=101,
+            Experience=30,
+            LimitBreaks=5,
+            EngraveCeiling=1,
+            EngraveOptions=[dict(options[-1], Locked=False, OptionSource=0)],
+        )
+        self.main, self.boost = 10001, 10002
+        for ident, spec in [(self.main, 501), (self.boost, 502)]:
+            row = inventory_item(ident, spec)
+            row.update(Amount=3, Locked=False)
+            profile["User"]["ItemStackables"].append(row)
+        self.asset(profile, 70001).update(Amount=1000000, Spent=5)
+        self.save_profile(profile)
+        self.roll = dict(
+            TargetWeaponId=self.weapon, MaterialWeaponId=self.main, SourceItems={str(self.boost): 2}
+        )
+        self.apply = dict(TargetWeaponId=self.weapon, Apply=True)
+
+    def test_paid_preview_boost_reconnect_and_decline_consume_once(self):
+        result = self.call(self.roll, engrave_reroll.CHANGE, 70)
+        self.assertEqual(result["NewOption"], dict(OptionId=101, Level=12))
+        self.assertFalse(result["IsMaxOption"])
+        self.assertEqual(result["User"]["ItemWeapons"][0]["EngraveOptions"][0]["Level"], 3)
+        self.open_session(reconnect=True)
+        self.assertEqual(self.call(self.roll, engrave_reroll.CHANGE, 70), result)
+        self.assertEqual(self.call(self.roll, engrave_reroll.CHANGE, 71), result)
+        discarded = self.call(dict(self.apply, Apply=False), engrave_reroll.APPLY, 72)
+        self.assertEqual(discarded["User"]["ItemWeapons"][0]["EngraveOptions"][0]["Level"], 3)
+        p = self.store.account.profile()
+        self.assertEqual(self.asset(p, 70001)["Amount"], 500000)
+        self.assertEqual(self.asset(p, 70001)["Spent"], 500005)
+        self.assertEqual(
+            {
+                i["Id"]: i["Amount"]
+                for i in p["User"]["ItemStackables"]
+                if i["Id"] in (self.main, self.boost)
+            },
+            {self.main: 2, self.boost: 1},
+        )
+        self.assertEqual(
+            self.call(dict(self.apply, Apply=False), engrave_reroll.APPLY, 72), discarded
+        )
+
+    def test_quick_preview_and_maximum_autoapply(self):
+        roll = dict(self.roll, SourceItems={})
+        self.assertEqual(self.call(roll, engrave_reroll.CHANGE, 71)["NewOption"]["Level"], 6)
+        applied = self.call(self.apply, engrave_reroll.APPLY, 72)
+        self.assertEqual(applied["User"]["ItemWeapons"][0]["EngraveOptions"][0]["Level"], 6)
+        p = self.store.account.profile()
+        p["User"]["ItemWeapons"][0]["EngraveCeiling"] = 4
+        self.save_profile(p)
+        best = self.call(roll, engrave_reroll.CHANGE, 73)
+        self.assertTrue(best["IsMaxOption"])
+        self.assertEqual(best["User"]["ItemWeapons"][0]["EngraveOptions"][0]["Level"], 15)
+        self.assertEqual(best["User"]["ItemWeapons"][0]["EngraveCeiling"], 5)
+        confirm = self.call(self.apply, engrave_reroll.APPLY, 74)
+        self.assertEqual(confirm["User"], best["User"])
+
+    def test_rejects_malformed_missing_unaffordable_or_ambiguous_material(self):
+        p = self.store.account.profile()
+        for roll in [
+            dict(self.roll, SourceItems=[{"Id": self.boost, "Amount": 1}]),
+            dict(self.roll, MaterialWeaponId=self.weapon),
+            dict(self.roll, SourceItems={str(self.main): 1}),
+            dict(self.roll, SourceItems={str(self.boost): 4}),
+            dict(self.roll, MaterialWeaponId=self.boost),
+        ]:
+            with self.assertRaises(PacketError):
+                self.call(roll, engrave_reroll.CHANGE)
+            self.assertEqual(self.store.account.profile(), p)
+        self.asset(p, 70001)["Amount"] = 0
+        self.save_profile(p)
+        with self.assertRaises(PacketError):
+            self.call(self.roll, engrave_reroll.CHANGE)
+        self.assertEqual(self.store.account.profile(), p)
+
+    def test_explicit_free_engraving_catalog_retains_gold_and_materials(self):
+        p = self.store.account.profile()
+        policy = dict(
+            client=CLIENT,
+            free=True,
+            min_experience=1,
+            required_limit_breaks=5,
+            engrave_coef=15,
+            max_ceiling=5,
+            weapons={
+                "101": dict(
+                    origin_rarity=4,
+                    options=[dict(OptionId=101, Level=i) for i in (15, 12, 9, 6, 3)],
+                )
+            },
+            hammers={"501": 4},
+        )
+        (self.references / "weapon_engrave_mock_catalog.json").write_text(json.dumps(policy))
+        preview = self.call(self.roll, engrave_reroll.CHANGE)
+        self.assertEqual(preview["User"]["Assets"], p["User"]["Assets"])
+        self.assertEqual(preview["User"]["ItemStackables"], p["User"]["ItemStackables"])
+
+    def test_paid_duplicate_of_same_weapon_and_region_discount(self):
+        profile = self.store.account.profile()
+        duplicate = inventory_item(12001, 101)
+        duplicate.update(Amount=1, LimitBreaks=0, Locked=False)
+        profile["User"]["ItemWeapons"].append(duplicate)
+        self.save_profile(profile)
+        response = self.call(
+            dict(self.roll, MaterialWeaponId=12001, SourceItems={}), engrave_reroll.CHANGE
+        )
+        self.assertNotIn(12001, [r["Id"] for r in response["User"]["ItemWeapons"]])
+        self.assertEqual(response["User"]["ItemStackables"], profile["User"]["ItemStackables"])
+        costs = dict(WeaponEngravingGoldCost=500000, WeaponEngravingDiscountGoldCost=300000)
+        event = {
+            "Category": "Engrave",
+            "From": {"KakaoGlobal": "2000-01-01T00:00:00Z"},
+            "To": {"KakaoGlobal": "2099-01-01T00:00:00Z"},
+        }
+        self.assertEqual(engrave_reroll.gold_price(costs, [event]), 300000)
 
 
 class WeaponEngraveTests(VillageFixture, unittest.TestCase):
