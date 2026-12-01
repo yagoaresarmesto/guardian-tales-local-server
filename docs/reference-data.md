@@ -336,6 +336,15 @@ and an empty reward list. The Colosseum requests require sign-in and a
 completed prologue. Defense saves update the defense and its retry receipt
 together. Practice battles leave the ticket balance intact.
 
+## Co-op Expedition narrative history
+
+When a story scene finishes, `/coop-expedition/mark-narrative` records its
+`NarrativeSpecId` in the local save. Both full and partial map entry requests
+return the viewed IDs in `UserCoopExpedition.Narratives`. Replaying a scene
+keeps one entry. Stage progress and rewards are independent of this history.
+Android 3.57.0's installed `coopexpedition` table lists 19 scenes across four
+chapters. Packet tests cover a repeat request and reconnect.
+
 ## Co-op Expedition coin exchange
 
 When the client requests `/user/exchange-coop-expedition-coin`, the local

@@ -3,9 +3,13 @@
 
 import json
 import sqlite3
+import tempfile
 import unittest
+from pathlib import Path
 
 from guardian_tales.lobby_ui.play_menu import PLAY_MENU_ROUTES
+from guardian_tales.modes.expedition.coop_narratives import MARK
+from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
@@ -93,6 +97,46 @@ class PlayMenuTests(unittest.TestCase):
         self.assertEqual(self.call("/rift/enter")["UserProgress"], changed["UserProgress"])
         self.assertEqual(list(self.db.iterdump()), before)
 
+    def test_coop_narratives_survive_retries_and_reconnection_without_granting_progress(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.store.account.references.directory = root
+        data = json.dumps({"Narratives": [{"Id": 16}, {"Id": 1}]})
+        record = f"coopexpedition\n{data}\n1\n{digest(data.encode())}\n"
+        (root / "static_data_get.bin").write_bytes(compress(record.encode()))
+        with self.assertRaises(PacketError):
+            self.call(MARK, {"NarrativeSpecId": 16})
+        self.login()
+        before = list(self.db.iterdump())
+        for body in (
+            None,
+            {},
+            {"NarrativeSpecId": True},
+            {"NarrativeSpecId": 2},
+            {"NarrativeSpecId": 1, "Grant": True},
+        ):
+            with self.subTest(body=body), self.assertRaises(PacketError):
+                self.call(MARK, body)
+        self.assertEqual(list(self.db.iterdump()), before)
+        self.assertEqual(
+            self.call(MARK, {"NarrativeSpecId": 16})["UserCoopExpedition"]["Narratives"], [16]
+        )
+        changes = self.db.total_changes
+        self.call(MARK, {"NarrativeSpecId": 16})
+        self.assertEqual(self.db.total_changes, changes)
+        self.install_import()
+        profile = self.store.account.profile()
+        self.assertEqual(
+            self.call(MARK, {"NarrativeSpecId": 1})["UserCoopExpedition"]["Narratives"], [1, 16]
+        )
+        self.session = BootstrapSession(GuestStore(self.db, root))
+        self.login()
+        for partial in (True, False):
+            coop = self.call("/coop-expedition/enter", {"IsPartial": partial})["UserCoopExpedition"]
+            self.assertEqual(coop["Narratives"], [1, 16])
+            self.assertEqual(coop["StageStates"], {})
+            self.assertEqual(coop["Slots"], {"1": {"CharacterId": 1, "WeaponId": 1}})
+        self.assertEqual(self.store.account.profile(), profile)
+
     def test_authentication_and_exact_request_contracts_reject_without_writes(self):
         before = list(self.db.iterdump())
         for route, body in (
@@ -155,6 +199,7 @@ class PlayMenuTests(unittest.TestCase):
             set(PLAY_MENU_ROUTES),
             {
                 "/coop-expedition/enter",
+                MARK,
                 "/rift/enter",
                 "/tower-infinity/enter",
                 "/tower-infinity/get-rankings",
