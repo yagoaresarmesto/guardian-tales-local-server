@@ -270,3 +270,18 @@ An import with only `SaleProductIds` can open the popup and has no priced offers
 The main storefront uses a separate `/shop/buy-lobbyshop-item` request with
 `ShopItemId`, `Amount` and `SelectedCustomPackageIds`. Its catalog and
 package-selection rules are separate from the village's stock.
+
+## Awakening Reset Stones
+
+The hero's Awakening Reset button sends `/user/recall-awakening-nodes` with
+the hero's inventory ID. It consumes one Awakening Reset Stone (110002),
+returns the materials for the selected hero's open nodes and retains the gold
+already spent. The game tracks earned Knowledge rewards separately from
+progress towards unclaimed rewards. The reset keeps claimed flags and clears
+the awakening tree used to evaluate the remaining objectives. Free nodes
+granted by the local editor after this change have their own record and
+return zero materials. Older saves provide node flags without that history.
+
+The test account owned no Reset Stones. On an in-memory copy, adding one
+test stone let one fully awakened hero recover 4,497 materials across seven
+types. Gold and claimed Knowledge stayed identical, and a replay paid zero.

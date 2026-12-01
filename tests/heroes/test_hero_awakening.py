@@ -9,7 +9,7 @@ import struct
 import unittest
 
 from guardian_tales.heroes.characters import new_character
-from guardian_tales.heroes.hero_awakening import ROUTE
+from guardian_tales.heroes.hero_awakening import RECALL, RESET_STONE, ROUTE, awaken
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
 from guardian_tales.settlement.village import GOLD
@@ -141,6 +141,42 @@ class HeroAwakeningTests(VillageFixture, unittest.TestCase):
         self.assertEqual(after["Characters"][2]["AwakeningTreeGold"], 6 * round(25 * 0.7) + 70)
         self.assertEqual([r["Amount"] for r in after["ItemStackables"]], [1, 99, 44, 7])
         self.assertEqual(after["Characters"][0], self.profile["User"]["Characters"][0])
+
+    def test_recall_refunds_paid_stones_once_and_keeps_gold_and_claimed_knowledge(self):
+        user = self.profile["User"]
+        user["Characters"][0]["Knowledge"] = 6
+        user["ItemStackables"].append(dict(Id=99, ItemId=RESET_STONE, Amount=2))
+        self.save_profile(self.profile)
+        self.awaken([1, 2])
+        awaken(
+            self.store.account,
+            dict(CharacterId=1, NodeIndices=[3], discountBuff=False),
+            "panel-free-node",
+            free=True,
+        )
+        gold = self.store.account.profile()["User"]["Assets"]
+        request = {"CharacterId": 1}
+        result = self.call(request, RECALL, sequence=52)
+        self.assertEqual([(i["ItemId"], i["Amount"]) for i in result["AddedItems"]], [(70, 4)])
+        after = self.store.account.profile()["User"]
+        self.assertEqual(after["Assets"], gold)
+        self.assertEqual(after["Characters"][0]["AwakeningTree"], "")
+        self.assertEqual(after["Characters"][0]["AwakeningTreeGold"], 0)
+        self.assertEqual(after["Characters"][0]["Knowledge"], 6)
+        self.assertEqual(after["ItemStackables"][-1]["Amount"], 1)
+        self.assertEqual(self.call(request, RECALL, sequence=52)["AddedItems"], [])
+        with self.assertRaises(PacketError):
+            self.call(request, RECALL, sequence=53)
+        with self.assertRaises(PacketError):
+            self.call({"CharacterId": 2}, RECALL, sequence=52)
+        self.assertEqual(self.store.account.profile()["User"], after)
+
+    def test_recall_without_a_reset_stone_keeps_unlocked_nodes(self):
+        self.awaken([1, 2])
+        before = self.store.account.profile()
+        with self.assertRaises(PacketError):
+            self.call({"CharacterId": 1}, RECALL, sequence=52)
+        self.assertEqual(self.store.account.profile(), before)
 
     def test_visibility_connection_and_material_guards_are_atomic(self):
         for who, indices in (
