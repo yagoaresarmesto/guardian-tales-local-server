@@ -246,3 +246,24 @@ Android 3.57.0 it shows up to 30 batches per tab from the last seven days. The n
 decoder takes the item or hero spec, acquisition state and duplicate crystal amount
 for each result. A repeated summon contributes one history entry. Draws made on
 another server do not have local receipts.
+
+## Heavenhold Secret Shop
+
+The building's popup sends `/lobby-village/buy-shop` with `shopItemId` and
+`amount`. Its callback reads `usedPrice` and `AddedItems`. Each unit uses
+the next entry in the offer's `Prices` array. The final price repeats, as
+in the native `LobbyVillageItemPurchasePopupState.GetTotalPrice` and
+`ShopItem.GetPrice` methods.
+
+A snapshot can include an optional `/lobby-village/enter-shop` response
+containing `LobbyVillageShopItems`. The server matches the offer to its
+saved village slot, checks the building's unlocked slots and daily stock,
+debits Soul Points or gems, and grants the configured item. A reconnect
+can replay a successful purchase once without applying it again. The local
+shop reuses supplied offers when daily counters reset at UTC midnight.
+The installed tables provide shop slot levels but omit product definitions.
+An import with only `SaleProductIds` can open the popup and has no priced offers.
+
+The main storefront uses a separate `/shop/buy-lobbyshop-item` request with
+`ShopItemId`, `Amount` and `SelectedCustomPackageIds`. Its catalog and
+package-selection rules are separate from the village's stock.

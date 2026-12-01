@@ -33,7 +33,7 @@ def grant_item(account, user, spec_id, amount=1, level=0):
             assets[spec_id] = dict(Id=spec_id, Amount=0, Spent=0, MaxAdj=0, NextCharge=None)
             user["Assets"].append(assets[spec_id])
         return [grant_reward(user, assets, {"item_id": spec_id, "amount": amount})]
-    if kind in {"material", "enhancehammer", "ticket", "limitbreakhammer"}:
+    if kind in {"material", "evolve_stone", "enhancehammer", "ticket", "limitbreakhammer"}:
         # Hammer grade/level is intrinsic to its item specification.
         return [
             grant_reward(

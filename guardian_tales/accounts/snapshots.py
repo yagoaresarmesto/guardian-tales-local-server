@@ -404,9 +404,12 @@ def validate_snapshot(value):
                 raise ValueError("Snapshot equipment references an unowned item")
     reads = value.get("startup_reads")
     if not isinstance(reads, dict) or not STARTUP_READS <= reads.keys() <= STARTUP_READS | {
-        "/inbox/list"
+        "/inbox/list",
+        "/lobby-village/enter-shop",
     }:
-        raise ValueError("Snapshot requires the four startup reads and may preserve its inbox")
+        raise ValueError(
+            "Snapshot requires the four startup reads and may preserve its inbox and village shop"
+        )
     for response in reads.values():
         if (
             not isinstance(response, dict)
@@ -420,6 +423,13 @@ def validate_snapshot(value):
         reads["/inbox/list"]["value"].get("InboxItems"), list
     ):
         raise ValueError("The optional inbox read must contain its InboxItems list")
+    if "/lobby-village/enter-shop" in reads:
+        shop = reads["/lobby-village/enter-shop"]["value"]
+        offers = shop.get("LobbyVillageShopItems")
+        if not isinstance(offers, list) or not all(isinstance(row, dict) for row in offers):
+            raise ValueError("The optional village shop read must contain its offer list")
+        if shop.get("User") not in (None, {}):
+            raise ValueError("Village shop read contains an unapplied account delta")
     collection = reads["/collection/list-all"]["value"]
     if any(
         not isinstance(collection.get(key), list)

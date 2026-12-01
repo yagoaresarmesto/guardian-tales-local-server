@@ -1,9 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Empty lobby catalogs/read responses for the isolated single-player prototype.
-
-No purchases, reward claims, multiplayer, or village construction mutations are
-implemented. Response framing/body kinds follow the reference client contracts.
-"""
+"""Lobby catalogs and read responses for the local single-player server."""
 
 import json
 from datetime import datetime, timedelta, timezone
@@ -32,7 +28,8 @@ def village_shop(db, body, now):
     if not isinstance(saved, dict):
         raise ValueError("Invalid saved village state")
     village = saved.copy()
-    offers = entry.get("LobbyVillageShopItems", [])
+    captured_shop = preserved_read(db, "/lobby-village/enter-shop") if db is not None else None
+    offers = (captured_shop or entry).get("LobbyVillageShopItems", [])
     if not isinstance(offers, list) or any(not isinstance(row, dict) for row in offers):
         raise ValueError("Invalid saved village shop offers")
     refresh = village.get("NextShopRefreshTime")
@@ -41,6 +38,8 @@ def village_shop(db, body, now):
         # The popup automatically requests entry again when its countdown expires.
         midnight = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         village["NextShopRefreshTime"] = midnight.isoformat()
+        if offers:
+            village["PurchasedShopItemCount"] = {}
     return {"LobbyVillageShopItems": offers, "UserLobbyVillage": village}
 
 
