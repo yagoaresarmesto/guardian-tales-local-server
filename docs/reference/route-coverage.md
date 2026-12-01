@@ -1,5 +1,8 @@
 # Auditing local server calls
 
+The [offline gameplay report](offline-gameplay-status.md) lists the newly handled
+requests, outstanding paths, test results and limits for each mode.
+
 Run these commands from the repository root. The first prints current counts per game system, and
 the second adds local observations and exports each exact path, transport, native method,
 startup sample availability and registration status. Omit `--state-db` to audit a clean checkout.
