@@ -156,6 +156,10 @@ def relic_reward(user, box, items):
     spec = random.choices(
         pool, weights=[box["RarityWeights"][str(r["OriginRarity"])] for r in pool]
     )[0]
+    return make_relic(user, spec)
+
+
+def make_relic(user, spec):
     item = allocate_reward_item(user, spec["Id"])
     item["RelicOptions"] = []
     for source, field in ((1, "BaseOptions"), (2, "ChangeOptions")):

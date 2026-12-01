@@ -5,8 +5,11 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
+from unittest.mock import patch
 
+from guardian_tales.modes.expedition import unexplored
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -151,6 +154,108 @@ class SoloDungeonTests(unittest.TestCase):
 
     def login(self):
         self.call("/auth/sign-in", {"AuthKind": 0, "AccessToken": "local", "Reconnect": False})
+
+    def test_unexplored_calendar_scoring_shop_and_rank_reward(self):
+        self.write_tables(
+            {
+                "seasondate": {
+                    "EventPeriod": [
+                        {
+                            "Id": 22000001,
+                            "From": {"KakaoGlobal": "2026-03-17T14:00:00+09:00"},
+                            "To": {"KakaoGlobal": "2026-04-14T13:59:59+09:00"},
+                            "RewardUntil": {"KakaoGlobal": "2026-04-21T13:59:59+09:00"},
+                        }
+                    ]
+                },
+                "stages": [{"Id": 250020001, "Time": 120, "PartyCount": 3}],
+                "items": [{"Id": 70001, "Type": "goods"}, {"Id": 70003, "Type": "goods"}],
+                "unexploredexpeditionevents": {
+                    "Seasons": [
+                        {
+                            "Id": 1,
+                            "SeasonId": 22000001,
+                            "StageId": 250020001,
+                            "EventCoinExchangeMagnification": 16800,
+                            "EventCoinPlayLimit": 320,
+                        }
+                    ],
+                    "Constants": {
+                        "RemainingTimeBonus": 5,
+                        "RemainingPartyBonus": 0.1,
+                        "PartySwitchingBonus": 0.0235,
+                    },
+                    "Ranks": [
+                        {
+                            "EventId": 1,
+                            "RankRange": [1, 1],
+                            "SeasonRewards": [{"ItemId": 70003, "Amount": 1000}],
+                        }
+                    ],
+                    "Shop": [
+                        {
+                            "ShopId": 4,
+                            "EventId": 1,
+                            "Cash": 10,
+                            "PurchaseLimitCount": 2,
+                            "Rewards": [{"ItemId": 70001, "Amount": 100}],
+                        }
+                    ],
+                },
+            }
+        )
+        self.login()
+        call = self.call
+        result = {
+            "PlayTime": "00:02:00",
+            "KillScore": 1680000,
+            "Survivors": 3,
+            "PartySwitchingCount": 1,
+        }
+        now = self.enterContext(patch.object(unexplored, "utc_now"))
+        now.return_value = datetime(2026, 4, 1, tzinfo=timezone.utc)
+        with self.assertRaises(PacketError):
+            call(unexplored.END, result)
+        self.assertEqual(call(unexplored.TOP)["Rankings"], [])
+        self.assertEqual(
+            call(unexplored.ENTER, {"IsPartial": False})[unexplored.RESOURCE]["SeasonId"], 1
+        )
+        with self.assertRaises(PacketError):
+            call(unexplored.BUY, {"ShopId": 4, "count": 1})
+        done = call(unexplored.END, result, seq=70)
+        self.assertEqual(done["TotalScore"], 2223480)
+        self.assertTrue(done["NewRecord"])
+        self.assertEqual(done[unexplored.RESOURCE]["EventCoinBalance"], 132)
+        self.assertEqual(call(unexplored.END, result, seq=70), done)
+        self.assertEqual(call(unexplored.MINE)["MyRanking"], 1)
+        self.assertEqual(call(unexplored.TOP)["MyEntry"]["Value"], done["TotalScore"])
+        self.assertFalse(call(unexplored.END, result)["NewRecord"])
+        self.assertEqual(
+            call(unexplored.END, result)[unexplored.RESOURCE]["PlayEarnedEventCoin"], 320
+        )
+        buy = call(unexplored.BUY, {"ShopId": 4, "count": 2}, seq=71)
+        self.assertEqual(buy["AddedItems"][0]["Amount"], 200)
+        self.assertEqual(call(unexplored.BUY, {"ShopId": 4, "count": 2}, seq=71), buy)
+        with self.assertRaises(PacketError):
+            call(unexplored.BUY, {"ShopId": 4, "count": 1})
+        with self.assertRaises(PacketError):
+            call(unexplored.CLAIM)
+        now.return_value = datetime(2026, 4, 18, tzinfo=timezone.utc)
+        with self.assertRaises(PacketError):
+            call(unexplored.END, result)
+        claim = call(unexplored.CLAIM, seq=72)
+        self.assertEqual(claim["AddedItems"][0]["Amount"], 1000)
+        self.assertEqual(call(unexplored.CLAIM, seq=72), claim)
+        self.assertTrue(call(unexplored.DOT)["SeasonClaimed"])
+        with self.assertRaises(PacketError):
+            call(unexplored.CLAIM)
+        now.return_value = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        self.assertFalse(call(unexplored.DOT)["SeasonId"])
+        self.assertEqual(call(unexplored.TOP)["Rankings"], [])
+        self.assertEqual(
+            call(unexplored.ENTER, {"IsPartial": True})[unexplored.RESOURCE]["SeasonId"], 0
+        )
+        self.assertEqual(self.store.account.profile()[unexplored.RESOURCE]["EventCoinBalance"], 300)
 
     def test_tower_normal_entry_order_progress_rewards_and_replay(self):
         self.login()

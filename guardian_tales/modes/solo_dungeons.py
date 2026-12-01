@@ -133,7 +133,14 @@ def transact(account, route, body, operation_id, apply, spec):
                 (operation_id, request, json.dumps(result, separators=(",", ":"))),
             )
         # Receipts hold result deltas. Send current resource versions on a late retry.
-        for key in ("User", "UserProgress", "UserDaily", "UserEvent", "UserRecord"):
+        for key in (
+            "User",
+            "UserProgress",
+            "UserDaily",
+            "UserEvent",
+            "UserRecord",
+            "UserUnexploredExpedition",
+        ):
             if result.get(key) is True:
                 result[key] = profile[key]
         return result
