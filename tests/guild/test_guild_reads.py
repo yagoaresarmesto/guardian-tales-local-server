@@ -3,8 +3,13 @@
 
 import json
 import sqlite3
+import tempfile
 import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
 
+from guardian_tales.modes.guild import guild_requests
+from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
@@ -52,6 +57,62 @@ class GuildReadTests(unittest.TestCase):
             {"AuthKind": 0, "AccessToken": "synthetic-only", "Reconnect": reconnect},
             "/auth/sign-in",
         )
+
+    def test_evolution_stone_request_persists_with_catalog_limits_and_cooldown(self):
+        create, listing = guild_requests.ROUTES
+        body = {"itemId": 80001, "amount": 10}
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        tables = {
+            "items": [
+                {"Id": 80001, "Type": "evolve_stone", "Rarity": 1},
+                {"Id": 90000, "Type": "weapon", "Rarity": 1},
+            ],
+            "guilditemrequest": {
+                "EvolveStone": [{"Rarity": 1, "LimitTotal": 10}],
+                "Constants": {"RequestCreateMinute": 720, "RequestAliveMinute": 360},
+            },
+        }
+        records = []
+        for key, table in tables.items():
+            data = json.dumps(table)
+            records.append(f"{key}\n{data}\n1\n{digest(data.encode())}\n")
+        (root / "static_data_get.bin").write_bytes(compress("".join(records).encode()))
+        account = self.store.account
+        account.references.directory = root
+        with self.assertRaises(PacketError):
+            self.call(body, create)
+        self.login()
+        with self.assertRaises(PacketError):
+            self.call(body, create)
+        profile = synthetic_snapshot()["profile"]
+        profile["GuildMember"] = {"GuildId": 7, "UserId": profile["User"]["Id"]}
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+        for invalid in (dict(body, amount=True), dict(body, amount=11), dict(body, itemId=90000)):
+            with self.subTest(invalid=invalid), self.assertRaises(PacketError):
+                self.call(invalid, create)
+        self.assertEqual(self.call(route=listing, native_empty=True)["Requests"], [])
+        entry = self.call(body, create)["GuildItemRequest"]
+        self.assertEqual((entry["ItemId"], entry["Requested"], entry["Received"]), (80001, 10, 0))
+        self.assertEqual(self.call(body, create)["GuildItemRequest"], entry)
+        with self.assertRaises(PacketError):
+            self.call(dict(body, amount=1), create)
+        self.session = BootstrapSession(self.store)
+        self.login(reconnect=True)
+        listed = self.call(route=listing, native_empty=True)
+        self.assertEqual(listed["Requests"], [entry])
+        self.assertEqual(listed["ItemsSent"]["Sent"], [])
+        self.assertEqual(listed["LastRequestedTime"], entry["DateCreated"])
+        start = datetime.fromisoformat(entry["DateCreated"])
+        expired = guild_requests.handle(account, listing, None, now=start + timedelta(hours=6))
+        self.assertEqual(expired["Requests"], [])
+        with self.assertRaises(ValueError):
+            guild_requests.handle(account, create, body, "second", start + timedelta(minutes=719))
+        next_entry = guild_requests.handle(
+            account, create, body, "second", start + timedelta(hours=12)
+        )
+        self.assertGreater(next_entry["GuildItemRequest"]["Id"], entry["Id"])
+        self.assertEqual(account.profile()["User"]["Assets"], profile["User"]["Assets"])
 
     def test_castle_entry_exit_and_reconnect_use_only_the_saved_local_player(self):
         snapshot = synthetic_snapshot()
