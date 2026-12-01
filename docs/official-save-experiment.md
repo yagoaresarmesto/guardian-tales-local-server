@@ -919,7 +919,14 @@ empty response and unchanged account/draw receipts. After reload, health recorde
 a successful APK ranking query, and the owner proceeded to phase entry. The full
 profile and draw receipts still matched the private pre-deployment check. The
 original ranking response was not captured.
-The separate `/tower-infinity/get-my-ranking` route is still unsupported.
+The installed client's separate `/tower-infinity/get-my-ranking` builder sends
+a parameterless request. It has no direct native caller or response decoder in
+the inspected build, and the preserved game scripts do not reference it. The
+ranking button calls the list endpoint above. A single imported save supplies
+the signed cleared floor and formation for the tower entry screen. It contains
+no recorded position among other players. Likewise, the local floor-clear
+receipts record floor changes, with no assigned ranking. The dedicated personal
+query remains unsupported pending a response capture or a consuming client.
 
 ## Orbital phase-loading trial
 
