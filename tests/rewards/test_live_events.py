@@ -11,8 +11,8 @@ from pathlib import Path
 
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards import achievements, return_event
 from guardian_tales.rewards import live_event_rewards as claims
-from guardian_tales.rewards import return_event
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -30,9 +30,9 @@ class LiveEventTests(unittest.TestCase):
         self.signin = {"AuthKind": 0, "AccessToken": "synthetic", "Reconnect": False}
         self.session.handle(request("/auth/sign-in", self.signin))
 
-    def call(self, body=None):
+    def call(self, body=None, route=ROUTE):
         return read_json_body(
-            parse_packet(encode_packet(self.session.handle(request(ROUTE, body))))
+            parse_packet(encode_packet(self.session.handle(request(route, body))))
         )
 
     def save(self, profile):
@@ -86,6 +86,55 @@ class LiveEventTests(unittest.TestCase):
         response = self.call()
         response["UserEvent"]["RoadmapEvents"]["7"]["Points"] = 0
         self.assertEqual(self.store.account.profile(), profile)
+
+    def test_achievement_history_and_world_rankings_are_read_only(self):
+        profile = self.store.account.profile()
+        record = profile["UserAchievement"]
+        before = self.db.total_changes
+        self.assertEqual(
+            self.call(route=achievements.ENTER),
+            {"LastChecked": record["LastChecked"], "UserAchievement": record},
+        )
+        self.assertEqual(self.db.total_changes, before)
+
+        profile = self.imported()
+        profile["UserAchievement"].update(
+            ASId=5, Points=650, Rewarded=1, Trophies=[1], LastChecked="2024-12-01T10:00:00Z"
+        )
+        member = {
+            "UserId": profile["User"]["Id"],
+            "Name": profile["User"]["Name"],
+            "Cas": 2,
+            "Achievement": {"Id": 5, "Points": 650, "Rewarded": 1},
+        }
+        profile["GuildMember"] = member
+        self.save(profile)
+        before = self.db.total_changes
+        self.assertEqual(
+            self.call({}, route=achievements.ENTER),
+            {
+                "LastChecked": "2024-12-01T10:00:00Z",
+                "UserAchievement": profile["UserAchievement"],
+                "GuildMember": member,
+            },
+        )
+        self.assertEqual(self.call(route=achievements.RANKINGS), {"Rankings": {}})
+        self.assertEqual(self.store.account.profile(), profile)
+        self.assertEqual(self.db.total_changes, before)
+
+    def test_achievement_reads_reject_foreign_records_and_unexpected_arguments(self):
+        profile = self.imported()
+        profile["UserAchievement"]["UserId"] += 1
+        self.save(profile)
+        before = self.db.total_changes
+        with self.assertRaises(PacketError):
+            self.call(route=achievements.ENTER)
+        for route in achievements.ROUTES:
+            with self.assertRaises(PacketError):
+                self.call({"ASId": 5}, route=route)
+            with self.assertRaises(PacketError):
+                BootstrapSession(self.store).handle(request(route))
+        self.assertEqual(self.db.total_changes, before)
 
     def test_all_native_event_families_and_nullable_return_record_are_read_without_mutation(self):
         profile = self.store.account.profile()

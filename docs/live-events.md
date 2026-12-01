@@ -170,3 +170,29 @@ Offline reward claims can ultimately deliver compatible local rewards without
 contacting the official service. Purchases, social verification and unfinished
 combat do not become implemented by enabling a season. Keep menu, host-rule and
 actual APK results separate when extending this guide.
+
+## Seasonal Achievements and the Co-op Expedition pass
+
+The preserved Global calendar lists four Season Achievement events and one
+World Achievement event. The last event ended on December 10, 2024 at 05:00
+UTC. The world screen checks the event period before opening Rankings.
+`/achievement/enter` returns the saved last-check time, personal season,
+mission, points and trophy data, and the guild member record when it contains
+Achievement progress. `/achievement/get-rankings` returns an empty standings
+map because account snapshots contain no standings by turn. These reads
+preserve the recorded points and claim flags.
+
+Historical claims need an eligible season and its per-turn mission counters.
+Personal reward tiers use season points and the claimed tier. Guild tiers also
+need guild-wide points, which the imported member contribution cannot supply.
+Each of the five trophies requires its specified previously claimed mission.
+The host currently supports reads for this family.
+
+The Co-op Expedition pass has five API wrappers for individual or bulk reward
+claims, individual or bulk mission claims, and skipping a pass level. The
+inspected build has no direct native callers, pass resource on the local
+account, or pass reward/mission schedule attached to the current Global Co-op
+Expedition season. The data retains constants for pass experience, skip cost,
+purchase timing and an older banner. A Guardian Pass weekly objective for
+clearing Co-op Expedition belongs to the Guardian Pass. Ordinary Co-op
+Expedition entry does not depend on these five pass requests in the native build.
