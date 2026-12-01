@@ -285,3 +285,43 @@ return zero materials. Older saves provide node flags without that history.
 The test account owned no Reset Stones. On an in-memory copy, adding one
 test stone let one fully awakened hero recover 4,497 materials across seven
 types. Gold and claimed Knowledge stayed identical, and a replay paid zero.
+
+## Hero ascension and retired Boss Rush currencies
+
+The in-game Ascend action looks up the owned hero's regional form, requires all
+five limit breaks and checks Training Room occupancy. The installed Global
+catalog charges 320 Hero Crystals. Ascension preserves the inventory hero ID,
+equipment, level, awakening tree and claimed Knowledge. The web editor's free
+ascension preview uses the same regional form lookup.
+
+Two native Shop exchanges settle old Boss Rush holdings. A Huntsman's Memento
+grants 10,000 gold. Stellar Essence converts at 3.6 units per Hero Crystal,
+rounded up once over the account's combined stacks. Both responses include
+the consumed and awarded counts for the game's conversion notice.
+[Official Global conversion rates](https://www.guardiantales.com/news/4743)
+
+## Village parties, harvest tickets and airships
+
+The modern Guardian Base Camp exposes 19 party slots. Unlock checks the published
+Guardian Level for the requested slot. Change-party accepts owned hero inventory
+IDs and applies the slot's role, element or weapon filter. A hero can serve in
+several eligible parties simultaneously. Neither action edits the normal combat party.
+
+The Guardian Point ticket popup sends the inventory ID of a 2-, 6-, 12- or 24-hour
+ticket and its quantity. The hourly score includes assigned heroes, blessings and
+the best available exclusive weapon for each hero. At maximum Guardian experience
+the client previews gold at the published conversion rate, rounded up. Locally a
+ticket crossing the cap fills the remaining Guardian Points first and converts
+the excess to gold.
+
+The inn ticket popup sends just a count and consumes the one-hour Heavenhold
+ticket. Its preview includes the inn and productive facilities. The purchase
+preserves ordinary harvest clocks and checks Soul Point capacity. The airship
+uses the saved next visit and super-visit flag. Its reward scales with the
+three manufacture levels and available Soul Point capacity. The local server
+schedules the next visit using the installed interval and super-visit probability.
+
+On a copy of the imported account all 76 assignments across the 19 slots passed.
+At the Guardian Level cap, a saved 12-hour ticket produced 28,340 gold once
+across a retry. In a separate test on that copy, granting two one-hour tickets
+and making room for the proceeds yielded 317,310 Soul Points and 1,080 gold.

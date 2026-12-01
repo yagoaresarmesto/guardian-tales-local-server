@@ -184,6 +184,7 @@ class SnapshotTests(unittest.TestCase):
                 "/user/mark-tutorial",
                 "/user/myth-character/v2",
                 "/user/open-awakening-node-all",
+                "/user/recall-awakening-nodes",
                 "/user/recall-character-growth/v2",
                 "/user/reset-guardian-mastery-level",
                 "/user/save-party-member/v2",

@@ -10,6 +10,7 @@ from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.campaigns.campaign import FIRST_STAGE_ID, STAGE_CLEARED
 from guardian_tales.heroes import (
     awakening_catalog,
+    hero_ascent,
     hero_awakening,
     hero_blessing,
     hero_evolution,
@@ -221,19 +222,10 @@ class HeroEditor(GameSaveEditor):
 
         myth, required, _, _ = hero_myth.rules(self.body)
         source = self.specs[spec]
-        link = source.get("AscendTo") or {}
-        ascend_to = link.get("KakaoGlobal", link.get("Default"))
-        ascended = self.specs.get(ascend_to)
-        if (
-            ascended
-            and ascended.get("Playable") is True
-            and source.get("SummonCategory") in self.ascent_categories
-            and source["SummonCategory"] == ascended.get("SummonCategory")
-            and source["OriginId"] == ascended.get("OriginId")
-            and source["Rank"] + 1 == self.ascent_rank == ascended["Rank"]
-            and breaks == required
-            and not slots
-        ):
+        ascend_to = hero_ascent.ascended_form(
+            self.specs, source, self.ascent_rank, self.ascent_categories
+        )
+        if ascend_to and breaks == required and not slots:
             actions["ascend"] = {
                 "label": "Ascension",
                 "choices": [choice(ascend_to, "Ascend hero")],

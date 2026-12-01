@@ -7,6 +7,7 @@ import sqlite3
 import unittest
 
 from guardian_tales.heroes.characters import new_character
+from guardian_tales.heroes.hero_ascent import ROUTE as ASCENT
 from guardian_tales.heroes.hero_myth import ROUTE
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
@@ -86,6 +87,32 @@ class HeroMythTests(VillageFixture, unittest.TestCase):
         return self.call(
             {"CharacterId": who, "DreamMythStoneUsageAmount": dream}, ROUTE, sequence=seq
         )
+
+    def test_paid_regional_ascent_retains_hero_and_uses_exact_price_once(self):
+        self.tables["constants"]["AscentCharacterRank"] = 5
+        self.tables["exps2"]["AscendCosts"] = [
+            {"Rank": 5, "SummonCategory": "Story", "Costs": [{"ItemId": 81, "Amount": 320}]}
+        ]
+        self.tables["heroes"][3]["AscendTo"] = {"Default": 23, "KakaoGlobal": 22}
+        self.write_static()
+        user = self.profile["User"]
+        hero = user["Characters"][0]
+        hero["CharacterId"] = 21
+        user["TrainingSlots"] = {"1": {"CharacterId": hero["Id"]}}
+        self.save_profile(self.profile)
+        req = {"CharacterId": hero["Id"]}
+        with self.assertRaises(PacketError):
+            self.call(req, ASCENT, sequence=81)
+        user["TrainingSlots"] = {}
+        self.save_profile(self.profile)
+        result = self.call(req, ASCENT, sequence=81)
+        expected = dict(hero, CharacterId=22, RankUpgrade=0)
+        self.assertEqual(result["User"]["Characters"][0], expected)
+        self.assertEqual(result["User"]["Assets"][1]["Amount"], 180)
+        self.assertEqual(result["User"]["Assets"][1]["Spent"], 325)
+        self.assertEqual(self.call(req, ASCENT, sequence=81), result)
+        with self.assertRaises(PacketError):
+            self.call(req, ASCENT, sequence=82)
 
     def test_mixed_payment_regional_form_and_persistence(self):
         expected = copy.deepcopy(self.profile)
