@@ -70,6 +70,16 @@ def award(account, profile, totals):
     )["AddedItems"]
 
 
+def record_clear(profile, stage, count):
+    record = profile["UserRecord"]
+    record["GarageClearCount"] += count
+    # The stock Myth Compass objective specifies a level 110+ Awakening Dungeon.
+    if stage.get("StageNo", 0) >= 110:
+        misc = record.setdefault("Misc", {})
+        misc["UpperGarageCount"] = misc.get("UpperGarageCount", 0) + count
+    record["Cas"] += 1
+
+
 def perform(account, profile, route, body, now, stages, ticket_spec, chance):
     db = account.db
     ticket = refresh_ticket(profile["User"], now)
@@ -131,8 +141,7 @@ def perform(account, profile, route, body, now, stages, ticket_spec, chance):
             }
             _, drops = collect(run, stage, flags)
             totals.update(drops)
-        profile["UserRecord"]["GarageClearCount"] += count
-        profile["UserRecord"]["Cas"] += 1
+        record_clear(profile, stage, count)
         return {"AddedItems": award(account, profile, totals)}
     if not same:
         raise ValueError("Open the Awakening Dungeon before reporting this run")
@@ -178,8 +187,7 @@ def perform(account, profile, route, body, now, stages, ticket_spec, chance):
                 key = str(next_stage["Id"])
                 states[key] = states.get(key, 0) | 1
         profile["UserProgress"]["Cas"] += 1
-        profile["UserRecord"]["GarageClearCount"] += 1
-        profile["UserRecord"]["Cas"] += 1
+        record_clear(profile, stage, 1)
     db.execute("DELETE FROM garage_session WHERE id=1")
     return {"Rank": rank, "AddedItems": award(account, profile, totals)}
 
@@ -239,5 +247,9 @@ def handle(account, route, body, operation_id, now=None):
                 for k in ("Id", "Cas", "GarageTicket", "Assets", "ItemStackables", "ItemIdCounter")
             },
             UserProgress={k: profile["UserProgress"][k] for k in ("UserId", "Cas", "StageStates")},
-            UserRecord={k: profile["UserRecord"][k] for k in ("UserId", "Cas", "GarageClearCount")},
+            UserRecord={
+                k: profile["UserRecord"][k]
+                for k in ("UserId", "Cas", "GarageClearCount", "Misc")
+                if k in profile["UserRecord"]
+            },
         )
