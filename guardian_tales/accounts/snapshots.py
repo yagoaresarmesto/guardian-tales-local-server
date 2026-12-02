@@ -406,12 +406,13 @@ def validate_snapshot(value):
                 raise ValueError("Snapshot equipment references an unowned item")
     reads = value.get("startup_reads")
     if not isinstance(reads, dict) or not STARTUP_READS <= reads.keys() <= STARTUP_READS | {
+        "/heavenhold/enter",
         "/inbox/list",
         "/lobby-village/enter-shop",
+        "/shop/enter-heavenholdshop",
+        "/shop/enter-heavenholdfarmshop",
     }:
-        raise ValueError(
-            "Snapshot requires the four startup reads and may preserve its inbox and village shop"
-        )
+        raise ValueError("Snapshot requires the four startup reads and recognized optional reads")
     for response in reads.values():
         if (
             not isinstance(response, dict)
@@ -425,6 +426,22 @@ def validate_snapshot(value):
         reads["/inbox/list"]["value"].get("InboxItems"), list
     ):
         raise ValueError("The optional inbox read must contain its InboxItems list")
+    if "/heavenhold/enter" in reads:
+        entry = reads["/heavenhold/enter"]["value"]
+        if not isinstance(entry.get("UserHeavenHold"), dict) or entry.get("User") not in (None, {}):
+            raise ValueError("Legacy Heavenhold entry requires its UserHeavenHold resource")
+        if entry["UserHeavenHold"].get("UserId", user_id) != user_id:
+            raise ValueError("Legacy Heavenhold belongs to another account")
+    from guardian_tales.settlement.heavenhold_shops import OFFER_KEYS, RESOURCES, validate_stock
+
+    for route in reads.keys() & OFFER_KEYS.keys():
+        shop = reads[route]["value"]
+        if shop.get("User") not in (None, {}):
+            raise ValueError("Shop entry contains an unapplied account delta")
+        state = shop.get(RESOURCES[route], {})
+        if not isinstance(state, dict) or state.get("UserId", user_id) != user_id:
+            raise ValueError("Invalid shop account resource")
+        validate_stock(route, shop.get(OFFER_KEYS[route]))
     if "/lobby-village/enter-shop" in reads:
         shop = reads["/lobby-village/enter-shop"]["value"]
         offers = shop.get("LobbyVillageShopItems")
