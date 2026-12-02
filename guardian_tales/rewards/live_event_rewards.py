@@ -33,6 +33,7 @@ def catalog(path, stamp, size):
     roadmap = table("s3roadmapevents")
     attendance = table("liveevent")
     bingo = table("s3bingoevents")
+    marble = table("s3marbleevents")
     returning = table("s3returnevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
@@ -58,7 +59,20 @@ def catalog(path, stamp, size):
         rounds.setdefault(r["EventId"], {})[r["Round"]] = r
     for r in bingo.get("BingoPatternCompleteRewards", []):
         lines.setdefault((r["EventId"], r["Round"]), []).append(r)
+
+    def marble_rows(key, index):
+        events = {}
+        for row in marble.get(key, []):
+            events.setdefault(row["EventId"], {})[row[index]] = row
+        return events
+
     return {
+        "marble_events": schedules(marble, "MarbleEvents", True),
+        "marble_constants": marble.get("MarbleConstants", {}),
+        "marble_tiles": {r["Order"]: r["Type"] for r in marble.get("MarbleTiles", [])},
+        "marble_laps": marble_rows("MarbleLapsRewards", "Laps"),
+        "marble_basic": marble_rows("MarbleBasicRewards", "Phase"),
+        "marble_monopolies": marble_rows("MarbleMonopolyRewards", "Type"),
         "bingo_events": schedules(bingo, "BingoEvents", True),
         "bingo_rounds": rounds,
         "bingo_cells": {r["Id"]: r["Rewards"] for r in bingo.get("BingoCellRewards", [])},

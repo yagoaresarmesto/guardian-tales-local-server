@@ -8,10 +8,11 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.modes.guild.raid_static import compress, digest
-from guardian_tales.rewards import achievements, live_bingo, return_event
+from guardian_tales.rewards import achievements, live_bingo, live_marble, return_event
 from guardian_tales.rewards import live_event_rewards as claims
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
@@ -361,6 +362,43 @@ class EventClaims(unittest.TestCase):
                 {"EventId": 23, "Round": n, "PatternId": 1, "Rewards": self.rewards} for n in (1, 2)
             ],
         }
+        tables["s3marbleevents"] = {
+            "MarbleEvents": [{"Id": 26, "SeasonId": 33}],
+            "MarbleConstants": {
+                "TileCount": 24,
+                "MaxTileLevel": 5,
+                "MultiDiceLimit": 5,
+                "DiceCost": 500,
+                "SpecialDiceCost": 600,
+            },
+            "MarbleTiles": [{"Order": i, "Type": t} for i, t in enumerate([0, 1, 1] + [2] * 21)],
+            "MarbleLapsRewards": [
+                {
+                    "EventId": 26,
+                    "Laps": lap,
+                    "Phase": lap,
+                    "Rewards": [{"ItemId": 70001, "Amount": 10 * lap}],
+                }
+                for lap in (1, 2, 3)
+            ],
+            "MarbleMonopolyRewards": [{"EventId": 26, "Type": 1, "Rewards": self.rewards}],
+            "MarbleBasicRewards": [
+                {
+                    "EventId": 26,
+                    "Phase": phase,
+                    "Rewards": {
+                        "Candidate": {
+                            "MinCount": 1,
+                            "MaxCount": 1,
+                            "Items": [
+                                {"Probability": 1, "Item": {"ItemId": 70001, "Amount": phase}}
+                            ],
+                        }
+                    },
+                }
+                for phase in (1, 2, 3)
+            ],
+        }
         source = []
         for key, value in tables.items():
             raw = json.dumps(value)
@@ -407,6 +445,90 @@ class EventClaims(unittest.TestCase):
         }
         with self.db:
             save_profile(self.account, profile)
+
+    def marble(self, distance=0, points=5000, levels=None):
+        profile = self.imported(0)
+        profile["UserEvent"]["MarbleEvents"] = {
+            "26": {
+                "Id": 26,
+                "Points": points,
+                "SumNumber": distance,
+                "TileLevels": levels if levels is not None else [0] * 24,
+                "ClaimedRewardLaps": 0,
+                "ClaimedRewardMonopoly": [],
+            }
+        }
+        with self.db:
+            save_profile(self.account, profile)
+
+    def test_marble_dice_charge_once_upgrade_landings_and_follow_lap_phase(self):
+        self.marble(distance=44, levels=[0, 4] + [0] * 22)
+        body = {"EventId": 26, "Count": 5}
+        with patch.object(live_marble.RNG, "randint", side_effect=[2, 2, 1, 6, 6]):
+            rolled = self.call(live_marble.DRAW, body)
+        seq = self.seq
+        self.assertEqual(rolled["DrawNumbers"], [2, 2, 1, 6, 6])
+        self.assertEqual([r["Amount"] for r in rolled["AddedItems"]], [1, 2, 2, 2, 2])
+        board = rolled["UserEvent"]["MarbleEvents"]["26"]
+        self.assertEqual((board["Points"], board["SumNumber"]), (2500, 61))
+        self.assertEqual([board["TileLevels"][i] for i in (0, 1, 7, 13, 22)], [0, 5, 1, 1, 1])
+        with self.assertRaises(PacketError):
+            self.call(live_marble.FIXED, {"EventId": 26, "Number": 1})
+        with patch.object(live_marble.RNG, "randint", return_value=6):
+            self.call(live_marble.DRAW, {"EventId": 26, "Count": 1})
+        self.assertEqual(self.call(live_marble.DRAW, body, seq)["AddedItems"], rolled["AddedItems"])
+        self.assertEqual(self.account.profile()["UserEvent"]["MarbleEvents"]["26"]["Points"], 2000)
+
+    def test_marble_individual_all_laps_and_monopoly_retry_same_rewards(self):
+        self.marble(distance=72, levels=[0, 4, 5] + [0] * 21)
+        event = {"EventId": 26}
+        with self.assertRaises(PacketError):
+            self.call(live_marble.MONOPOLY, {**event, "TileType": 1})
+        with self.assertRaises(PacketError):
+            self.call(live_marble.LAP, {**event, "laps": 2})
+        subtotal = self.call(live_marble.LAP, {**event, "laps": 1})
+        self.assertEqual([r["Amount"] for r in subtotal["AddedItems"]], [10])
+        final = self.call(live_marble.ALL_LAPS, event)
+        self.assertEqual([r["Amount"] for r in final["AddedItems"]], [20, 30])
+        self.assertEqual(final["UserEvent"]["MarbleEvents"]["26"]["ClaimedRewardLaps"], 3)
+        self.assertFalse(self.call(live_marble.ALL_LAPS, event)["AddedItems"])
+        single = self.call(live_marble.FIXED, {**event, "Number": 1})
+        board = single["UserEvent"]["MarbleEvents"]["26"]
+        self.assertEqual(
+            (board["Points"], board["TileLevels"][1], single["DrawNumbers"]), (4400, 5, [1])
+        )
+        args = {**event, "TileType": 1}
+        paid = self.call(live_marble.MONOPOLY, args)
+        seq = self.seq
+        self.assertEqual(paid["UserEvent"]["MarbleEvents"]["26"]["ClaimedRewardMonopoly"], [1])
+        self.assertEqual(paid["AddedItems"][0]["Amount"], 4)
+        self.assertFalse(self.call(live_marble.MONOPOLY, args)["AddedItems"])
+        self.assertEqual(
+            self.call(live_marble.MONOPOLY, args, seq)["AddedItems"], paid["AddedItems"]
+        )
+
+    def test_marble_invalid_dice_currency_lap_and_expired_board_are_read_only(self):
+        self.marble(points=499)
+        before = self.db.total_changes
+        for route, args in (
+            (live_marble.DRAW, {"Count": 1}),
+            (live_marble.DRAW, {"Count": 2}),
+            (live_marble.FIXED, {"Number": 7}),
+            (live_marble.DRAW, {"Count": True}),
+            (live_marble.LAP, {"laps": 1}),
+            (live_marble.LAP, {"Laps": 1}),
+        ):
+            with self.assertRaises(PacketError):
+                self.call(route, {"EventId": 26, **args})
+        with self.assertRaises(ValueError):
+            live_marble.handle(
+                self.account,
+                live_marble.ALL_LAPS,
+                {"EventId": 26},
+                "past",
+                self.now + timedelta(days=4),
+            )
+        self.assertEqual(self.db.total_changes, before)
 
     def test_bingo_number_and_position_rewards_retry_and_paid_skip(self):
         self.bingo([0, 1, 2, 3])

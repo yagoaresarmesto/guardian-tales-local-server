@@ -51,7 +51,7 @@ before selecting a season. The content itself remains external.
 | Roadmap reward paths | `s3roadmapevents.RoadmapEvents` | 34 | Single, multi-node and remaining-point claims implemented. Uses points already earned on the saved path |
 | Bingo | `s3bingoevents.BingoEvents` | 23 | Board state, ordinary/fixed draws, coins, round transitions and rewards |
 | Giant gachapon | `s3gachaevents.GiantGachaMachineEvents` | 18 | Draw pool, costs, counters and giveaway claims |
-| Marble/dice boards | `s3marbleevents.MarbleEvents` | 19 | Rolls, positions, laps, fixed draws and monopoly rewards |
+| Marble/dice boards | `s3marbleevents.MarbleEvents` | 19 | Ordinary/fixed rolls, building levels, lap and monopoly rewards on saved boards |
 | Roulette | `turntable.TurntableEvents` | 2 | Weighted draws, costs, progress and rewards |
 | Event attendance | `liveevent.AttendanceEvents` | 227 | New guest enrollment and per-day claims implemented. All 28 rewards in calendar 231 verified on the host |
 | Returning players | `s3returnevents.ReturnEvents` | 22 | Eligible sign-in, seven attendance rewards, earned missions and the return-point shop |
@@ -105,6 +105,28 @@ uses the stock ratio of 200 gold per 10 points. Retries reuse their original
 reward result, including random draws. Earning new Roadmap points from ordinary
 stage activity is a separate integration.
 
+### Marble dice and rewards
+
+During a Marble event or its claim grace period, a saved board can roll once
+or five times for 500 points per die. Each roll moves 1–6 spaces around the
+24-space board, upgrades the building landed on (up to level 5), and awards an
+item from the event's weighted table. The inn at space zero advances by laps.
+Reaching the event's last reward lap unlocks fixed dice for 600 points and
+monopoly prizes for fully upgraded building groups. Players can claim the next
+earned lap or all earned laps. The server persists movement, cost and rewards
+together so a retried request restores its original draw result.
+
+The native buttons, scripts and stock tables establish the costs, movement,
+reward pools and gates. The local dice use uniform faces and the inn phase on
+landing to select each roll's reward. The original server's face generator and
+the phase it used on a roll crossing an inn upgrade are unavailable. A signed
+packet fixture exercised all five actions. An in-memory clone of the imported
+account with temporary boards tested seasons 5 and 26, including all 14 and 20
+lap rewards respectively, all nine monopoly groups and retries. The live save
+has no Marble board, and the final Global claim period ended October 20, 2026.
+These checks did not exercise the APK. Earning Marble points and historical
+event selection remain separate work.
+
 ### Returning-player rewards
 
 The local server supports `/return-event/claim-day-rewards`,
@@ -148,7 +170,7 @@ changes have not been verified through an eligible APK session.
    to event conditions. Reward claims need explicit asset/item mappings and
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward
    mock can be a separate explicit policy when requested.
-4. **Minigames.** Gachapon, roulette, marble, quiz and juice each need their own
+4. **Minigames.** Gachapon, roulette, quiz and juice each need their own
    draw/turn/result state, timers, validation and rewards. Client assets and an
    entry response do not supply these server rules.
 5. **Web and combat content.** Preserve or replace the web component separately;
