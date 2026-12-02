@@ -14,9 +14,9 @@ the counts or trace any path back to a game method. [Route audit](route-coverage
 | Already registered at baseline | 256 | Dispatch table at commit `36548cc`. |
 | Added and deployed in this audit | 200 | The last running game backend restarted from the updated checkout, returned HTTP 200, and retained the same saved profile checksum. |
 | Added and tested since that restart | 93 | Additional coverage includes the original Heavenhold, preserved events and rewards, local guild management, local account previews and clock, and Co-op Expedition room controls. The local backend is stopped. |
-| Implemented, needs data | 4 | Legacy Heavenhold and Farm shops passed entry and purchase tests using fixture offers. The local import needs matching stock and prices. [Heavenhold shops](../heavenhold-shops.md) |
+| Implemented, needs data | 8 | Shop entry and purchases need matching stock. Yutnori rewards need an active Global event and earned balances. Limited Reset needs an active `HeroRevert` account buff. [Heavenhold shops](../heavenhold-shops.md) |
 | Solo practice only | 2 | Co-op Expedition stage start and results passed signed backend tests with one host. Ordinary battle rewards and progression remain open. [Private room](../coop-expedition-private-room.md) |
-| Still open | 178 | 26 possible offline gameplay calls, 124 guild or multiplayer calls, and 28 platform or service calls. |
+| Still open | 174 | 22 possible offline gameplay calls, 124 guild or multiplayer calls, and 28 platform or service calls. |
 | **Total** | **733** | Distinct game routes from the Android 3.57.0 client. The four registered HTTPS platform routes are counted separately. |
 
 Use the route sheet to assign work. It lists all 733 calls by exact path, status,
@@ -76,7 +76,7 @@ remain in the database.
 Signed packet tests exercise the normal route dispatcher. Temporary databases and
 in-memory copies cover imported and new accounts, including rejected requests,
 reconnects, duplicate rewards and repeat purchases. Tests using private reference
-files used the installed 3.57.0 data. The December 2 runs covered 1,726 test
+files used the installed 3.57.0 data. The December 2 runs covered 1,736 test
 cases across all 15 groups with no failures. The optional eight-floor Kama-ZONE
 test passed separately using the installed EU data. This audit has no new client
 playthroughs for the added routes.
@@ -105,30 +105,30 @@ operation. [Legacy Heavenhold breakdown](route-coverage.md#legacy-heavenhold-vil
 
 ## Work packages for parallel development
 
-The route sheet assigns each open path to exactly one package. The first nine
-packages cover the offline candidates. Independent starting packages are Modern
-village, Legacy Heavenhold, Bingo and Marble, and Inventory and summons. Each has
-client-side evidence and can use temporary saves without a shared online service.
-Shops and Co-op can investigate their data contracts in parallel.
+The route sheet assigns each remaining path to one package. The first nine
+packages cover the offline candidates. Shop stock, summon banners, and
+wrapper-only client calls can be investigated independently. Give the
+multiplayer transport and the shared guild state to separate contributors.
+The tables below list the required evidence for each group.
 
 | Work package | Calls still needing work | Starting point and dependency |
 |---|---:|---|
 | Modern village | 0 | All eleven previously open calls passed automated checks. The copied save completed all four saved complaints and a dispatch. Recruitment used an eligible test roster. [Civil Affairs Center](../civil-affairs-center.md) |
 | Legacy Heavenhold | 0 | Entry, harvest, construction, demolition, portals, and the original six-hour Princess gift passed on a copy of the account with pre–World 19 flags. [Legacy Heavenhold](../legacy-heavenhold.md) · [Building operations](legacy-heavenhold-buildings.md) |
 | Bingo and Marble | 0 | Bingo passed a full recorded season rotation. Marble passed ordinary and fixed draws, both lap formats and monopoly payouts on eligible copies. Both modes use the preserved event dates. |
-| Other live events | 3 | Capsule Machine, Roulette, Slime Juice, live points, all 90 Hero Growth milestones, and Speed Quiz passed historical checks. Web-event calls need the external event data or interface. [Hero Growth](../hero-growth-event.md) · [Speed Quiz](speed-quiz.md) |
+| Other live events | 3 | Capsule Machine, Roulette, Slime Juice, live points, all 90 Hero Growth milestones, and Speed Quiz passed historical checks. Yutnori claims and cash exchange use the installed 48 milestones and nine offers when a saved record and a valid Global window are present. [Hero Growth](../hero-growth-event.md) · [Speed Quiz](speed-quiz.md) |
 | Achievements and visitors | 0 | Personal and one-member guild point claims, trophies, and Backroom gifts and friendship rewards passed historical tests. The last Achievement season ended in 2024. |
 | Co-op stages and rewards | 10 | Start and settle an opt-in solo practice match with one hero on the signed backend. Ordinary clears, rewards, and rechallenge still need battle settlement. One path concerns Extreme rewards in Escape. Five Co-op pass wrappers have no direct caller or saved pass. [Private room](../coop-expedition-private-room.md) |
 | Shops | 8 | Four handlers work with matching stock. The other routes still need generic or costume offers, or the Fortress currency spec and a way to earn its balance. [Heavenhold shops](../heavenhold-shops.md) |
-| Inventory and summons | 8 | Evolution Stones, expired limited mileage, and all six Summon Festival milestones passed on copies of the imported account. Start Dash and pickup exchanges still need a usable catalog and eligible tickets. [Exchange guide](../evolution-stone-exchange.md) |
+| Inventory and summons | 8 | Evolution Stones, expired limited mileage, and all six Summon Festival milestones passed on copies of the imported account. Limited Reset passed with an eligible saved buff. Start Dash and pickup exchanges still need a usable catalog and eligible tickets. [Exchange guide](../evolution-stone-exchange.md) |
 | Account and utility calls | 3 | Equipment repair, the local user summary, and profile decoration passed automated checks. The retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. The Orbital ranking screen uses its separate registered list route. [Equipment repair](../equipment-repair.md) · [Profile decoration](../profile-decoration.md) |
 | Co-op rooms and matching | 15 | Local room creation, role and preset updates, Ready, leave, room-code lookup, and rejoin passed signed tests. Browsing returns the local public room list, while private chat and emotes reach the host. Shared matchmaking and synchronized battles still need a separate host. [Private room](../coop-expedition-private-room.md) |
 | Guild and social features | 38 | The signed-in player can create, edit, rename, leave or disband a one-member guild. Creation costs 20,000 gold and renaming costs 2,000 paid gems. Guild notices, local application dismissal, expulsion acknowledgment and Friends preferences persist. Invites and other shared features need multiple accounts. |
 | Live PvP rooms and matching | 71 | Establish match lifecycle, peer state, and result authority across two local clients before implementing the individual Arena or Deathmatch variants. |
 | Services and external integrations | 28 | Legacy signup and clock resynchronization use the local identity and server time. Account previews verify local tokens and show the character saved in World 1. Purchases, ads, provider account operations and publisher services need their own integrations. |
 
-Of the 26 offline candidates, 16 have at least one identified direct native
-caller. The other ten need more reachability evidence. None of the 178 open calls
+Of the 22 offline candidates, 12 have at least one identified direct native
+caller. The other ten need more reachability evidence. None of the 174 open calls
 appears in this save's cumulative request counters. The route sheet includes
 client methods so contributors can investigate calls that their own playthroughs
 have yet to send.
@@ -149,12 +149,14 @@ or client asset dependency with the result.
 | Classic Co-op Extreme | A preserved Extreme qualification award and a saved account that actually unlocked it. The client retains an award field, but the installed Co-op table leaves it empty and this save has no Escape clear record. |
 | Jump ticket | A matching before-and-after account pair from a genuine use, including the full Knight refund and World 19 stage, quest, and collectible changes. The installed table supplies exchange rates but leaves those saved-state transitions unspecified. |
 | Start Dash, step-up and pickup summons | A dated `/summon/on-event` response and corresponding `UserShop` state with live banner IDs, dates, weighted pools, and eligible counters. Start Dash's first two weapon selection boxes and the hero selection box match the installed item table. Paid step-up rewards vary by edition. The local save has 96 of the 200 tickets needed for its ordinary pickup exchange and no collaboration tickets. [Start Dash](https://www.guardiantales.com/news/4608) · [Pickup tickets](https://guardiantales.com/news/4531) |
+| Yutnori | A playable Global event period and a saved Web Event record with earned points or cash. The installed Global period is a four-second placeholder and the imported account has no such record. The minigame uses a separate web service to earn these balances. [Yutnori contracts](web-event.md) |
+| Limited Reset | A saved and unexpired `User.Options.AccountBuffs.HeroRevert` from an eligible event. This account has no such buff. The local handler refunds accumulated experience, paid awakening materials, and stored awakening gold for an eligible hero. [Limited Reset](../hero-limited-reset.md) |
 | Co-op stage start, finish and treasure | A signed ordinary multiplayer battle start and settlement from a completed test run. The installed stage table contains the rewards and bonus chest price. |
 | Legacy Farm state change, Builder command, item expiration and Orbital personal ranking | A client action and its matching request and response. For GardenId, include the garden state before and after the action. The Orbital screen calls the public-ranking list rather than the personal wrapper. Only inbox entries expose an expiration field in the ordinary inventory and mail schemas. |
 
 ## Route totals for this build
 
-The December 2, 2026 verified route sheet records **555 of 733** native game paths. This includes **299 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
+The December 2, 2026 verified route sheet records **559 of 733** native game paths. This includes **303 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
 
 ### New handlers with verified local inputs (293)
 
@@ -203,13 +205,15 @@ Join the prefix and action in each row to form the exact request path.
 | `/unexplored-expedition/` | 6 | `buy-shop-item`, `claim-rank-reward`, `end-battle`, `enter`, `get-my-ranking`, `get-top-rankings` |
 | `/user/` | 16 | `ascend-character`, `change-characters-equipments`, `change-gender`, `change-sprite-rank`, `change-voice`, `claim-guardian-level-rewards`, `claim-one-act-play-rewards`, `exchange-mileage`, `fix-character-equipments`, `get-user-summary`, `guardian-level-up`, `open-profile-sticker-pack`, `recall-awakening-nodes`, `set-profile-board`, `set-profile-stickers`, `use-stamina-pieces` |
 
-### Implemented handlers awaiting matching data (4)
+### Implemented handlers awaiting matching data (8)
 
 Join the prefix and action in each row to form the exact request path.
 
 | Prefix | Paths | Actions |
 |---|---:|---|
+| `/live-event/` | 3 | `buy-items-by-web-event-cash`, `claim-all-web-point-rewards`, `claim-web-point-rewards` |
 | `/shop/` | 4 | `buy-heavenholdfarmshop-item`, `buy-heavenholdshop-item`, `enter-heavenholdfarmshop`, `enter-heavenholdshop` |
+| `/user/` | 1 | `account-buff-recall-character-growth` |
 
 ### Registered for solo practice (2)
 
@@ -219,7 +223,7 @@ Join the prefix and action in each row to form the exact request path.
 |---|---:|---|
 | `/coop-expedition/` | 2 | `end-stage`, `start-stage` |
 
-### Outstanding local gameplay candidates (26)
+### Outstanding local gameplay candidates (22)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -231,11 +235,9 @@ Join the prefix and action in each row to form the exact request path.
 | `/guild-war/` | 1 | `buy-items` |
 | `/heavenholdfarm/` | 1 | `change-state` |
 | `/item/` | 2 | `expire`, `use-jump-ticket` |
-| `/live-event/` | 3 | `buy-items-by-web-event-cash`, `claim-all-web-point-rewards`, `claim-web-point-rewards` |
 | `/shop/` | 3 | `buy-costume-collection`, `buy-lobbyshop-item`, `buy-random-set-costume` |
 | `/summon/` | 5 | `claim-start-dash-rewards`, `paid-gem-step-up-event-character`, `start-dash-character`, `use-collaboration-pickup-ticket`, `use-pickup-ticket` |
 | `/tower-infinity/` | 1 | `get-my-ranking` |
-| `/user/` | 1 | `account-buff-recall-character-growth` |
 
 ### Outstanding guild and multiplayer calls (124)
 
