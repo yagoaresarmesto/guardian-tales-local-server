@@ -17,3 +17,10 @@ Signed fixture tests cover a mixed-rarity selection, two stacks contributing to
 one crystal, a repeat after reconnect and the retired-stone migration.
 [Global Season 3 migration](https://www.guardiantales.com/news/4480) ·
 [Myth Stone exchange](https://guardiantales.com/news/4705)
+
+The legacy collaboration mileage exchange is separate from the stone menus.
+`/user/exchange-mileage` converts saved limited mileage assets into ordinary
+mileage at one for one after each matching Global collaboration period closes.
+Season IDs and closing times come from the installed catalog. Active balances
+and newer pickup coupons in `UserShop` retain their values.
+[Global collaboration mileage rules](https://guardiantales.com/news/4168?lang=en)
