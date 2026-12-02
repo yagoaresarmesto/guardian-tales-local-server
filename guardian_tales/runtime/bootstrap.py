@@ -141,6 +141,7 @@ from guardian_tales.rewards import (
     inbox,
     live_bingo,
     live_event_rewards,
+    live_gacha,
     live_marble,
     one_act_play,
     return_event,
@@ -160,7 +161,7 @@ from guardian_tales.settlement import (
     village_tickets,
 )
 from guardian_tales.settlement.village import INT_MAX
-from guardian_tales.summons import collab_mileage
+from guardian_tales.summons import collab_mileage, summon_festival
 from guardian_tales.summons import history as summon_history
 from guardian_tales.summons.summon_payment import CHARACTER_ROUTE, WEAPON_ROUTE
 from guardian_tales.summons.weapon_summon import ROUTE as WEAPON_SUMMON_ROUTE
@@ -204,6 +205,7 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(relic_forge.ROUTES, relic_forge.handle),
     **dict.fromkeys(retired_raid_currency.ROUTES, retired_raid_currency.handle),
     collab_mileage.ROUTE: collab_mileage.handle,
+    summon_festival.ROUTE: summon_festival.handle,
     **dict.fromkeys(merch_trade.ROUTES, merch_trade.handle),
     coop_presets.APPLY: coop_presets.handle,
     **dict.fromkeys((*daily_compass.ROUTES, daily_compass.READ), daily_compass.handle),
@@ -211,6 +213,7 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(inbox.ROUTES, inbox.handle),
     **dict.fromkeys(live_event_rewards.ROUTES, live_event_rewards.handle),
     **dict.fromkeys(live_bingo.ROUTES, live_bingo.handle),
+    **dict.fromkeys(live_gacha.ROUTES, live_gacha.handle),
     **dict.fromkeys(live_marble.ROUTES, live_marble.handle),
     **dict.fromkeys(return_event.ROUTES, return_event.handle),
     **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),

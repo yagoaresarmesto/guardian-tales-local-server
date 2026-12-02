@@ -7,6 +7,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
 from guardian_tales.settlement.village import INT_MAX, MAX_REVISION
+from guardian_tales.summons import summon_festival
 from guardian_tales.summons.weapon_summon import ROUTE, weapon_catalog
 from tests import FIXTURES
 from tests.account.test_snapshots import synthetic_snapshot
@@ -135,6 +137,60 @@ class WeaponSummonTests(unittest.TestCase):
                 self.call(body)
         self.assertEqual(list(self.db.iterdump()), before)
         self.assertEqual(self.db.total_changes, changes)
+
+    def test_summon_festival_tracks_selected_draws_and_redeems_each_milestone_once(self):
+        now = datetime.now(timezone.utc)
+        self.static["items"].append({"Id": 70001, "Type": "asset"})
+        self.static["seasondate"] = {
+            "EventPeriod": [
+                {
+                    "Id": 89,
+                    "From": (now - timedelta(days=1)).isoformat(),
+                    "To": (now + timedelta(days=1)).isoformat(),
+                }
+            ]
+        }
+        self.static["s3summonfestivalevents"] = {
+            "SummonFestivalEvents": [
+                {
+                    "Id": 3,
+                    "SeasonId": 89,
+                    "RewardSetId": 10,
+                    "EventTarget": ["SelectedWeapon"],
+                    "TargetPickUpSeason": 0,
+                    "RewardLoop": 1,
+                }
+            ],
+            "Rewards": [
+                {"Id": 10, "Count": threshold, "Rewards": [{"ItemId": 70001, "Amount": gold}]}
+                for threshold, gold in ((1, 100), (10, 250))
+            ],
+        }
+        self.write_static()
+        request = {"Count": 1, "SummonCostType": 0}
+        with patch(RANDOM, return_value=0):
+            self.call({**request, "IsPickUp": False, "PickUpKey": 0}, 900, "/summon/weapon")
+            draw = self.call(request, 901)
+            self.assertEqual(self.call(request, 901), draw)
+        self.assertEqual(draw["Progress"], {"Id": 3, "Count": 1, "LastRewardedCount": 0})
+
+        claim = {"EventId": 3}
+        first = self.call(claim, 902, summon_festival.ROUTE)
+        self.assertEqual(first["Progress"]["LastRewardedCount"], 1)
+        self.assertEqual(first["AddedItems"][0]["Amount"], 100)
+        with patch(RANDOM, return_value=0):
+            self.call({**request, "Count": 10}, 903)
+        final = self.call(claim, 904, summon_festival.ROUTE)
+        self.assertEqual(final["Progress"], {"Id": 3, "Count": 10, "LastRewardedCount": 10})
+        self.assertEqual(final["AddedItems"][0]["Amount"], 250)
+        self.assertEqual(self.call(claim, 905, summon_festival.ROUTE)["AddedItems"], [])
+        self.assertEqual(
+            self.call(claim, 902, summon_festival.ROUTE)["Progress"], final["Progress"]
+        )
+        with self.assertRaises(ValueError):
+            summon_festival.handle(
+                self.store.account, summon_festival.ROUTE, claim, "expired", now + timedelta(days=2)
+            )
 
     def test_ten_gem_draws_preserve_all_old_gear_and_commit_only_expected_fields(self):
         expected = copy.deepcopy(self.store.account.profile())

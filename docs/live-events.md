@@ -206,6 +206,20 @@ contacting the official service. Purchases, social verification and unfinished
 combat do not become implemented by enabling a season. Keep menu, host-rule and
 actual APK results separate when extending this guide.
 
+## Giant Capsule Machine and Summon Festival
+
+The Giant Capsule Machine uses saved voucher coins and the installed edition's
+draw weights. A draw produces one empty capsule for each roll. The shop spends
+those capsules against the edition's recorded prices and per-offer limits.
+Replay tests covered all 11 preserved editions with a Global event period.
+The last claim period ended November 3, 2026.
+
+Summon Festival progress counts eligible completed Selectable Hero and Equipment
+draws during the preserved calendar. The Global edition used milestones at
+10, 20, 40, 60, 90, and 120 summons. A claim settles every newly reached
+milestone together and retries preserve the result without awarding it again.
+Regular draws leave the counter alone. The Global event ended April 14, 2026.
+
 ## Seasonal Achievements and the Co-op Expedition pass
 
 The preserved Global calendar lists four Season Achievement events and one

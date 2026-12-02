@@ -10,6 +10,7 @@ from guardian_tales.inventory.items import inventory_item
 from guardian_tales.modes.guild.raid_static import decode, records
 from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
+from . import summon_festival
 from .summon_draw import load_draw_catalog, result_response
 from .summon_payment import pay, validate_request
 
@@ -92,6 +93,7 @@ def draw(account, body, operation_id, regular=False):
         or account.needs_prologue()
     ):
         raise ValueError("Weapon draws require a valid request identity and completed prologue")
+    now = datetime.now(timezone.utc)
     encoded = json.dumps(body, sort_keys=True, separators=(",", ":"))
     profile = account.profile()
     previous = account.db.execute(
@@ -100,7 +102,10 @@ def draw(account, body, operation_id, regular=False):
     if previous:
         if previous[0] != encoded:
             raise ValueError("Weapon-summon request identity was reused with different data")
-        return result_response(profile, json.loads(previous[1]))
+        progress = (
+            None if regular else summon_festival.record(account, profile, "SelectedWeapon", 0, now)
+        )
+        return result_response(profile, json.loads(previous[1]), progress)
     policy = load_draw_catalog(account.references)
     weapons, level, experience, metal = weapon_catalog(
         account.references.read_bytes("static_data_get.bin")
@@ -198,6 +203,9 @@ def draw(account, body, operation_id, regular=False):
     user["Cas"] += 1
     record["SummonWeaponCount"] += count
     record["Cas"] += 1
+    progress = (
+        None if regular else summon_festival.record(account, profile, "SelectedWeapon", count, now)
+    )
     with account.db:
         account.db.execute(
             "UPDATE local_account SET profile=? WHERE id=1",
@@ -209,7 +217,7 @@ def draw(account, body, operation_id, regular=False):
                 operation_id,
                 encoded,
                 json.dumps(results, separators=(",", ":")),
-                datetime.now(timezone.utc).isoformat(),
+                now.isoformat(),
             ),
         )
-    return result_response(profile, results)
+    return result_response(profile, results, progress)

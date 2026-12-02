@@ -9,6 +9,7 @@ from guardian_tales.accounts.snapshots import is_imported
 from guardian_tales.heroes.characters import new_character
 from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
+from . import summon_festival
 from .summon_payment import pay, validate_request
 
 CATEGORIES = {"Normal", "Story", "Unique"}
@@ -93,13 +94,16 @@ def load_draw_catalog(references):
     return value
 
 
-def result_response(profile, results):
-    return {
+def result_response(profile, results, festival_progress=None):
+    response = {
         "User": profile["User"],
         "UserShop": profile["UserShop"],
         "UserRecord": profile["UserRecord"],
         "Summons": results,
     }
+    if festival_progress is not None:
+        response.update(UserEvent=profile["UserEvent"], Progress=festival_progress)
+    return response
 
 
 def draw_characters(account, request, operation_id, regular=False):
@@ -110,6 +114,7 @@ def draw_characters(account, request, operation_id, regular=False):
         or account.needs_prologue()
     ):
         raise ValueError("Hero draws require a valid request identity and completed prologue")
+    now = datetime.now(timezone.utc)
     encoded = json.dumps(request, sort_keys=True, separators=(",", ":"))
     previous = account.db.execute(
         "SELECT request,results FROM character_summon_requests WHERE operation_id=?",
@@ -118,7 +123,13 @@ def draw_characters(account, request, operation_id, regular=False):
     if previous:
         if previous[0] != encoded:
             raise ValueError("Summon request identity was already used for a different draw")
-        return result_response(account.profile(), json.loads(previous[1]))
+        profile = account.profile()
+        progress = (
+            None
+            if regular
+            else summon_festival.record(account, profile, "SelectedCharacter", 0, now)
+        )
+        return result_response(profile, json.loads(previous[1]), progress)
     catalog = load_draw_catalog(account.references)
     profile = account.profile()
     user = profile["User"]
@@ -223,6 +234,11 @@ def draw_characters(account, request, operation_id, regular=False):
     user["Cas"] += 1
     profile["UserRecord"]["SummonCharacterCount"] += count
     profile["UserRecord"]["Cas"] += 1
+    progress = (
+        None
+        if regular
+        else summon_festival.record(account, profile, "SelectedCharacter", count, now)
+    )
     with account.db:
         account.db.execute(
             "UPDATE local_account SET profile=? WHERE id=1",
@@ -234,7 +250,7 @@ def draw_characters(account, request, operation_id, regular=False):
                 operation_id,
                 encoded,
                 json.dumps(results, separators=(",", ":")),
-                datetime.now(timezone.utc).isoformat(),
+                now.isoformat(),
             ),
         )
-    return result_response(profile, results)
+    return result_response(profile, results, progress)
