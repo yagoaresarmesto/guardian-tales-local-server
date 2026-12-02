@@ -37,7 +37,7 @@
   },
   "village": {
     "description": "Harvest, gifts, obstacles, basecamp and guardian mastery",
-    "modules": ["village.test_village_harvest", "village.test_village_complaints", "village.test_village_buildings", "village.test_heavenhold", "village.test_farm_fishing", "village.test_village_shop", "village.test_village_tickets", "village.test_village_dispatch", "village.test_village_gift_mock", "village.test_village_obstacle_mock", "village.test_basecamp_harvest", "village.test_guardian_mastery", "village.test_mastery_reset"]
+    "modules": ["village.test_village_harvest", "village.test_legacy_heavenhold", "village.test_village_complaints", "village.test_village_outpost", "village.test_village_buildings", "village.test_heavenhold", "village.test_farm_fishing", "village.test_village_shop", "village.test_heavenhold_shops", "village.test_village_tickets", "village.test_village_dispatch", "village.test_village_gift_mock", "village.test_village_obstacle_mock", "village.test_basecamp_harvest", "village.test_guardian_mastery", "village.test_mastery_reset"]
   },
   "guild": {
     "description": "Guild reads, Raid, Meteor, Dungeon Kingdom Arena and Guild War",

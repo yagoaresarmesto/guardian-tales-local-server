@@ -139,20 +139,28 @@ from guardian_tales.rewards import (
     festival_missions,
     guardian_pass,
     inbox,
+    live_bingo,
     live_event_rewards,
+    live_marble,
     one_act_play,
     return_event,
 )
 from guardian_tales.settlement import (
     heavenhold_farm,
+    heavenhold_shops,
+    legacy_basecamp,
+    legacy_harvest,
+    legacy_heavenhold,
     pasture,
     village_buildings,
     village_complaints,
     village_dispatch,
+    village_outpost,
     village_purchase,
     village_tickets,
 )
 from guardian_tales.settlement.village import INT_MAX
+from guardian_tales.summons import collab_mileage
 from guardian_tales.summons import history as summon_history
 from guardian_tales.summons.summon_payment import CHARACTER_ROUTE, WEAPON_ROUTE
 from guardian_tales.summons.weapon_summon import ROUTE as WEAPON_SUMMON_ROUTE
@@ -183,19 +191,27 @@ LOCAL_MODE_HANDLERS = {
     hero_ascent.ROUTE: hero_ascent.handle,
     **dict.fromkeys(equipment_repair.ROUTES, equipment_repair.handle),
     village_purchase.ROUTE: village_purchase.handle,
+    legacy_heavenhold.ENTER: legacy_heavenhold.enter,
+    **dict.fromkeys(legacy_basecamp.ROUTES, legacy_basecamp.handle),
+    **dict.fromkeys(legacy_harvest.ROUTES, legacy_harvest.handle),
+    **dict.fromkeys(heavenhold_shops.ROUTES, heavenhold_shops.handle),
     **dict.fromkeys(village_complaints.ROUTES, village_complaints.handle),
+    **dict.fromkeys(village_outpost.ROUTES, village_outpost.handle),
     **dict.fromkeys(village_tickets.ROUTES, village_tickets.handle),
     summon_history.ROUTE: summon_history.read,
     **dict.fromkeys(awakening_materials.ROUTES, awakening_materials.handle),
     **dict.fromkeys(evolution_stone_exchange.ROUTES, evolution_stone_exchange.handle),
     **dict.fromkeys(relic_forge.ROUTES, relic_forge.handle),
     **dict.fromkeys(retired_raid_currency.ROUTES, retired_raid_currency.handle),
+    collab_mileage.ROUTE: collab_mileage.handle,
     **dict.fromkeys(merch_trade.ROUTES, merch_trade.handle),
     coop_presets.APPLY: coop_presets.handle,
     **dict.fromkeys((*daily_compass.ROUTES, daily_compass.READ), daily_compass.handle),
     coffee_grinders.ROUTE: coffee_grinders.handle,
     **dict.fromkeys(inbox.ROUTES, inbox.handle),
     **dict.fromkeys(live_event_rewards.ROUTES, live_event_rewards.handle),
+    **dict.fromkeys(live_bingo.ROUTES, live_bingo.handle),
+    **dict.fromkeys(live_marble.ROUTES, live_marble.handle),
     **dict.fromkeys(return_event.ROUTES, return_event.handle),
     **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),
     **dict.fromkeys(appearance.ROUTES, appearance.handle),
@@ -218,6 +234,7 @@ LOCAL_MODE_HANDLERS = {
 }
 
 LOCAL_MODE_READS = {
+    *heavenhold_shops.READS,
     profile_card.SUMMARY,
     profile_stickers.OPEN,
     *achievements.ROUTES,
