@@ -73,7 +73,8 @@ The web dashboard uses [web_panel](../guardian_tales/web_panel/) for game modes,
 [inventory_panel](../guardian_tales/inventory_panel/) for the inventory editor
 and [panel_common](../guardian_tales/panel_common/) for shared HTML, HTTP
 handling and artwork. Packaged account templates and scripts live in
-[templates/](../guardian_tales/templates/).
+[templates/](../guardian_tales/templates/)..\.venv\Scripts\python.exe -m guardian_tales serve --data-dir .\local\state --cert-dir .\local\client-tls --reference-dir .\local\client-data\reference
+
 
 ## Account lifecycle
 
