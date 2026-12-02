@@ -3,13 +3,14 @@
 
 import json
 import unittest
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from guardian_tales.campaigns.campaign import STAGE_CLEARED, STAGE_OPENED
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
-from guardian_tales.settlement import legacy_basecamp, legacy_heavenhold
+from guardian_tales.settlement import legacy_basecamp, legacy_harvest, legacy_heavenhold
 from guardian_tales.settlement.legacy_heavenhold import ENTER, RESOURCE
 from tests.village.test_village_harvest import VillageFixture
 
@@ -19,9 +20,17 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
         super().setUp()
         catalog = {
             "heavenholddeploydata": [
-                {"Id": 100001, "Level": 1, "BuildingType": "Inn"},
+                {
+                    "Id": 100001,
+                    "Level": 1,
+                    "BuildingType": "Inn",
+                    "RewardAmount": 5760,
+                    "FactorType": "All",
+                    "FactorValue": 30,
+                },
                 {"Id": 910001, "Level": 1, "BuildingType": "LandmarkSpot"},
                 {"Id": 200200, "DeployType": "Portal"},
+                {"Id": 300001, "RewardId": 70001, "RewardAmount": 120, "RewardProduction": 0.01},
             ],
             "heavenholdspot": [
                 {"Id": 39, "SpecId": 910001, "X": 17, "Y": 28},
@@ -31,6 +40,19 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
                 {"Id": 6, "Type": "StageClear", "Value": {"Default": 110010014}},
                 {"Id": 96, "Type": "StageOpen", "Value": {"Default": 100190001}},
             ],
+            "constants": {"NumSlideMaxCount": 50},
+            "heavenholddata": {
+                "Constants": {
+                    "CircuitTime": 60,
+                    "SPBonus": 0.005,
+                    "MaxSPGeneration": 8,
+                    "InnHeroMaxCount": [9],
+                    "SuperSoulPointMaxCountV2": [1],
+                    "SuperSoulPointScale": 3,
+                    "ResourceRewardTime": 600,
+                    "DefaultMaxSP": 0,
+                }
+            },
         }
         source = ""
         for key, value in catalog.items():
@@ -140,3 +162,33 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
             self.assertEqual(
                 self.call({"Count": 1, "ItemId": 99}, legacy_basecamp.TICKET, 81)["AddedItems"], []
             )
+
+    def test_inn_and_gold_production_harvest_then_ticket_without_advancing_clock(self):
+        self.save_stage(110010014, STAGE_CLEARED)
+        p = self.store.account.profile()
+        p["User"]["ItemStackables"].append(
+            {"Id": 99, "ItemId": 110301, "Amount": 2, "Locked": False}
+        )
+        p["User"]["ItemIdCounter"] = 99
+        self.save_profile(p)
+        state = self.call(None, ENTER, 75)[RESOURCE]
+        state["DeployData"].append({"Id": 140, "SpecId": 300001, "WorkType": 0, "EndTime": 0})
+        stamp = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        state["LastHarvestTime"] = {"SoulPoint": stamp, "Building": stamp}
+        with self.db:
+            legacy_heavenhold.write(self.db, state)
+        first = self.call(None, legacy_harvest.ALL, 87)
+        self.assertEqual(
+            first["AddedItems"],
+            [{"Id": 0, "ItemId": 70012, "Amount": 2424}, {"Id": 0, "ItemId": 70001, "Amount": 36}],
+        )
+        self.assertEqual(self.call(None, legacy_harvest.ALL, 88)["AddedItems"], [])
+        before = list(self.db.iterdump())
+        with self.assertRaises(PacketError):
+            self.call({"count": 1, "clientFinalSoulPointGen": 203}, legacy_harvest.TICKET, 89)
+        self.assertEqual(list(self.db.iterdump()), before)
+        order = {"count": 1, "clientFinalSoulPointGen": 202}
+        result = self.call(order, legacy_harvest.TICKET, 90)
+        self.assertEqual(result["AddedItems"], first["AddedItems"])
+        self.assertEqual(result[RESOURCE]["LastHarvestTime"], first[RESOURCE]["LastHarvestTime"])
+        self.assertEqual(self.call(order, legacy_harvest.TICKET, 90)["AddedItems"], [])

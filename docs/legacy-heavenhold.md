@@ -24,3 +24,11 @@ harvest time, up to 24 hours. Tickets use an owned inventory instance and
 leave the normal collection clock intact. At the Guardian cap, excess points
 convert to gold. Signed tests and a copied imported save exercised both
 collection paths and verified that repeated requests do not pay twice.
+
+Collect All uses the separate Soul Point and facility clocks. Inn production
+depends on its level and the least developed of the three facility categories.
+Gold buildings use the production rates and storage limits in their specs.
+The hourly Inn ticket compares the client's per-slot preview with the server's
+calculation before spending an owned ticket. It pays one hour per ticket and
+preserves both ordinary harvest clocks. The Soul Point cap comes from the
+saved asset balance and installed base capacity.
