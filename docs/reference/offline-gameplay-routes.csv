@@ -111,7 +111,7 @@
 /coop-expedition/pass/claim-mission-all,coop-expedition,Open,Co-op stages and rewards,local-gameplay-candidate,SendCoopExpeditionPassClaimMissionAll,,,
 /coop-expedition/pass/claim-one,coop-expedition,Open,Co-op stages and rewards,local-gameplay-candidate,SendCoopExpeditionPassClaimOne,,,
 /coop-expedition/pass/skip-level,coop-expedition,Open,Co-op stages and rewards,local-gameplay-candidate,SendCoopExpeditionPassSkipLevel,,,
-/coop-expedition/rechallenge,coop-expedition,Open,Co-op stages and rewards,local-gameplay-candidate,SendCoopExpeditionRechallenge,<ResumeRoutine>d__68.MoveNext,,
+/coop-expedition/rechallenge,coop-expedition,Solo practice only,Co-op stages and rewards,local-gameplay-candidate,SendCoopExpeditionRechallenge,<ResumeRoutine>d__68.MoveNext,,
 /coop-expedition/request-matching,coop-expedition,Open,Co-op rooms and matching,guild-or-multiplayer,SendCoopExpeditionRequestMatching,<CreateRoom>d__10.MoveNext | <ResumeRoutine>d__68.MoveNext | Oak.CoopExpeditionWorldMapMenuUI.OnClickRandomEnter | Oak.UI.CoopExpeditionEnterStagePopup.RequestMatching,,
 /coop-expedition/save-troll,coop-expedition,Open,Co-op rooms and matching,guild-or-multiplayer,SendCoopExpeditionSaveTroll,Oak.CoopGameMode.OnCoopTrollingDetected,,
 /coop-expedition/select-character,coop-expedition,Added and tested,Co-op stages and rewards,local-gameplay-candidate,SendCoopExpeditionSelectCharacter,Oak.UI.CoopExpeditionSelectPresetPopup.OnPresetSelected,,
