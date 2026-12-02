@@ -17,6 +17,7 @@ from guardian_tales.rewards import (
     live_bingo,
     live_gacha,
     live_marble,
+    live_points,
     live_roulette,
     return_event,
 )
@@ -244,6 +245,12 @@ class EventClaims(unittest.TestCase):
                 "EventPeriod": [
                     {"Id": 22, "From": past, "To": later},
                     {"Id": 33, "From": past, "To": past, "RewardUntil": tomorrow},
+                    {
+                        "Id": 44,
+                        "From": past,
+                        "To": tomorrow,
+                        "RewardUntil": (self.now + timedelta(days=4)).isoformat(),
+                    },
                 ]
             },
             "s3returnevents": {
@@ -474,6 +481,35 @@ class EventClaims(unittest.TestCase):
         tables["items"].extend(
             [{"Id": 340011, "Type": "MyRoomMedia"}, {"Id": 300030, "Type": "StickerPack"}]
         )
+        tables["s3liveevents"] = {
+            "LiveEvents": [{"Id": 38, "SeasonId": 44}],
+            "LivePointRewards": [
+                {
+                    "EventId": 38,
+                    "Step": i,
+                    "Points": points,
+                    "RewardCash": coin,
+                    "Rewards": self.rewards,
+                }
+                for i, points, coin in ((1, 0, 0), (2, 30, 3), (3, 50, 5), (4, 80, 2))
+            ],
+            "Shops": [
+                {
+                    "EventId": 38,
+                    "ShopId": i,
+                    "Cash": price,
+                    "PurchasePeriod": period,
+                    "PurchaseForEventPeriod": during,
+                    "PurchaseLimitCount": limit,
+                    "Rewards": self.rewards,
+                }
+                for i, price, period, during, limit in (
+                    (1, 2, "Daily", True, 2),
+                    (2, 1, "None", False, 3),
+                    (3, 1, "None", False, 0),
+                )
+            ],
+        }
         source = []
         for key, value in tables.items():
             raw = json.dumps(value)
@@ -574,6 +610,80 @@ class EventClaims(unittest.TestCase):
         weights = live_roulette.prize_weights([p[1], p[2], p[3]])
         self.assertEqual(weights[2], 2)
         self.assertAlmostEqual(weights[0] / weights[1], 60 / 36)
+
+    def ordinary(self, points=60, cash=20):
+        profile = self.imported(0)
+        profile["UserEvent"]["LiveEvents"] = {
+            "38": {
+                "Id": 38,
+                "Points": points,
+                "Cash": cash,
+                "ClaimedRewardStep": 0,
+                "PurchaseCounter": {},
+            }
+        }
+        with self.db:
+            save_profile(self.account, profile)
+
+    def test_live_milestones_use_cumulative_points_and_only_pay_earned_steps(self):
+        self.ordinary()
+        event = {"EventId": 38}
+        with self.assertRaises(PacketError):
+            self.call(live_points.CLAIM, {**event, "Step": 3})
+        zero = self.call(live_points.CLAIM, {**event, "Step": 1})
+        self.assertEqual(zero["AddedItems"][0]["Amount"], 4)
+        all_earned = self.call(live_points.ALL, event)
+        seq = self.seq
+        state = all_earned["UserEvent"]["LiveEvents"]["38"]
+        self.assertEqual((state["Cash"], state["ClaimedRewardStep"], state["Points"]), (28, 3, 60))
+        self.assertEqual(len(all_earned["AddedItems"]), 2)
+        self.assertFalse(self.call(live_points.ALL, event)["AddedItems"])
+        self.assertEqual(
+            self.call(live_points.ALL, event, seq)["AddedItems"], all_earned["AddedItems"]
+        )
+        with self.assertRaises(PacketError):
+            self.call(live_points.CLAIM, {**event, "Step": 4})
+
+    def test_live_shop_periods_caps_rollover_and_grace_cash(self):
+        self.ordinary()
+        event = {"EventId": 38}
+        one = {**event, "BuyShopId": 1, "Count": 2}
+        first = self.call(live_points.BUY, one)
+        self.assertEqual(first["UserEvent"]["LiveEvents"]["38"]["Cash"], 16)
+        with self.assertRaises(PacketError):
+            self.call(live_points.BUY, one)
+        right_after_reset = (self.now + timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        next_day = live_points.handle(
+            self.account, live_points.BUY, one, "rollover", right_after_reset
+        )
+        self.assertEqual(next_day["UserEvent"]["LiveEvents"]["38"]["Cash"], 12)
+        grace = self.now + timedelta(days=2)
+        with self.assertRaises(ValueError):
+            live_points.handle(self.account, live_points.BUY, one, "grace-daily", grace)
+        shop = {**event, "BuyShopId": 2, "Count": 3}
+        bought = self.call(live_points.BUY, shop)
+        self.assertEqual(bought["AddedItems"][0]["Amount"], 12)
+        self.assertEqual(
+            self.call(live_points.BUY, shop, self.seq)["AddedItems"], bought["AddedItems"]
+        )
+        with self.assertRaises(PacketError):
+            self.call(live_points.BUY, shop)
+        unlimited = live_points.handle(
+            self.account,
+            live_points.BUY,
+            {**event, "BuyShopId": 3, "Count": 9},
+            "grace-unlimited",
+            grace,
+        )
+        self.assertEqual(unlimited["UserEvent"]["LiveEvents"]["38"]["Cash"], 0)
+        with self.assertRaises(PacketError):
+            self.call(live_points.BUY, {**event, "BuyShopId": 3, "Count": 1})
+        with self.assertRaises(ValueError):
+            live_points.handle(
+                self.account, live_points.ALL, event, "expired", self.now + timedelta(days=5)
+            )
 
     def test_roulette_free_spin_paid_batch_and_last_prize_persist_on_retry(self):
         profile = self.imported(0)

@@ -37,6 +37,7 @@ def catalog(path, stamp, size):
     marble = table("s3marbleevents")
     gacha = table("s3gachaevents")
     roulette = table("turntable")
+    live = table("s3liveevents")
     returning = table("s3returnevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
@@ -73,6 +74,10 @@ def catalog(path, stamp, size):
     for row in gacha.get("GiantGachaMachineDrawRewards", []):
         machines.setdefault((row["EventId"], row["MachineId"]), []).append(row)
     return {
+        "live_active": schedules(live, "LiveEvents", False),
+        "live_claims": schedules(live, "LiveEvents", True),
+        "live_steps": event_rows(live.get("LivePointRewards", []), "Step"),
+        "live_shops": event_rows(live.get("Shops", []), "ShopId"),
         "roulette_events": schedules(roulette, "TurntableEvents", False),
         "roulette_prizes": event_rows(roulette.get("TurntableRewards", []), "Id"),
         "gacha_events": schedules(gacha, "GiantGachaMachineEvents", True),
@@ -179,7 +184,7 @@ def award(account, profile, data, rewards):
     for reward in rewards:
         item, amount = reward["ItemId"], reward["Amount"]
         spec = data["items"][item]
-        if spec["Type"] == "MyRoomMedia":
+        if spec["Type"] in {"MyRoomMedia", "PrincessAppearance"}:
             user = profile["User"]
             if not any(r["ItemId"] == item for r in user["ItemMiscs"]):
                 result.append(grant_reward(user, {}, dict(item_id=item, amount=1, storage="misc")))

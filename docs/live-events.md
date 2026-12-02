@@ -47,7 +47,7 @@ before selecting a season. The content itself remains external.
 
 | Family | Source table / collection | Base rows | Main additional work |
 |---|---|---:|---|
-| Point/story live events | `s3liveevents.LiveEvents` | 38 | Point rules, claims; stage support for story/rift variants |
+| Point/story live events | `s3liveevents.LiveEvents` | 38 | Individual/all point milestones and event-cash shops on saved records. Earning and battle support are separate |
 | Roadmap reward paths | `s3roadmapevents.RoadmapEvents` | 34 | Single, multi-node and remaining-point claims implemented. Uses points already earned on the saved path |
 | Bingo | `s3bingoevents.BingoEvents` | 23 | Board state, ordinary/fixed draws, coins, round transitions and rewards |
 | Giant gachapon | `s3gachaevents.GiantGachaMachineEvents` | 18 | Weighted machine draws, empty-capsule earnings and limited-stock shop purchases on saved events |
@@ -104,6 +104,28 @@ and its point cost before delivering the rewards. The remaining-point exchange
 uses the stock ratio of 200 gold per 10 points. Retries reuse their original
 reward result, including random draws. Earning new Roadmap points from ordinary
 stage activity is a separate integration.
+
+### Ordinary live-event points and exchange shops
+
+These are the point tracks attached to story and chapter releases. The server
+can claim the next earned tier or all earned tiers. Claiming preserves the
+player's cumulative points. The shipped event rewards can include equipment,
+materials, cosmetics or an event-exclusive hero. If the account already owns
+the hero, it keeps its existing character and receives the other tier items.
+
+The exchange shop spends the event's saved cash. It enforces lifetime stock,
+daily stock with its reset time, and each offer's event-only flag. Permanent
+offers can remain available during that event's reward grace period.
+Story stages, rift access, earning from missions and historical selection
+are separate from these three reward APIs.
+
+Host tests used existing account data cloned to memory and temporary event
+progress. They redeemed 780 milestone tiers and all 56 offers across the
+13 dated Global events with matching point definitions, including the three
+stock event-exclusive heroes on test rosters where those heroes were absent.
+Signed packet regressions cover cumulative points, spending, daily rollover,
+grace periods, stock limits and retries. The last matching claim period ended
+on March 24, 2026. The imported save has no ordinary live-event record.
 
 ### Lucky Roulette
 
@@ -205,9 +227,8 @@ changes have not been verified through an eligible APK session.
    to event conditions. Reward claims need explicit asset/item mappings and
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward
    mock can be a separate explicit policy when requested.
-4. **Minigames.** Quiz and juice each need their own
-   draw/turn/result state, timers, validation and rewards. Client assets and an
-   entry response do not supply these server rules.
+4. **Minigames.** Roulette and Slime Juice use their preserved catalogs, state
+   and reward calendars. Speed Quiz still needs its own board and answer state.
 5. **Web and combat content.** Preserve or replace the web component separately;
    story/rift/combat events also depend on the unfinished stage engine.
 
@@ -239,6 +260,18 @@ draws during the preserved calendar. The Global edition used milestones at
 10, 20, 40, 60, 90, and 120 summons. A claim settles every newly reached
 milestone together and retries preserve the result without awarding it again.
 Regular draws leave the counter alone. The Global event ended April 14, 2026.
+
+## Slime Juice
+
+The client sends each game's revenue and newly served customers at the end of
+the run. The server checks its grade's per-run limit and customer pool before
+recording both. Upgrades require the catalog's revenue and follower thresholds.
+Coin and follower claims pay every newly earned step. Games and upgrades close
+when the event ends. Earned rewards can still be claimed during the reward week.
+
+Both preserved Global editions reached grade five and claimed all 21 coin
+milestones and seven follower milestones in simulations using a copy of the
+import. The latest Global reward window ended July 14, 2026. [Published event rules](https://guardiantales.com/news/4732?lang=en)
 
 ## Seasonal Achievements and the Co-op Expedition pass
 
