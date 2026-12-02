@@ -40,6 +40,7 @@ def catalog(path, stamp, size):
     live = table("s3liveevents")
     returning = table("s3returnevents")
     quiz = table("quizevents")
+    web = table("webevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
     def schedules(data, key, reward_period):
@@ -71,6 +72,14 @@ def catalog(path, stamp, size):
             events.setdefault(row["EventId"], {})[row[index]] = row
         return events
 
+    def web_rows(section, index):
+        # Both Yutnori tables spell the item identifier "itemid" on disk.
+        rows = web.get(section, [])
+        for row in rows:
+            for reward in row["Rewards"]:
+                reward["ItemId"] = reward.pop("itemid")
+        return event_rows(rows, index)
+
     machines = {}
     for row in gacha.get("GiantGachaMachineDrawRewards", []):
         machines.setdefault((row["EventId"], row["MachineId"]), []).append(row)
@@ -80,6 +89,10 @@ def catalog(path, stamp, size):
     for rows in quiz_rewards.values():
         rows.sort(key=lambda r: r["Step"])
     return {
+        "web_active": schedules(web, "WebEvents", False),
+        "web_claims": schedules(web, "WebEvents", True),
+        "web_steps": web_rows("PointRewards", "Step"),
+        "web_shops": web_rows("Shops", "ShopId"),
         "quiz_play": schedules(quiz, "QuizEvents", False),
         "quiz_claim": schedules(quiz, "QuizEvents", True),
         "quiz_questions": {r["Id"]: r for r in quiz.get("QuizEventSets", [])},

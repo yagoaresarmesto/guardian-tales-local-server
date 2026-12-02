@@ -16,11 +16,11 @@ FIELDS = {CLAIM: {"Step"}, ALL: set(), BUY: {"BuyShopId", "Count"}}
 ROUTES = tuple(FIELDS)
 
 
-def buy(state, body, data, now):
+def buy(state, body, shops, now, active_until):
     key, quantity = body["BuyShopId"], body["Count"]
     event = state["Id"]
-    spec = data["live_shops"].get(event, {}).get(key)
-    if not spec or (spec["PurchaseForEventPeriod"] and now > data["live_active"][event][1]):
+    spec = shops.get(event, {}).get(key)
+    if not spec or (spec.get("PurchaseForEventPeriod") and now > active_until):
         raise ValueError("This item is outside its event shop window")
     price = spec["Cash"] * quantity
     if price > state["Cash"]:
@@ -61,12 +61,11 @@ def buy(state, body, data, now):
     return [{**r, "Amount": r["Amount"] * quantity} for r in spec["Rewards"]]
 
 
-def milestones(state, body, route, data):
-    rows = data["live_steps"].get(state["Id"])
+def milestones(state, body, rows):
     previous = state.get("ClaimedRewardStep")
     if not rows or not integer(previous, max(rows)) or not integer(state.get("Points")):
         raise ValueError("Invalid or missing event milestone progress")
-    if route == CLAIM:
+    if "Step" in body:
         target = body["Step"]
         if target not in rows or target > previous + 1 or rows[target]["Points"] > state["Points"]:
             raise ValueError("Claim the next earned event milestone")
@@ -74,7 +73,7 @@ def milestones(state, body, route, data):
         target = max((i for i, r in rows.items() if r["Points"] <= state["Points"]), default=0)
     selections = [rows[i] for i in range(previous + 1, target + 1)]
     if selections:
-        cash = state["Cash"] + sum(r["RewardCash"] for r in selections)
+        cash = state["Cash"] + sum(r.get("RewardCash", 0) for r in selections)
         if not integer(cash):
             raise ValueError("Event cash balance overflow")
         state.update(ClaimedRewardStep=target, Cash=cash)
@@ -109,11 +108,11 @@ def grant_event_rewards(account, profile, data, rewards):
 
 
 def action(account, profile, route, body, args):
-    data, now = args
+    data, now, family, collection = args
     event = body["EventId"]
-    window = data["live_claims"].get(event)
+    window = data[family + "_claims"].get(event)
     events, user = profile["UserEvent"], profile["User"]
-    state = events.get("LiveEvents", {}).get(str(event))
+    state = events.get(collection, {}).get(str(event))
     if (
         not window
         or not window[0] <= now <= window[1]
@@ -125,29 +124,41 @@ def action(account, profile, route, body, args):
     ):
         raise ValueError("An eligible live-event record is required")
     old_step = state.get("ClaimedRewardStep")
-    rewards = buy(state, body, data, now) if route == BUY else milestones(state, body, route, data)
+    if "BuyShopId" in body:
+        rewards = buy(state, body, data[family + "_shops"], now, data[family + "_active"][event][1])
+    else:
+        rewards = milestones(state, body, data[family + "_steps"].get(event))
     result = grant_event_rewards(account, profile, data, rewards)
-    if route == BUY or old_step != state.get("ClaimedRewardStep"):
+    if "BuyShopId" in body or old_step != state.get("ClaimedRewardStep"):
         events["Cas"] += 1
         save_profile(account, profile)
     return result
 
 
-def handle(account, route, body, operation_id, now=None):
+def handle_points(account, route, body, operation_id, fields, family, collection, now=None):
     if (
         account.needs_prologue()
-        or route not in FIELDS
+        or route not in fields
         or not isinstance(body, dict)
-        or set(body) != FIELDS[route] | {"EventId"}
+        or set(body) != fields[route] | {"EventId"}
         or not all(integer(v, minimum=1) for v in body.values())
     ):
-        raise ValueError("Invalid ordinary live-event request")
+        raise ValueError("Invalid event point or shop request")
     data = definitions(account)
     if not data:
         raise ValueError("Live-event actions require the matching static data")
     result = transact(
-        account, route, body, operation_id, action, (data, now or datetime.now(timezone.utc))
+        account,
+        route,
+        body,
+        operation_id,
+        action,
+        (data, now or datetime.now(timezone.utc), family, collection),
     )
     if result.get("UserStickerPacks") is True:
         result["UserStickerPacks"] = account.profile()["UserStickerPacks"]
     return result
+
+
+def handle(account, route, body, operation_id, now=None):
+    return handle_points(account, route, body, operation_id, FIELDS, "live", "LiveEvents", now)
