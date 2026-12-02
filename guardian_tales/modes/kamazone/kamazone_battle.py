@@ -143,6 +143,17 @@ def close_receipt(request):
     return [request["NodeId"], request.get("LootArtifactId"), request.get("DiscardArtifactIndex")]
 
 
+def has_close_receipt(value, node_id):
+    receipt = value["last_loot_close"]
+    # Infinity reuses node IDs. An open encounter takes precedence over a
+    # receipt for the same node from a previous floor.
+    return (
+        receipt is not None
+        and node_id == receipt[0]
+        and not (value["stage_started"] and node_id == value["current_node_id"])
+    )
+
+
 def has_choices(node):
     return any(node.get(key) for key in ("LootArtifacts", "LootCurses", "ChoiceEffectResults"))
 
@@ -175,11 +186,7 @@ def settle_victory(value, node, request, source, references):
 def apply(value, route, request, nodes, pools, source, references):
     """Apply a result or close and report whether this request settled a new victory."""
     ident = request["NodeId"]
-    if (
-        route == CLOSE
-        and value["last_loot_close"] is not None
-        and ident == value["last_loot_close"][0]
-    ):
+    if route == CLOSE and has_close_receipt(value, ident):
         if close_receipt(request) != value["last_loot_close"]:
             raise ValueError("Kama-ZONE battle reward was already confirmed")
         return False
@@ -271,7 +278,11 @@ def response(route, request, value):
         return {"ArtifactEffectResults": []}
     if route == CLOSE:
         reply = {"ChoiceEffectResults": [], "AddedItems": []}
-        if close_receipt(request) == value["last_loot_close"] and value["last_battle_silver"]:
+        if (
+            has_close_receipt(value, request["NodeId"])
+            and close_receipt(request) == value["last_loot_close"]
+            and value["last_battle_silver"]
+        ):
             reply["AddedSilverCoin"] = value["last_battle_silver"]
         return reply
     return {}

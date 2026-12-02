@@ -345,6 +345,8 @@ cleared. A boss confirmation also moves the party to the next regular floor's
 starting node in the same write. The transition retains HP, formation, run
 artifacts, curses, coins and event story progress. The new map uses its own
 connections and encounter rolls. The first floor keeps its original seed sequence.
+Infinity floors reuse the same node IDs. Each new encounter settles its own loot
+and silver, including victories already pending when the backend was updated.
 
 ### Silver and curses
 

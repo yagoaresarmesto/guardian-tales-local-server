@@ -191,6 +191,49 @@ class KamazoneLootTests(unittest.TestCase):
             self.assertEqual(self.call(battle.CLOSE, dict(NodeId=120)), user)
             self.assertEqual(self.packet["AddedSilverCoin"], 30)
 
+    def test_infinity_boss_can_settle_again_when_the_next_floor_reuses_its_id(self):
+        fixture = self.owner.fixture
+        mode = fixture.tables["kamazonland2"]
+        for season in mode["Seasons"]:
+            season["Floors"] = [1, 2, 2]
+        mode["FloorPresets"] = [row for row in mode["FloorPresets"] if row["Id"] not in (210, 211)]
+        next(row for row in mode["FloorPresets"] if row["Id"] == 200)["NextNodeIds"] = [220]
+        next(row for row in mode["FloorPresets"] if row["Id"] == 220)["Step"] = 1
+        fixture.write_source()
+        self.owner.owner.command("select", "--season-id", "43")
+        self.call(run.CHALLENGE, {"Difficulty": 3})
+        self.call(run.SELECT, {"CharacterIds": self.owner.characters})
+
+        for node in (110, 120, 220):
+            self.fight(node)
+            self.call(battle.CLOSE, {"NodeId": node}, 800 + node)
+        self.assertEqual(self.call(run.INFINITY, None)["Progress"]["Floor"], 3)
+
+        for floor in (3, 4):
+            boss = self.fight(220)
+            self.assertIn(12, boss["LootArtifacts"][0])
+            pending = self.reopen()
+            before = self.path.read_bytes()
+            previous_close = (
+                {"NodeId": 220} if floor == 3 else {"NodeId": 220, "LootArtifactId": 12}
+            )
+            previous_sequence = 1020 if floor == 3 else 9003
+            self.assertEqual(self.call(battle.CLOSE, previous_close, previous_sequence), pending)
+            self.assertNotIn("AddedSilverCoin", self.packet)
+            self.assertEqual(self.path.read_bytes(), before)
+
+            loot = {"NodeId": 220, "LootArtifactId": 12}
+            settled = self.call(battle.CLOSE, loot, 9000 + floor)
+            self.assertEqual(settled["Progress"]["Floor"], floor + 1)
+            self.assertEqual([row["Id"] for row in settled["Artifacts"]], [12] * (floor - 2))
+            self.assertEqual(
+                (self.packet["AddedSilverCoin"], settled["SilverCoin"]),
+                (30, pending["SilverCoin"] + 30),
+            )
+            self.assertEqual(settled["Hps"], pending["Hps"])
+            self.assertEqual(self.call(battle.CLOSE, loot), settled)
+            self.assertEqual(self.reopen(), settled)
+
     def test_selected_bounty_level_adds_the_matching_tier_bonus_once(self):
         self.owner.owner.save({"23": 2})
         self.fight(111)
