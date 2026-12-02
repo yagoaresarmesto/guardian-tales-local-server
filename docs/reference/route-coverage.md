@@ -22,6 +22,13 @@ for registered calls, and `unsupported_api` counts attempts rejected before disp
 These counters accumulate across backend revisions and contain no timestamps or bodies.
 The four platform HTTPS routes appear separately.
 
+After automated verification, update the corresponding exact paths in the
+route sheet with `python -m scripts.update_route_sheet --tested /family/path`.
+Use `--deployed` after the verified local restart. The command keeps each
+route's original work package and rejects any unregistered path.
+Use `--needs-data` for a tested handler that still needs a missing catalog
+or other required data to work on the installed build.
+
 `--remaining` lists individual missing paths under three headings. Local gameplay candidates
 include battles, progression, inventories and event actions. Guild or multiplayer includes
 social and room calls, some of which can also serve solo practice. Platform or service
