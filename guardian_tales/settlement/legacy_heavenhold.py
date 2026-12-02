@@ -53,7 +53,8 @@ def available(account):
 
 
 def initial(account, now):
-    spots, inn_spot, inn, *_ = catalog(account.references.read_bytes("static_data_get.bin"))
+    data = account.references.read_bytes("static_data_get.bin")
+    spots, inn_spot, inn, *_ = catalog(data)
     start = now.isoformat()
     tomorrow = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return {
@@ -66,7 +67,7 @@ def initial(account, now):
             }
             for s in spots
         ],
-        "Visitors": [],
+        "Visitors": initial_visitors(data, account.profile()["UserProgress"], now),
         "Parties": [],
         "WorkerUsingCount": 0,
         "LastGenerateTime": start,
@@ -76,6 +77,24 @@ def initial(account, now):
         "PurchasedShopItemCount": {},
         "SaleProductIds": [],
     }
+
+
+def initial_visitors(data, progress, now):
+    tables = source_tables(data)
+    if "followers" not in tables or "heavenholddata" not in tables:
+        return []
+    owned = set(progress.get("Followers", []))
+    eligible = [
+        row["Id"]
+        for row in json.loads(tables["followers"][1])["Followers"]
+        if row.get("HeavenholdVisitRegard") and row["Id"] in owned
+    ]
+    rules = json.loads(tables["heavenholddata"][1])["Constants"]
+    first_visit = int(now.timestamp()) + rules["VisitFollowerInterval"]
+    return [
+        {"Id": ident, "NextVisitTime": first_visit, "NextSuperSoulPoint": False}
+        for ident in eligible[: rules["VisitFollowerMaxCount"]]
+    ]
 
 
 def current(account):

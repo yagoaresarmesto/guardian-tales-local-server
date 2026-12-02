@@ -8,9 +8,9 @@ legacy client's `/heavenhold/enter` request.
 On the first visit, the local backend seeds the 72 original deployment spots,
 the level-one inn at its native grid location, and the original sealed portals.
 It writes the legacy response once, so reopening keeps both the placements
-and their original clocks. The constructed initial state also has empty
-visit, shop, and party records until those systems supply them. If an import
-includes a captured legacy entry response, it serves as the initial state.
+and their original clocks. The initial local visitor schedule uses up to four
+eligible owned followers. Shop stock and assigned parties start empty. If an
+import includes a captured legacy entry response, it serves as the initial state.
 
 Signed tests exercise the earlier story gate, the switch to modern Heavenhold,
 cache fields and reconnects. A temporary copy of the imported Global account
@@ -32,3 +32,9 @@ The hourly Inn ticket compares the client's per-slot preview with the server's
 calculation before spending an owned ticket. It pays one hour per ticket and
 preserves both ordinary harvest clocks. The Soul Point cap comes from the
 saved asset balance and installed base capacity.
+
+Collecting a visitor uses the average of the three facility scores and the
+installed visitor multiplier. The super-visitor flag applies its separate
+multiplier. The local scheduler uses the published visit interval and the
+super-visitor probability. Collection retains the visitor list and updates
+only the selected visitors' clocks.

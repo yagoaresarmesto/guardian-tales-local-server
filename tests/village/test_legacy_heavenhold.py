@@ -41,6 +41,13 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
                 {"Id": 96, "Type": "StageOpen", "Value": {"Default": 100190001}},
             ],
             "constants": {"NumSlideMaxCount": 50},
+            "followers": {
+                "Followers": [
+                    {"Id": 1, "HeavenholdVisitRegard": False},
+                    {"Id": 2, "HeavenholdVisitRegard": True},
+                    {"Id": 3, "HeavenholdVisitRegard": True},
+                ]
+            },
             "heavenholddata": {
                 "Constants": {
                     "CircuitTime": 60,
@@ -51,6 +58,10 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
                     "SuperSoulPointScale": 3,
                     "ResourceRewardTime": 600,
                     "DefaultMaxSP": 0,
+                    "VisitFollowerMaxCount": 4,
+                    "VisitFollowerInterval": 50400,
+                    "VisitFollowerSPAdjustment": 140,
+                    "SuperSoulPointProbability": 0.1,
                 }
             },
         }
@@ -192,3 +203,27 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
         self.assertEqual(result["AddedItems"], first["AddedItems"])
         self.assertEqual(result[RESOURCE]["LastHarvestTime"], first[RESOURCE]["LastHarvestTime"])
         self.assertEqual(self.call(order, legacy_harvest.TICKET, 90)["AddedItems"], [])
+
+    def test_owned_visitor_is_seeded_and_collection_advances_the_visit_clock(self):
+        self.save_stage(110010014, STAGE_CLEARED)
+        p = self.store.account.profile()
+        p["UserProgress"]["Followers"] = [1, 2]
+        self.save_profile(p)
+        state = self.call(None, ENTER, 75)[RESOURCE]
+        self.assertEqual([row["Id"] for row in state["Visitors"]], [2])
+        request = {"VisitorIds": [2]}
+        with self.assertRaises(PacketError):
+            self.call(request, legacy_harvest.VISITOR, 80)
+        now = int(datetime.now(timezone.utc).timestamp())
+        state["Visitors"][0].update(NextSuperSoulPoint=True, NextVisitTime=now - 100)
+        with self.db:
+            legacy_heavenhold.write(self.db, state)
+        with patch.object(legacy_harvest.random, "random", return_value=0.5):
+            result = self.call(request, legacy_harvest.VISITOR, 81)
+        self.assertEqual(result["AddedItems"], [{"Id": 0, "ItemId": 70012, "Amount": 12600}])
+        scheduled = result[RESOURCE]["Visitors"][0]
+        self.assertGreaterEqual(scheduled["NextVisitTime"], now + 50400)
+        self.assertFalse(scheduled["NextSuperSoulPoint"])
+        self.assertEqual(self.call(request, legacy_harvest.VISITOR, 81)["AddedItems"], [])
+        with self.assertRaises(PacketError):
+            self.call(request, legacy_harvest.VISITOR, 82)
