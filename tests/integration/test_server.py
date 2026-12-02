@@ -18,7 +18,7 @@ from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 from guardian_tales.content.reference import default_cert_dir
-from guardian_tales.runtime.bootstrap import read_json_body
+from guardian_tales.runtime.bootstrap import BootstrapSession, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import (
     Packet,
@@ -131,6 +131,40 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(echoed, 10000 + i)
             self.assertLess(abs(stamp - int(time.time() * 1000)), 5000)
         self.assertEqual(self.server.status()["counters"]["pongs_sent"], 3)
+        await self.finish(writer)
+
+    async def test_queued_push_follows_response_and_uses_its_own_frame_counter(self):
+        reader, writer = await self.connect()
+        seed = struct.unpack("<I", await reader.readexactly(4))[0]
+        original = BootstrapSession._handle
+
+        def with_push(session, request):
+            response = original(session, request)
+            if request["api"] == "/auth/unpause":
+                session.pending_pushes.append(
+                    Packet(2, b'{"RoomId":1}', body_type=1, api="/push/cooproom")
+                )
+            return response
+
+        sign_in = b'{"AuthKind":0,"AccessToken":"local-test","Reconnect":false}'
+        with patch.object(BootstrapSession, "_handle", with_push):
+            writer.write(
+                encode_wire(
+                    Packet(0, sign_in, body_type=1, sequence_id=1, api="/auth/sign-in"), seed
+                )
+                + encode_wire(Packet(0, sequence_id=2, api="/auth/unpause"), seed + 1)
+                + encode_wire(Packet(3, struct.pack("<q", 100), body_type=2), seed + 2)
+            )
+            await writer.drain()
+            signed, response, pushed, pong = [
+                await self.read_pong(reader, seed - i) for i in range(4)
+            ]
+        self.assertEqual((signed["sequence_id"], response["sequence_id"]), (1, 2))
+        self.assertEqual(pushed["api"], "/push/cooproom")
+        self.assertEqual(pushed["packet_type"], 2)
+        self.assertEqual(pushed["sequence_id"], 0)
+        self.assertEqual(read_json_body(pushed), {"RoomId": 1})
+        self.assertEqual(pong["packet_type"], 4)
         await self.finish(writer)
 
     async def test_rejected_registered_api_records_route_without_private_body(self):

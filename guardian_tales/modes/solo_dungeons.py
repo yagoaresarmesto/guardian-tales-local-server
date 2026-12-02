@@ -141,6 +141,7 @@ def transact(account, route, body, operation_id, apply, spec):
             "UserRecord",
             "UserMission",
             "UserAchievement",
+            "UserFriend",
             "GuildMember",
             "UserHeavenHoldFarm",
             "UserStickerPacks",

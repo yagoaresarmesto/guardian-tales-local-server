@@ -262,9 +262,10 @@ class LocalServer:
                     if re.fullmatch(r"/[a-z0-9/_-]{1,120}", request["api"]):
                         self.bump("unsupported_api:" + request["api"])
                     return
-                writer.write(encode_wire(response, outbound))
+                for packet in (response, *session.take_pushes()):
+                    writer.write(encode_wire(packet, outbound))
+                    outbound = (outbound - 1) & 0xFFFFFFFF
                 await writer.drain()
-                outbound = (outbound - 1) & 0xFFFFFFFF
         except asyncio.IncompleteReadError:
             pass
         except (PacketError, asyncio.TimeoutError, ConnectionError, ssl.SSLError):

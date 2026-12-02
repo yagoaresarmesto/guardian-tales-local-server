@@ -29,7 +29,7 @@
   },
   "rewards": {
     "description": "Missions, achievements, knowledge, passes, temporal events, stamina and attendance",
-    "modules": ["rewards.test_missions", "rewards.test_daily_compass", "rewards.test_beginner_batches", "rewards.test_challenges", "rewards.test_challenge_batches", "rewards.test_imported_challenges", "rewards.test_hero_knowledge", "rewards.test_equipment_book", "rewards.test_inbox", "rewards.test_one_act_play", "rewards.test_imported_hero_knowledge", "rewards.test_guardian_pass", "rewards.test_festival_pass", "rewards.test_festival_shop", "rewards.test_festival_redemption", "rewards.test_stamina_regen", "rewards.test_stamina_purchase", "rewards.test_imported_stamina_purchase", "rewards.test_attendance_mock", "rewards.test_live_events", "rewards.test_achievement_claims"]
+    "modules": ["rewards.test_missions", "rewards.test_daily_compass", "rewards.test_beginner_batches", "rewards.test_challenges", "rewards.test_challenge_batches", "rewards.test_imported_challenges", "rewards.test_hero_knowledge", "rewards.test_equipment_book", "rewards.test_inbox", "rewards.test_one_act_play", "rewards.test_imported_hero_knowledge", "rewards.test_guardian_pass", "rewards.test_festival_pass", "rewards.test_festival_shop", "rewards.test_festival_redemption", "rewards.test_stamina_regen", "rewards.test_stamina_purchase", "rewards.test_imported_stamina_purchase", "rewards.test_attendance_mock", "rewards.test_live_events", "rewards.test_achievement_claims", "rewards.test_slime_juice"]
   },
   "summons": {
     "description": "Wishlists, hero/weapon draws and imported summon state",

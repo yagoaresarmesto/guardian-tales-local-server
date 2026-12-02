@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 
 from guardian_tales.accounts import (
     appearance,
+    friend_preferences,
     my_room,
     profile_card,
     profile_stickers,
@@ -150,7 +151,9 @@ from guardian_tales.rewards import (
     live_event_rewards,
     live_gacha,
     live_marble,
+    live_points,
     live_roulette,
+    live_slime_juice,
     one_act_play,
     return_event,
 )
@@ -159,6 +162,7 @@ from guardian_tales.settlement import (
     heavenhold_shops,
     legacy_basecamp,
     legacy_buildings,
+    legacy_gift,
     legacy_harvest,
     legacy_heavenhold,
     pasture,
@@ -197,6 +201,7 @@ HERO_MUTATION_HANDLERS = {
 LOCAL_MODE_HANDLERS = {
     profile_card.SUMMARY: profile_card.summary,
     **dict.fromkeys(profile_stickers.ROUTES, profile_stickers.handle),
+    **dict.fromkeys(friend_preferences.ROUTES, friend_preferences.handle),
     **dict.fromkeys(visitor_gifts.ROUTES, visitor_gifts.handle),
     **dict.fromkeys(achievements.ROUTES, achievements.read),
     **dict.fromkeys(achievement_claims.ROUTES, achievement_claims.handle),
@@ -206,6 +211,7 @@ LOCAL_MODE_HANDLERS = {
     legacy_heavenhold.ENTER: legacy_heavenhold.enter,
     **dict.fromkeys(legacy_basecamp.ROUTES, legacy_basecamp.handle),
     **dict.fromkeys(legacy_buildings.ROUTES, legacy_buildings.handle),
+    legacy_gift.ROUTE: legacy_gift.receive,
     **dict.fromkeys(legacy_harvest.ROUTES, legacy_harvest.handle),
     **dict.fromkeys(heavenhold_shops.ROUTES, heavenhold_shops.handle),
     **dict.fromkeys(village_complaints.ROUTES, village_complaints.handle),
@@ -227,7 +233,9 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(live_bingo.ROUTES, live_bingo.handle),
     **dict.fromkeys(live_gacha.ROUTES, live_gacha.handle),
     **dict.fromkeys(live_marble.ROUTES, live_marble.handle),
+    **dict.fromkeys(live_points.ROUTES, live_points.handle),
     live_roulette.ROUTE: live_roulette.handle,
+    **dict.fromkeys(live_slime_juice.ROUTES, live_slime_juice.handle),
     **dict.fromkeys(return_event.ROUTES, return_event.handle),
     **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),
     **dict.fromkeys(appearance.ROUTES, appearance.handle),
@@ -465,6 +473,12 @@ class BootstrapSession:
         self.colosseum_opponents = ()
         self.classic_coop = classic_coop.Practice()
         self.andras_trial_selection = None
+        self.pending_pushes = []
+
+    def take_pushes(self):
+        queued = tuple(self.pending_pushes)
+        self.pending_pushes.clear()
+        return queued
 
     def handle(self, request):
         try:

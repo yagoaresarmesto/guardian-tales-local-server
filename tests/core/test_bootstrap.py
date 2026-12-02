@@ -9,6 +9,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.account import AccountStore
+from guardian_tales.accounts.friend_preferences import ALLOW, CHECKED
 from guardian_tales.lobby_ui.lobby import LOBBY_ROUTES, READ_RESPONSES
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import lz4_block, parse_packet
@@ -147,6 +148,35 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(value["UserProgress"]["StageStates"], {})
         self.assertEqual(value["UserProgress"]["Tutorials"], [])
         self.assertIsNone(value["GuildMember"])
+
+    def test_friend_preferences_save_the_user_toggle_and_last_checked_without_touching_gifts(self):
+        def call(route, body, sequence):
+            wire = encode_packet(
+                Packet(0, json.dumps(body).encode(), body_type=1, api=route, sequence_id=sequence)
+            )
+            return json.loads(self.session.handle(parse_packet(wire)).body)["UserFriend"]
+
+        with self.assertRaises(PacketError):
+            call(ALLOW, {"AllowRequest": True}, 30)
+        self.session.handle(
+            request({"AuthKind": 0, "AccessToken": "test-only", "Reconnect": False})
+        )
+        original = self.session.store.account.profile()["UserFriend"]
+        allowed = call(ALLOW, {"AllowRequest": True}, 31)
+        self.assertTrue(allowed["AllowRequest"])
+        self.assertEqual(call(ALLOW, {"AllowRequest": True}, 31), allowed)
+        checked = call(CHECKED, None, 32)
+        self.assertGreater(
+            datetime.fromisoformat(checked["LastChecked"]),
+            datetime.fromisoformat(original["LastChecked"]),
+        )
+        self.session = BootstrapSession(self.session.store)
+        self.session.handle(request({"AuthKind": 0, "AccessToken": "test-only", "Reconnect": True}))
+        self.assertEqual(self.session.store.account.profile()["UserFriend"], checked)
+        with self.assertRaises(PacketError):
+            call(ALLOW, {"AllowRequest": 0}, 33)
+        for field in ("Enabled", "GiftDate", "GiftCount", "NumFriends", "NumRequests"):
+            self.assertEqual(checked[field], original[field])
 
     def test_profile_reads_do_not_mutate_saved_state(self):
         first = self.session.store.account.profile()
