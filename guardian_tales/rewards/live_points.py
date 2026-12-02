@@ -81,24 +81,8 @@ def milestones(state, body, route, data):
     return [reward for r in selections for reward in r["Rewards"]]
 
 
-def action(account, profile, route, body, args):
-    data, now = args
-    event = body["EventId"]
-    window = data["live_claims"].get(event)
-    events, user = profile["UserEvent"], profile["User"]
-    state = events.get("LiveEvents", {}).get(str(event))
-    if (
-        not window
-        or not window[0] <= now <= window[1]
-        or not isinstance(state, dict)
-        or state.get("Id") != event
-        or not integer(state.get("Cash"))
-        or events.get("UserId") != user["Id"]
-        or not integer(events.get("Cas"), MAX_REVISION - 1)
-    ):
-        raise ValueError("An eligible live-event record is required")
-    old_step = state.get("ClaimedRewardStep")
-    rewards = buy(state, body, data, now) if route == BUY else milestones(state, body, route, data)
+def grant_event_rewards(account, profile, data, rewards):
+    user = profile["User"]
     result = {"User": True, "UserEvent": True, "AddedItems": [], "AddedCharacters": []}
     for r in rewards:
         if "CharacterId" in r:
@@ -117,11 +101,33 @@ def action(account, profile, route, body, args):
             result["AddedItems"].extend(award(account, profile, data, [r]))
             if data["items"][r["ItemId"]]["Type"] == "StickerPack":
                 result["UserStickerPacks"] = True
+    if result["AddedItems"] or result["AddedCharacters"]:
+        if not integer(user.get("Cas"), MAX_REVISION - 1):
+            raise ValueError("Invalid user revision for event rewards")
+        user["Cas"] += 1
+    return result
+
+
+def action(account, profile, route, body, args):
+    data, now = args
+    event = body["EventId"]
+    window = data["live_claims"].get(event)
+    events, user = profile["UserEvent"], profile["User"]
+    state = events.get("LiveEvents", {}).get(str(event))
+    if (
+        not window
+        or not window[0] <= now <= window[1]
+        or not isinstance(state, dict)
+        or state.get("Id") != event
+        or not integer(state.get("Cash"))
+        or events.get("UserId") != user["Id"]
+        or not integer(events.get("Cas"), MAX_REVISION - 1)
+    ):
+        raise ValueError("An eligible live-event record is required")
+    old_step = state.get("ClaimedRewardStep")
+    rewards = buy(state, body, data, now) if route == BUY else milestones(state, body, route, data)
+    result = grant_event_rewards(account, profile, data, rewards)
     if route == BUY or old_step != state.get("ClaimedRewardStep"):
-        if result["AddedItems"] or result["AddedCharacters"]:
-            if not integer(user.get("Cas"), MAX_REVISION - 1):
-                raise ValueError("Invalid user revision for event rewards")
-            user["Cas"] += 1
         events["Cas"] += 1
         save_profile(account, profile)
     return result

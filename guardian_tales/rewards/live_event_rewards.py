@@ -39,6 +39,7 @@ def catalog(path, stamp, size):
     roulette = table("turntable")
     live = table("s3liveevents")
     returning = table("s3returnevents")
+    quiz = table("quizevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
     def schedules(data, key, reward_period):
@@ -73,7 +74,17 @@ def catalog(path, stamp, size):
     machines = {}
     for row in gacha.get("GiantGachaMachineDrawRewards", []):
         machines.setdefault((row["EventId"], row["MachineId"]), []).append(row)
+    quiz_rewards = {}
+    for row in quiz.get("QuizEventRewards", []):
+        quiz_rewards.setdefault((row["EventId"], row["RewardsType"]), []).append(row)
+    for rows in quiz_rewards.values():
+        rows.sort(key=lambda r: r["Step"])
     return {
+        "quiz_play": schedules(quiz, "QuizEvents", False),
+        "quiz_claim": schedules(quiz, "QuizEvents", True),
+        "quiz_questions": {r["Id"]: r for r in quiz.get("QuizEventSets", [])},
+        "quiz_rewards": quiz_rewards,
+        "play_limits": {r["Id"]: r["PlayLimit"] for r in table("counter").get("PlayCounter", [])},
         "live_active": schedules(live, "LiveEvents", False),
         "live_claims": schedules(live, "LiveEvents", True),
         "live_steps": event_rows(live.get("LivePointRewards", []), "Step"),
