@@ -6,6 +6,7 @@ import json
 import sqlite3
 import unittest
 
+from guardian_tales.accounts.profile_card import SUMMARY
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
@@ -84,6 +85,21 @@ class ProfileCardTests(unittest.TestCase):
         ):
             with self.subTest(body=body):
                 self.assert_rejected_without_writes(body)
+
+    def test_summary_offers_own_guild_row_without_writing(self):
+        profile = self.install_import()
+        profile["UserRecord"]["ArenaTrophy"] = 1930
+        profile["UserRecord"]["ArenaRank"] = 12
+        self.save(profile)
+        ident = profile["User"]["Id"]
+        self.assert_rejected_without_writes({"UserId": ident}, SUMMARY)
+        self.login()
+        changes = self.db.total_changes
+        summary = self.call({"UserId": ident}, SUMMARY)["UserSummary"]
+        self.assertEqual(summary["User"]["Id"], ident)
+        self.assertEqual((summary["Trophy"], summary["Rank"]), (1930, 12))
+        self.assertEqual(self.db.total_changes, changes)
+        self.assert_rejected_without_writes({"UserId": ident + 1}, SUMMARY)
 
     def test_fresh_account_read_has_native_payloads_without_any_saved_changes(self):
         self.login()

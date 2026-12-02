@@ -1,5 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Read the single local user's profile card without changing saved state."""
+"""Read the single local user's profile card and guild-member summary."""
+
+from guardian_tales.modes.guild.guild_menu import SCARECROW_INDIVIDUAL, own_guild
+from guardian_tales.modes.guild.guild_menu import read as guild_read
+
+from .profile_stickers import owned_packs
+from .profile_stickers import saved as saved_stickers
+
+SUMMARY = "/user/get-user-summary"
 
 
 def _number(value, label, nullable=False):
@@ -10,7 +18,7 @@ def _number(value, label, nullable=False):
     return value
 
 
-def read(account, request):
+def own_profile(account, request):
     if (
         not isinstance(request, dict)
         or set(request) != {"UserId"}
@@ -26,10 +34,38 @@ def read(account, request):
         raise ValueError("Only the saved local user's profile card is available")
     if not isinstance(record, dict) or not isinstance(progress, dict):
         raise ValueError("Invalid saved profile-card records")
+    return profile
+
+
+def summary(account, route, request, operation_id=None):
+    profile = own_profile(account, request)
+    record = profile["UserRecord"]
+    guild_view = own_guild(account, None)
+    guild = guild_view["Guild"] or {}
+    scarecrows = []
+    if guild:
+        scores = guild_read(account, SCARECROW_INDIVIDUAL, None)["MyScore"]
+        scarecrows = [score or 0 for score in scores]
+    return {
+        "UserSummary": {
+            "User": profile["User"],
+            "Trophy": _number(record.get("ArenaTrophy", 0), "ArenaTrophy", nullable=True),
+            "Rank": _number(record.get("ArenaRank"), "ArenaRank", nullable=True),
+            "GuildName": guild.get("Name"),
+            "GuildEmblem": guild.get("Emblem"),
+            "Scarecrow": scarecrows,
+        }
+    }
+
+
+def read(account, request):
+    profile = own_profile(account, request)
+    user, record, progress = (profile[k] for k in ("User", "UserRecord", "UserProgress"))
     misc = record.get("Misc", {})
     tower = progress.get("TowerInfinity", {})
     if not isinstance(misc, dict) or not isinstance(tower, dict):
         raise ValueError("Invalid saved profile-card records")
+    board, stickers = saved_stickers(account.db)
     card = {
         "User": user,
         # The own-profile native callback replaces these with the current
@@ -37,10 +73,8 @@ def read(account, request):
         "Avatar": None,
         "Badge": None,
         "TowerInfinityFloor": _number(tower.get("Floor"), "floor", nullable=True),
-        # These separate social/decorative resources were not captured. This
-        # explicit empty local view does not overwrite any profile section.
-        "SelectedBoard": None,
-        "AttachedStickers": [],
+        "SelectedBoard": board,
+        "AttachedStickers": stickers,
         "GuildName": None,
         "GuildRaidDamage": 0,
         "Scarecrow": [],
@@ -59,7 +93,4 @@ def read(account, request):
         "DeathMatchHighestTrophy",
     ):
         card[key] = _number(misc.get(key), key, nullable=True)
-    packs = profile.get("UserStickerPacks") or []
-    if not isinstance(packs, list) or not all(type(i) is int and i > 0 for i in packs):
-        raise ValueError("Invalid saved profile-card sticker packs")
-    return {"UserProfileCard": card, "UserStickerPacks": list(packs)}
+    return {"UserProfileCard": card, "UserStickerPacks": owned_packs(profile)}
