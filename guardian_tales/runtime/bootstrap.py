@@ -48,6 +48,7 @@ from guardian_tales.campaigns.story_quests import ROUTES as STORY_QUEST_ROUTES
 from guardian_tales.campaigns.story_quests import handle as handle_story_quest
 from guardian_tales.content.reference import compressed_empty_list
 from guardian_tales.heroes import (
+    equipment_repair,
     guardian_level,
     hero_ascent,
     hero_awakening,
@@ -64,6 +65,7 @@ from guardian_tales.heroes.hero_equipment import ALL_ROUTES as HERO_EQUIPMENT_RO
 from guardian_tales.inventory import (
     awakening_materials,
     engrave_reroll,
+    evolution_stone_exchange,
     inventory_expansion,
     jewel_socket,
     merch_enhance,
@@ -176,10 +178,12 @@ HERO_MUTATION_HANDLERS = {
 LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(achievements.ROUTES, achievements.read),
     hero_ascent.ROUTE: hero_ascent.handle,
+    **dict.fromkeys(equipment_repair.ROUTES, equipment_repair.handle),
     village_purchase.ROUTE: village_purchase.handle,
     **dict.fromkeys(village_tickets.ROUTES, village_tickets.handle),
     summon_history.ROUTE: summon_history.read,
     **dict.fromkeys(awakening_materials.ROUTES, awakening_materials.handle),
+    **dict.fromkeys(evolution_stone_exchange.ROUTES, evolution_stone_exchange.handle),
     **dict.fromkeys(relic_forge.ROUTES, relic_forge.handle),
     **dict.fromkeys(retired_raid_currency.ROUTES, retired_raid_currency.handle),
     **dict.fromkeys(merch_trade.ROUTES, merch_trade.handle),
