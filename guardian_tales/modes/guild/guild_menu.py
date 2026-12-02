@@ -76,33 +76,7 @@ def own_guild(account, request):
     member = saved_member(account.profile())
     if member is None:
         return {"Hash": 0, "Guild": None, "GuildMember": None, "GuildMembers": []}
-    achievement = member.get("Achievement")
-    points = {"Id": 0, "Points": 0}
-    if achievement is not None:
-        if not isinstance(achievement, dict) or any(
-            type(achievement.get(k)) is not int or not 0 <= achievement[k] <= 0x7FFFFFFF
-            for k in points
-        ):
-            raise ValueError("Invalid saved guild member achievement")
-        points = {k: achievement[k] for k in points}
-    # Guild details and the other members were not captured. This explicitly
-    # named local view contains only the saved member and their achievement.
-    # The ancient date, emblem and empty notices are display placeholders.
-    guild = {
-        "Id": member["GuildId"],
-        "Name": "Local guild",
-        "CreatedAt": "2000-01-01T00:00:00+00:00",
-        "Emblem": 0,
-        "IsPublic": False,
-        "Introduce": "",
-        "Notice": "",
-        "Notices": {"Notice": [], "RepresentativeNotice": 0},
-        "MasterName": "",
-        "MemberCount": 1,
-        "ApplicantCount": 0,
-        "IsApplicable": False,
-        "Achievement": points,
-    }
+    guild = local_guild(member)
     result = {
         "Guild": guild,
         "GuildMember": member,
@@ -117,6 +91,36 @@ def own_guild(account, request):
         int.from_bytes(hashlib.sha256(encoded).digest()[:4], "little") & 0x7FFFFFFF
     ) or 1
     return result
+
+
+def local_guild(member):
+    achievement = member.get("Achievement")
+    points = {"Id": 0, "Points": 0}
+    if achievement is not None:
+        if not isinstance(achievement, dict) or any(
+            type(achievement.get(k)) is not int or not 0 <= achievement[k] <= 0x7FFFFFFF
+            for k in points
+        ):
+            raise ValueError("Invalid saved guild member achievement")
+        points = {k: achievement[k] for k in points}
+    # Guild details and the other members were not captured. This explicitly
+    # named local view contains only the saved member and their achievement.
+    # The ancient date, emblem and empty notices are display placeholders.
+    return {
+        "Id": member["GuildId"],
+        "Name": "Local guild",
+        "CreatedAt": "2000-01-01T00:00:00+00:00",
+        "Emblem": 0,
+        "IsPublic": False,
+        "Introduce": "",
+        "Notice": "",
+        "Notices": {"Notice": [], "RepresentativeNotice": 0},
+        "MasterName": "",
+        "MemberCount": 1,
+        "ApplicantCount": 0,
+        "IsApplicable": False,
+        "Achievement": points,
+    }
 
 
 def _castle_visitor(user):

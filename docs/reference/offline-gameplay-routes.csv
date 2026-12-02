@@ -1,7 +1,7 @@
 ﻿route,family,status,work_package,scope,native_send_methods,direct_native_callers,startup_response_sample,confirmed_log_fix
 /abuser-report/get-today-report-count,abuser-report,Open,Services and external integrations,platform-or-service,SendAbuserReportGetTodayReportCount,<Oak-UI-IUIOverlay-OpenAnimation>d__51.MoveNext,,
 /abuser-report/report,abuser-report,Open,Services and external integrations,platform-or-service,SendAbuserReportReport,Oak.UI.ReportPlayerPopupS3.OnClickReportButton,,
-/achievement/claim-guild-rewards,achievement,Open,Achievements and visitors,local-gameplay-candidate,SendClaimGuildRewards,<ClaimAllRewardsRoutine>d__54.MoveNext | Oak.UI.WorldAchievementRewardPopup.OnRewardClaimClick,,
+/achievement/claim-guild-rewards,achievement,Added and tested,Achievements and visitors,local-gameplay-candidate,SendClaimGuildRewards,<ClaimAllRewardsRoutine>d__54.MoveNext | Oak.UI.WorldAchievementRewardPopup.OnRewardClaimClick,,
 /achievement/claim-missions,achievement,Added and tested,Achievements and visitors,local-gameplay-candidate,SendClaimMissions,Oak.ApiConnection.SendClaimMission | Oak.UI.WorldAchievementMissionPopup.OnClaimAllButtonClick,,
 /achievement/claim-rewards,achievement,Added and tested,Achievements and visitors,local-gameplay-candidate,SendClaimRewards,<ClaimAllRewardsRoutine>d__54.MoveNext | <GetRewardRoutine>d__20.MoveNext | Oak.UI.WorldAchievementRewardPopup.OnRewardClaimClick,,
 /achievement/enter,achievement,Added and deployed,,local-gameplay-candidate,SendEnterAchievement,<Oak-IScene-Load>d__42.MoveNext | <Oak-IScene-Load>d__48.MoveNext,,

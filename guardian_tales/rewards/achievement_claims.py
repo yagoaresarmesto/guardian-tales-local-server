@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.modes.guild.guild_menu import local_guild, saved_member
 from guardian_tales.modes.guild.punchking_season import timestamp
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.solo_dungeons import region, transact
@@ -16,8 +17,9 @@ from .live_event_rewards import award, definitions
 
 MISSIONS = "/achievement/claim-missions"
 REWARDS = "/achievement/claim-rewards"
+GUILD_REWARDS = "/achievement/claim-guild-rewards"
 TROPHY = "/achievement/unlock-trophy"
-ROUTES = (MISSIONS, REWARDS, TROPHY)
+ROUTES = (MISSIONS, REWARDS, GUILD_REWARDS, TROPHY)
 
 # These objectives store a clear flag rather than the measured score or time.
 CLEAR_COUNTERS = {
@@ -67,6 +69,7 @@ def catalog(source):
         {r["Id"]: ranges[r["SeasonId"]] for r in data["Seasons"] if r["SeasonId"] in ranges},
         {r["Id"]: r for r in data["Missions"]},
         sorted(data["Rewards"], key=lambda r: r["Point"]),
+        sorted(data.get("GuildRewards", []), key=lambda r: r["Point"]),
         {r["Id"]: r for r in data["TrophyData"]},
         ranges,
     )
@@ -111,8 +114,34 @@ def settle_rewards(account, profile, data, earned):
     return added
 
 
+def guild_achievement(member, season, points):
+    if not member:
+        raise ValueError("Guild Achievement rewards require local guild membership")
+    saved = member.get("Achievement")
+    if saved is not None and (
+        not isinstance(saved, dict)
+        or not integer(saved.get("Id"))
+        or not integer(saved.get("Points"))
+        or not integer(saved.get("Rewarded"), saved["Points"])
+    ):
+        raise ValueError("Invalid saved guild Achievement points")
+    if not saved or saved["Id"] != season:
+        if not points:
+            raise ValueError("The local guild has no matching seasonal contribution")
+        saved = {"Id": season, "Points": 0, "Rewarded": 0}
+        member["Achievement"] = saved
+    if points:
+        if not integer(saved["Points"] + points) or not integer(
+            member.get("Cas"), MAX_REVISION - 1
+        ):
+            raise ValueError("Local guild Achievement progress overflow")
+        saved["Points"] += points
+        member["Cas"] += 1
+    return saved
+
+
 def claim(account, profile, route, body, args):
-    (seasons, missions, rewards, trophies, periods), data, now = args
+    (seasons, missions, rewards, guild_rewards, trophies, periods), data, now = args
     player = profile["UserAchievement"]
     user = profile["User"]
     if not isinstance(player, dict) or type(player.get("ASId")) is not int:
@@ -152,13 +181,21 @@ def claim(account, profile, route, body, args):
             raise ValueError("Seasonal Achievement points overflow")
         player["Points"] += points
         changed = points > 0
-    elif route == REWARDS:
-        if body["Points"] > player["Points"]:
+        if points and any(r["ASId"] == season for r in guild_rewards):
+            member = saved_member(profile)
+            if member:
+                guild_achievement(member, season, points)
+                result["GuildMember"] = True
+    elif route in (REWARDS, GUILD_REWARDS):
+        guild = route == GUILD_REWARDS
+        member = saved_member(profile) if guild else None
+        record = guild_achievement(member, season, 0) if guild else player
+        if body["Points"] > record["Points"]:
             raise ValueError("Seasonal Achievement points have not been earned")
         earned = [
             row
-            for row in rewards
-            if row["ASId"] == season and player["Rewarded"] < row["Point"] <= body["Points"]
+            for row in (guild_rewards if guild else rewards)
+            if row["ASId"] == season and record["Rewarded"] < row["Point"] <= body["Points"]
         ]
         if earned:
             added = settle_rewards(account, profile, data, earned)
@@ -168,8 +205,14 @@ def claim(account, profile, route, body, args):
                     result["UserHeavenHoldFarm"] = True
                 elif kind == "StickerPack":
                     result["UserStickerPacks"] = True
-            player["Rewarded"] = earned[-1]["Point"]
+            record["Rewarded"] = earned[-1]["Point"]
+            if guild:
+                if not integer(member.get("Cas"), MAX_REVISION - 1):
+                    raise ValueError("Local guild Achievement revision exhausted")
+                member["Cas"] += 1
             changed = True
+        if guild:
+            result["GuildMember"] = True
     else:
         ident = body["TrophyId"]
         spec = trophies.get(ident)
@@ -183,12 +226,14 @@ def claim(account, profile, route, body, args):
             changed = True
     if changed:
         if (
-            player["Cas"] == MAX_REVISION
+            route != GUILD_REWARDS
+            and player["Cas"] == MAX_REVISION
             or added
             and not integer(user.get("Cas"), MAX_REVISION - 1)
         ):
             raise ValueError("Seasonal Achievement revision exhausted")
-        player["Cas"] += 1
+        if route != GUILD_REWARDS:
+            player["Cas"] += 1
         if added:
             user["Cas"] += 1
         save_profile(account, profile)
@@ -196,7 +241,12 @@ def claim(account, profile, route, body, args):
 
 
 def handle(account, route, body, operation_id, now=None):
-    fields = {MISSIONS: "MissionIds", REWARDS: "Points", TROPHY: "TrophyId"}
+    fields = {
+        MISSIONS: "MissionIds",
+        REWARDS: "Points",
+        GUILD_REWARDS: "Points",
+        TROPHY: "TrophyId",
+    }
     field = fields.get(route)
     if not field or account.needs_prologue() or not isinstance(body, dict) or set(body) != {field}:
         raise ValueError("Invalid Seasonal Achievement request")
@@ -214,7 +264,7 @@ def handle(account, route, body, operation_id, now=None):
     data = definitions(account)
     if not data:
         raise ValueError("Seasonal Achievement claims require the matching static data")
-    return transact(
+    result = transact(
         account,
         route,
         body,
@@ -222,3 +272,6 @@ def handle(account, route, body, operation_id, now=None):
         claim,
         (catalog(data["source"]), data, now or datetime.now(timezone.utc)),
     )
+    if result.get("GuildMember"):
+        result["Guild"] = local_guild(result["GuildMember"])
+    return result

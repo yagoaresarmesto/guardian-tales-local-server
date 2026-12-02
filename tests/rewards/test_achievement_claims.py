@@ -52,6 +52,14 @@ class AchievementClaimTests(VillageFixture, unittest.TestCase):
                     }
                     for tier, gold in ((100, 1000), (200, 2000))
                 ],
+                "GuildRewards": [
+                    {
+                        "Id": 4,
+                        "ASId": 5,
+                        "Point": 100,
+                        "Rewards": [{"ItemId": 70001, "Amount": 300}],
+                    }
+                ],
                 "TrophyData": [{"Id": 4, "ASId": 5, "ClaimedMissionId": 221}],
             },
             "items": [{"Id": 70001, "Type": "goods"}],
@@ -107,3 +115,26 @@ class AchievementClaimTests(VillageFixture, unittest.TestCase):
                 "expired",
                 self.now + timedelta(days=2),
             )
+
+    def test_local_guild_uses_this_members_earned_points_and_separate_claim_history(self):
+        body = {"Points": 100}
+        with self.assertRaises(PacketError):
+            self.call(body, claims.GUILD_REWARDS, 99)
+        profile = self.store.account.profile()
+        profile["GuildMember"] = {
+            "UserId": profile["User"]["Id"],
+            "Cas": 0,
+            "GuildId": 8,
+            "Achievement": {"Id": 4, "Points": 10, "Rewarded": 0},
+        }
+        self.save_profile(profile)
+        with self.assertRaises(PacketError):
+            self.call(body, claims.GUILD_REWARDS, 100)
+        reward = self.call({"MissionIds": [221]}, claims.MISSIONS, 101)
+        self.assertEqual(reward["Guild"]["Achievement"], {"Id": 5, "Points": 100})
+        result = self.call(body, claims.GUILD_REWARDS, 102)
+        self.assertEqual(result["GuildMember"]["Achievement"]["Rewarded"], 100)
+        self.assertEqual(result["UserAchievement"]["Rewarded"], 0)
+        self.assertEqual(result["AddedItems"][0]["Amount"], 300)
+        self.assertEqual(self.call(body, claims.GUILD_REWARDS, 103)["AddedItems"], [])
+        self.assertEqual(self.call(body, claims.REWARDS, 104)["AddedItems"][0]["Amount"], 1000)
