@@ -15,7 +15,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from guardian_tales.accounts import appearance, my_room
+from guardian_tales.accounts import appearance, my_room, profile_card, profile_stickers
 from guardian_tales.accounts.account import (
     ACCOUNT_ROUTES,
     AccountStore,
@@ -147,6 +147,7 @@ from guardian_tales.settlement import (
     heavenhold_farm,
     pasture,
     village_buildings,
+    village_complaints,
     village_dispatch,
     village_purchase,
     village_tickets,
@@ -176,10 +177,13 @@ HERO_MUTATION_HANDLERS = {
 }
 
 LOCAL_MODE_HANDLERS = {
+    profile_card.SUMMARY: profile_card.summary,
+    **dict.fromkeys(profile_stickers.ROUTES, profile_stickers.handle),
     **dict.fromkeys(achievements.ROUTES, achievements.read),
     hero_ascent.ROUTE: hero_ascent.handle,
     **dict.fromkeys(equipment_repair.ROUTES, equipment_repair.handle),
     village_purchase.ROUTE: village_purchase.handle,
+    **dict.fromkeys(village_complaints.ROUTES, village_complaints.handle),
     **dict.fromkeys(village_tickets.ROUTES, village_tickets.handle),
     summon_history.ROUTE: summon_history.read,
     **dict.fromkeys(awakening_materials.ROUTES, awakening_materials.handle),
@@ -214,6 +218,8 @@ LOCAL_MODE_HANDLERS = {
 }
 
 LOCAL_MODE_READS = {
+    profile_card.SUMMARY,
+    profile_stickers.OPEN,
     *achievements.ROUTES,
     summon_history.ROUTE,
     daily_compass.READ,

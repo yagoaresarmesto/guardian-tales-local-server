@@ -5,7 +5,7 @@
   },
   "account": {
     "description": "Account import, profile customization and local administration",
-    "modules": ["account.test_snapshots", "account.test_profile_card", "account.test_representative_character", "account.test_portrait_frame", "account.test_profile_badge", "account.test_account_name", "account.test_my_room", "account.test_character_settings", "account.test_colosseum", "account.test_admin", "account.test_admin_festival", "account.test_admin_imported", "account.test_admin_test_items", "account.test_andras_trial"]
+    "modules": ["account.test_snapshots", "account.test_profile_card", "account.test_profile_stickers", "account.test_representative_character", "account.test_portrait_frame", "account.test_profile_badge", "account.test_account_name", "account.test_my_room", "account.test_character_settings", "account.test_colosseum", "account.test_admin", "account.test_admin_festival", "account.test_admin_imported", "account.test_admin_test_items", "account.test_andras_trial"]
   },
   "content": {
     "description": "Reference data, content packs, archives and catalog contracts",
@@ -37,7 +37,7 @@
   },
   "village": {
     "description": "Harvest, gifts, obstacles, basecamp and guardian mastery",
-    "modules": ["village.test_village_harvest", "village.test_village_buildings", "village.test_heavenhold", "village.test_farm_fishing", "village.test_village_shop", "village.test_village_tickets", "village.test_village_dispatch", "village.test_village_gift_mock", "village.test_village_obstacle_mock", "village.test_basecamp_harvest", "village.test_guardian_mastery", "village.test_mastery_reset"]
+    "modules": ["village.test_village_harvest", "village.test_village_complaints", "village.test_village_buildings", "village.test_heavenhold", "village.test_farm_fishing", "village.test_village_shop", "village.test_village_tickets", "village.test_village_dispatch", "village.test_village_gift_mock", "village.test_village_obstacle_mock", "village.test_basecamp_harvest", "village.test_guardian_mastery", "village.test_mastery_reset"]
   },
   "guild": {
     "description": "Guild reads, Raid, Meteor, Dungeon Kingdom Arena and Guild War",
