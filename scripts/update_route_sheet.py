@@ -51,6 +51,9 @@ def main():
     mode.add_argument(
         "--needs-data", action="store_true", help="record a tested handler awaiting required data"
     )
+    mode.add_argument(
+        "--practice-only", action="store_true", help="record a handler limited to local practice"
+    )
     parser.add_argument("routes", nargs="+", help="use each exact game request path")
     args = parser.parse_args()
     try:
@@ -59,6 +62,8 @@ def main():
             status = "Added and deployed"
         elif args.needs_data:
             status = "Implemented, needs data"
+        elif args.practice_only:
+            status = "Solo practice only"
         update(args.routes, status)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")

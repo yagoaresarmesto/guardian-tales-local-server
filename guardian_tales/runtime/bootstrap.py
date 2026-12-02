@@ -103,6 +103,7 @@ from guardian_tales.modes import (
 )
 from guardian_tales.modes.expedition import (
     coop_coins,
+    coop_practice,
     coop_presets,
     coop_room,
     expedition,
@@ -244,6 +245,7 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(live_gacha.ROUTES, live_gacha.handle),
     **dict.fromkeys(live_marble.ROUTES, live_marble.handle),
     **dict.fromkeys(live_points.ROUTES, live_points.handle),
+    **dict.fromkeys(coop_practice.ROUTES, coop_practice.handle),
     **dict.fromkeys(live_quiz.ROUTES, live_quiz.handle),
     live_roulette.ROUTE: live_roulette.handle,
     **dict.fromkeys(live_slime_juice.ROUTES, live_slime_juice.handle),

@@ -7,7 +7,7 @@ from functools import lru_cache
 from guardian_tales.accounts import my_room
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.heroes.guardian_level import current_index
-from guardian_tales.modes.expedition import coop_narratives, coop_presets
+from guardian_tales.modes.expedition import coop_narratives, coop_practice, coop_presets
 from guardian_tales.modes.guild.guild_menu import local_guild, saved_member
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.solo_dungeons import available
@@ -335,7 +335,7 @@ def respond(account, route, body, operation_id):
                 (owner, operation_id, encoded, generation),
             )
         # Leave's response callback exits the matching screen; there are no other
-        # members to notify. Ready only changes the lobby. A match is a different push.
+        # members to notify.
         if not room:
             return {}, ()
         updates = (packet(account, profile, room, data),)
@@ -349,5 +349,9 @@ def respond(account, route, body, operation_id):
                     api=PUSH_CREATED if route == CREATE else PUSH_JOINED,
                     body_type=1,
                 ),
+            )
+        elif route == READY and body["ready"] is True and room["ready"]:
+            updates += coop_practice.offer(
+                account, room, updates[0], operation_id, replay=bool(receipt)
             )
         return {}, updates

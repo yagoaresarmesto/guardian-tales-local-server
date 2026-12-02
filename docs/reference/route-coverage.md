@@ -28,6 +28,7 @@ Use `--deployed` after the verified local restart. The command keeps each
 route's original work package and rejects any unregistered path.
 Use `--needs-data` for a tested handler that still needs a missing catalog
 or other required data to work on the installed build.
+Use `--practice-only` for a tested handler limited to solo practice.
 
 `--remaining` lists individual missing paths under three headings. Local gameplay candidates
 include battles, progression, inventories and event actions. Guild or multiplayer includes

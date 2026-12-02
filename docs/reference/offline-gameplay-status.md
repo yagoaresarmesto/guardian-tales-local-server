@@ -15,7 +15,8 @@ the counts or trace any path back to a game method. [Route audit](route-coverage
 | Added and deployed in this audit | 200 | The last running game backend restarted from the updated checkout, returned HTTP 200, and retained the same saved profile checksum. |
 | Added and tested since that restart | 90 | Additional coverage includes the original Heavenhold, preserved events and rewards, local guild management, local account previews and clock, and Co-op Expedition room controls. The local backend is stopped. |
 | Implemented, needs data | 4 | Legacy Heavenhold and Farm shops passed entry and purchase tests using fixture offers. The local import needs matching stock and prices. [Heavenhold shops](../heavenhold-shops.md) |
-| Still open | 183 | 28 possible offline gameplay calls, 127 guild or multiplayer calls, and 28 platform or service calls. |
+| Solo practice only | 2 | Co-op Expedition stage start and results passed signed backend tests with one host. Ordinary battle rewards and progression remain open. [Private room](../coop-expedition-private-room.md) |
+| Still open | 181 | 26 possible offline gameplay calls, 127 guild or multiplayer calls, and 28 platform or service calls. |
 | **Total** | **733** | Distinct game routes from the Android 3.57.0 client. The four registered HTTPS platform routes are counted separately. |
 
 Use the route sheet to assign work. It lists all 733 calls by exact path, status,
@@ -49,7 +50,7 @@ earlier checks. The new route totals measure backend dispatch coverage.
 | Fortress Skirmish, Guild Meteor and Dungeon Kingdom Arena | Local castle actions, five basic-course stages, guild records, meteor excavation and scheduled Arena battles can update local progress. | The free practice selector and a scheduled reward-bearing run have different rules. The Fortress shop lacks a usable local coin balance. |
 | Unexplored Expedition | Start, finish, read local scores and exchange earned currency during either of the two preserved seasons. | The dates in this build put both seasons in the past. Packet tests used an in-season date. |
 | Kama-ZONE | All 24 game paths have handlers, including the remaining presets, Infinity and seasonal shop and mission operations. | Each rotation still depends on the assets and rules in the installed build. |
-| Classic Co-op and Co-op Expedition | Classic Co-op can enter its native pre-room flow and save one owned hero. Co-op Expedition remembers viewed narratives and edits to its six combat loadouts. Its per-stage Hall of Fame opens with empty standings. | Fire Defense solo practice uses the regular party leader. Live room and peer synchronization are separate work. |
+| Classic Co-op and Co-op Expedition | Classic Co-op can enter its native pre-room flow and save one owned hero. Co-op Expedition remembers viewed narratives and its six combat loadouts. Its private room can issue an opt-in solo practice match, and its per-stage Hall of Fame opens with empty standings. | Fire Defense uses the regular party leader. Co-op Expedition practice has no rewards or progress. Its native launch and return still need APK confirmation. |
 | Heavenhold, Farm and Pasture | Manage village buildings, upgrades, workers, occupants and portals. Plant, harvest, craft, fish, run the aquarium, use mystery-pot recipes and host farm villagers. Pasture supports feeding, bonding, the monster book and its rewards. | Locally started construction has a recorded refund. Farm regrowth, fishing rolls and within-rarity species selection use local rules. |
 | Knight Training and Guardian Base Camp | Enroll eligible guests, finish training objectives, redeem selected rewards, unlock Training Room slots, advance Guardian Level and claim milestones. | Imported enrollments and already-claimed rewards carry forward. |
 | Collection Book and equipment | Claim individual hero objectives, equipment discoveries, sets and mastery levels. Set and mastery claims apply their combat bonuses. Preview a new engraving and keep or discard the result using the active forge costs. | All 17 mastery levels and 20 bonus values matched the imported profile. The Book discovers gear when opened. Engraved or limit-broken donor refunds remain unresolved. |
@@ -75,15 +76,10 @@ remain in the database.
 Signed packet tests exercise the normal route dispatcher. Temporary databases and
 in-memory copies cover imported and new accounts, including rejected requests,
 reconnects, duplicate rewards and repeat purchases. Tests using private reference
-files used the installed 3.57.0 data. This audit did not include a new in-game
-playthrough of each feature. The 15 validation groups ran 1,600 tests across four
-processes, with one environment-dependent skip and no failures. A subsequent
-focused run passed all 45 tests for late changes to Co-op presets, the Book, summons,
-the Compass, relics, the Secret Shop, mail and the theatre. A second full run
-covered 1,637 tests, with one environment-dependent skip and no failures. The
-latest batches passed 259 core, guild, and integration tests, 400 village,
-summons, and account tests, and 326 campaign and rewards tests. Earlier runs
-overlap with these groups.
+files used the installed 3.57.0 data. The December 2 runs covered 1,726 test
+cases across all 15 groups with no failures. The optional eight-floor Kama-ZONE
+test passed separately using the installed EU data. This audit has no new client
+playthroughs for the added routes.
 
 ## Remaining calls
 
@@ -115,24 +111,24 @@ village, Legacy Heavenhold, Bingo and Marble, and Inventory and summons. Each ha
 client-side evidence and can use temporary saves without a shared online service.
 Shops and Co-op can investigate their data contracts in parallel.
 
-| Work package | Open calls | Starting point and dependency |
+| Work package | Calls still needing work | Starting point and dependency |
 |---|---:|---|
 | Modern village | 0 | All eleven previously open calls passed automated checks. The copied save completed all four saved complaints and a dispatch. Recruitment used an eligible test roster. [Civil Affairs Center](../civil-affairs-center.md) |
 | Legacy Heavenhold | 0 | Entry, harvest, construction, demolition, portals, and the original six-hour Princess gift passed on a copy of the account with pre–World 19 flags. [Legacy Heavenhold](../legacy-heavenhold.md) · [Building operations](legacy-heavenhold-buildings.md) |
 | Bingo and Marble | 0 | Bingo passed a full recorded season rotation. Marble passed ordinary and fixed draws, both lap formats and monopoly payouts on eligible copies. Both modes use the preserved event dates. |
 | Other live events | 3 | Capsule Machine, Roulette, Slime Juice, live points, all 90 Hero Growth milestones, and Speed Quiz passed historical checks. Web-event calls need the external event data or interface. [Hero Growth](../hero-growth-event.md) · [Speed Quiz](speed-quiz.md) |
 | Achievements and visitors | 0 | Personal and one-member guild point claims, trophies, and Backroom gifts and friendship rewards passed historical tests. The last Achievement season ended in 2024. |
-| Co-op stages and rewards | 10 | Select a hero and eligible challenge stage in a one-member room. Stage start, results, and bonus rewards still need the gameplay host. One path concerns Extreme rewards in Escape. Five Co-op pass wrappers have no direct caller or saved pass. [Private room](../coop-expedition-private-room.md) |
+| Co-op stages and rewards | 10 | Start and settle an opt-in solo practice match with one hero on the signed backend. Ordinary clears, rewards, and rechallenge still need battle settlement. One path concerns Extreme rewards in Escape. Five Co-op pass wrappers have no direct caller or saved pass. [Private room](../coop-expedition-private-room.md) |
 | Shops | 8 | Four handlers work with matching stock. The other routes still need generic or costume offers, or the Fortress currency spec and a way to earn its balance. [Heavenhold shops](../heavenhold-shops.md) |
 | Inventory and summons | 8 | Evolution Stones, expired limited mileage, and all six Summon Festival milestones passed on copies of the imported account. Start Dash and pickup exchanges still need a usable catalog and eligible tickets. [Exchange guide](../evolution-stone-exchange.md) |
-| Account and utility calls | 3 | Equipment repair, the local user summary, and profile decoration passed automated checks. The retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. [Equipment repair](../equipment-repair.md) · [Profile decoration](../profile-decoration.md) |
+| Account and utility calls | 3 | Equipment repair, the local user summary, and profile decoration passed automated checks. The retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. The Orbital ranking screen uses its separate registered list route. [Equipment repair](../equipment-repair.md) · [Profile decoration](../profile-decoration.md) |
 | Co-op rooms and matching | 18 | Local room creation, role and preset updates, Ready, and leave passed signed and loopback tests. Room-code lookup and rejoin passed signed reconnect tests. Shared matchmaking and synchronized battles still need a separate host. [Private room](../coop-expedition-private-room.md) |
 | Guild and social features | 38 | The signed-in player can create, edit, rename, leave or disband a one-member guild. Creation costs 20,000 gold and renaming costs 2,000 paid gems. Guild notices, local application dismissal, expulsion acknowledgment and Friends preferences persist. Invites and other shared features need multiple accounts. |
 | Live PvP rooms and matching | 71 | Establish match lifecycle, peer state, and result authority across two local clients before implementing the individual Arena or Deathmatch variants. |
 | Services and external integrations | 28 | Legacy signup and clock resynchronization use the local identity and server time. Account previews verify local tokens and show the character saved in World 1. Purchases, ads, provider account operations and publisher services need their own integrations. |
 
-Of the 28 offline candidates, 18 have at least one identified direct native
-caller. The other ten need more reachability evidence. None of the 183 open calls
+Of the 26 offline candidates, 16 have at least one identified direct native
+caller. The other ten need more reachability evidence. None of the 181 open calls
 appears in this save's cumulative request counters. The route sheet includes
 client methods so contributors can investigate calls that their own playthroughs
 have yet to send.
@@ -150,14 +146,15 @@ or client asset dependency with the result.
 |---|---|
 | Lobby and costume shops | Matching shop-entry offers with product IDs, price, currency, limit, eligibility and reward. The installed shop category tables only supply tab definitions. [Shop contract](../heavenhold-shops.md) |
 | Fortress Exchange Center | The client looks up coin item 21644, which is absent from the installed item table. The saved account has no earned Fortress coin balance and free practice pays none. Both a compatible item definition and an earned balance are needed. |
+| Classic Co-op Extreme | A preserved Extreme qualification award and a saved account that actually unlocked it. The client retains an award field, but the installed Co-op table leaves it empty and this save has no Escape clear record. |
 | Jump ticket | A matching before-and-after account pair from a genuine use, including the full Knight refund and World 19 stage, quest, and collectible changes. The installed table supplies exchange rates but leaves those saved-state transitions unspecified. |
 | Start Dash, step-up and pickup summons | A dated `/summon/on-event` response and corresponding `UserShop` state with live banner IDs, dates, weighted pools, and eligible counters. Start Dash's first two weapon selection boxes and the hero selection box match the installed item table. Paid step-up rewards vary by edition. The local save has 96 of the 200 tickets needed for its ordinary pickup exchange and no collaboration tickets. [Start Dash](https://www.guardiantales.com/news/4608) · [Pickup tickets](https://guardiantales.com/news/4531) |
-| Co-op stage start, finish and treasure | A playroom host and signed battle start and results from a completed test run. The installed stage table contains the rewards and bonus chest price. |
-| Legacy Farm state change, Builder command and other wrapper-only calls | A client action and its matching request and response. For GardenId, include the garden state before and after the action. |
+| Co-op stage start, finish and treasure | A signed ordinary multiplayer battle start and settlement from a completed test run. The installed stage table contains the rewards and bonus chest price. |
+| Legacy Farm state change, Builder command, item expiration and Orbital personal ranking | A client action and its matching request and response. For GardenId, include the garden state before and after the action. The Orbital screen calls the public-ranking list rather than the personal wrapper. Only inbox entries expose an expiration field in the ordinary inventory and mail schemas. |
 
 ## Route totals for this build
 
-The December 2, 2026 verified route sheet records **550 of 733** native game paths. This includes **294 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
+The December 2, 2026 verified route sheet records **552 of 733** native game paths. This includes **296 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
 
 ### New handlers with verified local inputs (290)
 
@@ -214,14 +211,22 @@ Join the prefix and action in each row to form the exact request path.
 |---|---:|---|
 | `/shop/` | 4 | `buy-heavenholdfarmshop-item`, `buy-heavenholdshop-item`, `enter-heavenholdfarmshop`, `enter-heavenholdshop` |
 
-### Outstanding local gameplay candidates (28)
+### Registered for solo practice (2)
+
+Join the prefix and action in each row to form the exact request path.
+
+| Prefix | Paths | Actions |
+|---|---:|---|
+| `/coop-expedition/` | 2 | `end-stage`, `start-stage` |
+
+### Outstanding local gameplay candidates (26)
 
 Join the prefix and action in each row to form the exact request path.
 
 | Prefix | Paths | Actions |
 |---|---:|---|
 | `/builder/` | 1 | `command` |
-| `/coop-expedition/` | 9 | `end-stage`, `open-bonus-treasure`, `pass/claim-all`, `pass/claim-mission`, `pass/claim-mission-all`, `pass/claim-one`, `pass/skip-level`, `rechallenge`, `start-stage` |
+| `/coop-expedition/` | 7 | `open-bonus-treasure`, `pass/claim-all`, `pass/claim-mission`, `pass/claim-mission-all`, `pass/claim-one`, `pass/skip-level`, `rechallenge` |
 | `/escape/` | 1 | `claim-extreme-open-reward` |
 | `/guild-war/` | 1 | `buy-items` |
 | `/heavenholdfarm/` | 1 | `change-state` |

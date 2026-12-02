@@ -162,8 +162,8 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
     def test_challenge_host_stage_selection_respects_local_clears_and_narratives(self):
         self.reject(coop_room.CREATE, dict(MAKE, stageId=HARD), 51)
         self.unlock_challenge()
-        room = self.send(coop_room.CREATE, dict(MAKE, stageId=HARD, testMode=True), 51)
-        self.assertTrue(room["IsTestMode"])
+        room = self.send(coop_room.CREATE, dict(MAKE, stageId=HARD), 51)
+        self.assertFalse(room["IsTestMode"])
         self.assertEqual(room["Slots"][0]["ClearedStageIds"], [NORMAL])
         selected = {"RoomId": room["RoomId"], "StageId": SECOND}
         self.reject(coop_room.STAGE, dict(selected, RoomId="foreign"), 52)

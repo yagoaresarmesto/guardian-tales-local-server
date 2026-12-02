@@ -13,7 +13,7 @@
   },
   "campaign": {
     "description": "Story entry, stage progress, completion and play menus",
-    "modules": ["campaign.test_campaign", "campaign.test_campaign_complete", "campaign.test_completion", "campaign.test_discovery", "campaign.test_monsters", "campaign.test_story", "campaign.test_story_interactions", "campaign.test_play_menu", "campaign.test_garage", "campaign.test_minigames", "campaign.test_expedition", "campaign.test_expedition_levels", "campaign.test_classic_coop", "campaign.test_coop_room", "campaign.test_coop_coins", "campaign.test_single_raid", "campaign.test_solo_dungeons"]
+    "modules": ["campaign.test_campaign", "campaign.test_campaign_complete", "campaign.test_completion", "campaign.test_discovery", "campaign.test_monsters", "campaign.test_story", "campaign.test_story_interactions", "campaign.test_play_menu", "campaign.test_garage", "campaign.test_minigames", "campaign.test_expedition", "campaign.test_expedition_levels", "campaign.test_classic_coop", "campaign.test_coop_room", "campaign.test_coop_practice", "campaign.test_coop_coins", "campaign.test_single_raid", "campaign.test_solo_dungeons"]
   },
   "heroes": {
     "description": "Hero experience, evolution, Myth, awakening, limit breaks, resets, blessings, equipment, training caps and saved Training Room slots",
