@@ -16,6 +16,7 @@ SCARECROW_GUILD = "/guild-castle/get-scarecrow-guild-rankings"
 GUILD_NAME = "/guild/get-guild-name"
 GUILD_CARD = "/guild/get-guild-profile-card"
 GUILD_ONLINE = "/guild/get-online-member-list"
+GUILD_MASTER = 10
 # The client indexes each response list by the bit position of its element.
 SCARECROW_RECORDS = (
     "ScarecrowBasic",
@@ -76,7 +77,7 @@ def own_guild(account, request):
     member = saved_member(account.profile())
     if member is None:
         return {"Hash": 0, "Guild": None, "GuildMember": None, "GuildMembers": []}
-    guild = local_guild(member)
+    guild = local_guild(member, account.db)
     result = {
         "Guild": guild,
         "GuildMember": member,
@@ -93,7 +94,7 @@ def own_guild(account, request):
     return result
 
 
-def local_guild(member):
+def local_guild(member, db):
     achievement = member.get("Achievement")
     points = {"Id": 0, "Points": 0}
     if achievement is not None:
@@ -106,7 +107,7 @@ def local_guild(member):
     # Guild details and the other members were not captured. This explicitly
     # named local view contains only the saved member and their achievement.
     # The ancient date, emblem and empty notices are display placeholders.
-    return {
+    guild = {
         "Id": member["GuildId"],
         "Name": "Local guild",
         "CreatedAt": "2000-01-01T00:00:00+00:00",
@@ -115,12 +116,21 @@ def local_guild(member):
         "Introduce": "",
         "Notice": "",
         "Notices": {"Notice": [], "RepresentativeNotice": 0},
-        "MasterName": "",
+        "MasterName": member.get("Name", "") if member.get("Type") == GUILD_MASTER else "",
         "MemberCount": 1,
         "ApplicantCount": 0,
         "IsApplicable": False,
         "Achievement": points,
     }
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_guild_details'"
+    ).fetchone():
+        row = db.execute(
+            "SELECT value FROM local_guild_details WHERE guild_id=?", (member["GuildId"],)
+        ).fetchone()
+        if row:
+            guild.update(json.loads(row[0]))
+    return guild
 
 
 def _castle_visitor(user):

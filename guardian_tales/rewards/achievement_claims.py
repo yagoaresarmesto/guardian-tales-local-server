@@ -273,5 +273,5 @@ def handle(account, route, body, operation_id, now=None):
         (catalog(data["source"]), data, now or datetime.now(timezone.utc)),
     )
     if result.get("GuildMember"):
-        result["Guild"] = local_guild(result["GuildMember"])
+        result["Guild"] = local_guild(result["GuildMember"], account.db)
     return result

@@ -104,6 +104,7 @@ from guardian_tales.modes import (
 from guardian_tales.modes.expedition import coop_coins, coop_presets, expedition, unexplored
 from guardian_tales.modes.guild import (
     guild_arcade,
+    guild_local,
     guild_meteor,
     guild_requests,
     guild_war_actions,
@@ -205,6 +206,7 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(visitor_gifts.ROUTES, visitor_gifts.handle),
     **dict.fromkeys(achievements.ROUTES, achievements.read),
     **dict.fromkeys(achievement_claims.ROUTES, achievement_claims.handle),
+    **dict.fromkeys(guild_local.ROUTES, guild_local.handle),
     hero_ascent.ROUTE: hero_ascent.handle,
     **dict.fromkeys(equipment_repair.ROUTES, equipment_repair.handle),
     village_purchase.ROUTE: village_purchase.handle,
@@ -258,6 +260,7 @@ LOCAL_MODE_HANDLERS = {
 }
 
 LOCAL_MODE_READS = {
+    guild_local.CHECK,
     *heavenhold_shops.READS,
     profile_card.SUMMARY,
     profile_stickers.OPEN,
