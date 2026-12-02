@@ -159,6 +159,35 @@ def awaken(account, body, operation_id, *, free=False):
     return {"User": hero_resource(user, "Assets", "ItemStackables")}
 
 
+def paid_awakened_materials(db, ident, tree, flags):
+    free = {
+        r[0] for r in db.execute("SELECT node FROM free_awakening_nodes WHERE hero=?", (ident,))
+    }
+    refund = Counter()
+    for i, node in enumerate(tree.nodes):
+        if flags & (1 << i) and i not in free:
+            for item, amount in node.stones:
+                refund[item] += amount
+    return refund
+
+
+def refund_awakened_materials(user, refund):
+    added = []
+    for item, amount in sorted(refund.items()):
+        stacks = [r for r in user["ItemStackables"] if r["ItemId"] == item]
+        if stacks:
+            stack = min(stacks, key=lambda r: r["Id"])
+            if not integer(stack.get("Amount"), INT_MAX - amount):
+                raise ValueError("Awakening stone refund exceeds the inventory limit")
+            stack["Amount"] += amount
+        else:
+            stack = allocate_reward_item(user, item)
+            stack["Amount"] = amount
+            user["ItemStackables"].append(stack)
+        added.append({"Id": stack["Id"], "ItemId": item, "Amount": amount})
+    return added
+
+
 def recall(account, body, operation_id):
     if (
         not isinstance(body, dict)
@@ -201,28 +230,9 @@ def recall(account, body, operation_id):
             raise ValueError("No valid awakening nodes to reset")
         if not integer(user.get("Cas"), MAX_REVISION - 1):
             raise ValueError("Invalid saved awakening revision")
-        free = {
-            r[0] for r in db.execute("SELECT node FROM free_awakening_nodes WHERE hero=?", (ident,))
-        }
-        refund = Counter()
-        for i, node in enumerate(tree.nodes):
-            if flags & (1 << i) and i not in free:
-                for item, amount in node.stones:
-                    refund[item] += amount
+        refund = paid_awakened_materials(db, ident, tree, flags)
         spend_stackables(user, RESET_STONE, 1)
-        added = []
-        for item, amount in sorted(refund.items()):
-            stacks = [r for r in user["ItemStackables"] if r["ItemId"] == item]
-            if stacks:
-                stack = min(stacks, key=lambda r: r["Id"])
-                if not integer(stack.get("Amount"), INT_MAX - amount):
-                    raise ValueError("Awakening stone refund exceeds the inventory limit")
-                stack["Amount"] += amount
-            else:
-                stack = allocate_reward_item(user, item)
-                stack["Amount"] = amount
-                user["ItemStackables"].append(stack)
-            added.append({"Id": stack["Id"], "ItemId": item, "Amount": amount})
+        added = refund_awakened_materials(user, refund)
         hero.update(AwakeningTree="", AwakeningTreeGold=0)
         user["Cas"] += 1
         save_profile(account, profile)

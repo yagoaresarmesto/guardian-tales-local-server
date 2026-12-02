@@ -16,7 +16,7 @@ from guardian_tales.settlement.village import GOLD
 from tests.village.test_village_harvest import VillageFixture
 
 
-class HeroAwakeningTests(VillageFixture, unittest.TestCase):
+class AwakeningFixture(VillageFixture):
     def setUp(self):
         super().setUp()
         links = [
@@ -104,6 +104,8 @@ class HeroAwakeningTests(VillageFixture, unittest.TestCase):
             dict(CharacterId=who, NodeIndices=indices, discountBuff=discount), ROUTE, sequence=seq
         )["User"]
 
+
+class HeroAwakeningTests(AwakeningFixture, unittest.TestCase):
     def test_single_then_auto_preserve_prefix_spending_other_hero_and_retry(self):
         user = self.profile["User"]
         # Saved masks may be short and retain a previous form in the prefix.
