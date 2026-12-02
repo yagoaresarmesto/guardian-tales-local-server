@@ -34,6 +34,7 @@ def catalog(path, stamp, size):
     attendance = table("liveevent")
     bingo = table("s3bingoevents")
     marble = table("s3marbleevents")
+    gacha = table("s3gachaevents")
     returning = table("s3returnevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
@@ -60,19 +61,25 @@ def catalog(path, stamp, size):
     for r in bingo.get("BingoPatternCompleteRewards", []):
         lines.setdefault((r["EventId"], r["Round"]), []).append(r)
 
-    def marble_rows(key, index):
+    def event_rows(rows, index):
         events = {}
-        for row in marble.get(key, []):
+        for row in rows:
             events.setdefault(row["EventId"], {})[row[index]] = row
         return events
 
+    machines = {}
+    for row in gacha.get("GiantGachaMachineDrawRewards", []):
+        machines.setdefault((row["EventId"], row["MachineId"]), []).append(row)
     return {
+        "gacha_events": schedules(gacha, "GiantGachaMachineEvents", True),
+        "gacha_machines": machines,
+        "gacha_shop": event_rows(gacha.get("GiantGachaMachineGiveawayRewards", []), "GiveawayId"),
         "marble_events": schedules(marble, "MarbleEvents", True),
         "marble_constants": marble.get("MarbleConstants", {}),
         "marble_tiles": {r["Order"]: r["Type"] for r in marble.get("MarbleTiles", [])},
-        "marble_laps": marble_rows("MarbleLapsRewards", "Laps"),
-        "marble_basic": marble_rows("MarbleBasicRewards", "Phase"),
-        "marble_monopolies": marble_rows("MarbleMonopolyRewards", "Type"),
+        "marble_laps": event_rows(marble.get("MarbleLapsRewards", []), "Laps"),
+        "marble_basic": event_rows(marble.get("MarbleBasicRewards", []), "Phase"),
+        "marble_monopolies": event_rows(marble.get("MarbleMonopolyRewards", []), "Type"),
         "bingo_events": schedules(bingo, "BingoEvents", True),
         "bingo_rounds": rounds,
         "bingo_cells": {r["Id"]: r["Rewards"] for r in bingo.get("BingoCellRewards", [])},
@@ -174,12 +181,26 @@ def award(account, profile, data, rewards):
             fixed = [{**r, "Amount": r["Amount"] * amount} for r in spec["DropItems"]["FixedItems"]]
             result.extend(award(account, profile, data, fixed))
         elif spec.get("BoxType") == "Weapon" and spec.get("ExclusiveProbability") == 1:
+            # A Legend exclusive box awards the evolved grade of a summonable
+            # weapon. Only the base grade carries Summonable in the item table.
+            eligible_families = {
+                (r["ExclusiveCharacterId"], r["NameWithoutRarity"])
+                for r in data["items"].values()
+                if r.get("Type") == "weapon"
+                and r.get("ExclusiveCharacterId")
+                and r.get("NameWithoutRarity")
+                and r.get("Summonable")
+                and r.get("Limited") is False
+            }
             pool = [
                 r["Id"]
                 for r in data["items"].values()
                 if r.get("Type") == "weapon"
                 and r.get("ExclusiveCharacterId")
-                and r.get("Summonable")
+                and (
+                    r.get("Summonable")
+                    or (r["ExclusiveCharacterId"], r.get("NameWithoutRarity")) in eligible_families
+                )
                 and r.get("Limited") is False
                 and r.get("Rarity") == spec["Rarity"]
                 and r.get("OriginRarity") == spec["OriginRarity"]

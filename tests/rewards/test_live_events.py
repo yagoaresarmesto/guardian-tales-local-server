@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.modes.guild.raid_static import compress, digest
-from guardian_tales.rewards import achievements, live_bingo, live_marble, return_event
+from guardian_tales.rewards import achievements, live_bingo, live_gacha, live_marble, return_event
 from guardian_tales.rewards import live_event_rewards as claims
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
@@ -399,6 +399,53 @@ class EventClaims(unittest.TestCase):
                 for phase in (1, 2, 3)
             ],
         }
+        tables["s3gachaevents"] = {
+            "GiantGachaMachineEvents": [{"Id": 18, "SeasonId": 33}],
+            "GiantGachaMachineDrawRewards": [
+                {
+                    "EventId": 18,
+                    "MachineId": machine,
+                    "CapsuleId": 18000 + machine,
+                    "Probability": 1,
+                    "Rewards": [{"ItemId": 70001, "Amount": machine}],
+                }
+                for machine in (1, 2, 3)
+            ],
+            "GiantGachaMachineGiveawayRewards": [
+                {
+                    "EventId": 18,
+                    "GiveawayId": 120,
+                    "Price": 8,
+                    "PurchasableCount": 2,
+                    "Rewards": [{"ItemId": 90010, "Amount": 1}],
+                }
+            ],
+        }
+        tables["items"].append(
+            {
+                "Id": 90010,
+                "Type": "gachaitem",
+                "BoxType": "Weapon",
+                "WeaponType": "All",
+                "Rarity": 4,
+                "OriginRarity": 3,
+                "ExclusiveProbability": 1,
+            }
+        )
+        tables["items"].extend(
+            {
+                "Id": w,
+                "Type": "weapon",
+                "WeaponType": "Bow",
+                "OriginRarity": 3,
+                "Rarity": r,
+                "Limited": False,
+                "Summonable": base,
+                "NameWithoutRarity": "bow_ex",
+                "ExclusiveCharacterId": 121,
+            }
+            for w, r, base in ((900003, 3, True), (900004, 4, False))
+        )
         source = []
         for key, value in tables.items():
             raw = json.dumps(value)
@@ -445,6 +492,51 @@ class EventClaims(unittest.TestCase):
         }
         with self.db:
             save_profile(self.account, profile)
+
+    def test_gacha_draw_and_prize_shop_preserve_machine_inventory_on_replay(self):
+        profile = self.imported(0)
+        event = {"EventId": 18}
+        profile["UserEvent"]["GiantGachaMachineEvents"] = {
+            "18": {"Id": 18, "Coin": 11, "Capsule": 0, "PurchasedGiveawayCount": {"120": 1}}
+        }
+        with self.db:
+            save_profile(self.account, profile)
+        buy = {**event, "GiveawayId": 120}
+        with self.assertRaises(PacketError):
+            self.call(live_gacha.BUY, buy)
+        one = self.call(live_gacha.DRAW, {**event, "MachineId": 1, "Count": 1})
+        self.assertEqual(one["Capsules"], [18001])
+        multi = {**event, "MachineId": 3, "Count": 10}
+        ten = self.call(live_gacha.DRAW, multi)
+        seq = self.seq
+        self.assertEqual(ten["Capsules"], [18003] * 10)
+        self.assertEqual([x["Amount"] for x in ten["AddedItems"]], [3] * 10)
+        state = ten["UserEvent"]["GiantGachaMachineEvents"]["18"]
+        self.assertEqual((state["Coin"], state["Capsule"]), (0, 11))
+        claimed = self.call(live_gacha.BUY, buy)
+        state = claimed["UserEvent"]["GiantGachaMachineEvents"]["18"]
+        self.assertEqual((state["Capsule"], state["PurchasedGiveawayCount"]), (3, {"120": 2}))
+        self.assertEqual(claimed["AddedItems"][0]["ItemId"], 900004)
+        self.assertEqual(
+            self.call(live_gacha.BUY, buy, self.seq)["AddedItems"], claimed["AddedItems"]
+        )
+        replay = self.call(live_gacha.DRAW, multi, seq)
+        self.assertEqual(replay["Capsules"], ten["Capsules"])
+        self.assertEqual(replay["UserEvent"], claimed["UserEvent"])
+        before = self.db.total_changes
+        for route, args in (
+            (live_gacha.BUY, buy),
+            (live_gacha.DRAW, multi),
+            (live_gacha.DRAW, {**multi, "MachineId": 4}),
+            (live_gacha.DRAW, {**multi, "Count": 5}),
+        ):
+            with self.assertRaises(PacketError):
+                self.call(route, args)
+        with self.assertRaises(ValueError):
+            live_gacha.handle(
+                self.account, live_gacha.BUY, buy, "after", self.now + timedelta(days=4)
+            )
+        self.assertEqual(self.db.total_changes, before)
 
     def marble(self, distance=0, points=5000, levels=None):
         profile = self.imported(0)

@@ -50,7 +50,7 @@ before selecting a season. The content itself remains external.
 | Point/story live events | `s3liveevents.LiveEvents` | 38 | Point rules, claims; stage support for story/rift variants |
 | Roadmap reward paths | `s3roadmapevents.RoadmapEvents` | 34 | Single, multi-node and remaining-point claims implemented. Uses points already earned on the saved path |
 | Bingo | `s3bingoevents.BingoEvents` | 23 | Board state, ordinary/fixed draws, coins, round transitions and rewards |
-| Giant gachapon | `s3gachaevents.GiantGachaMachineEvents` | 18 | Draw pool, costs, counters and giveaway claims |
+| Giant gachapon | `s3gachaevents.GiantGachaMachineEvents` | 18 | Weighted machine draws, empty-capsule earnings and limited-stock shop purchases on saved events |
 | Marble/dice boards | `s3marbleevents.MarbleEvents` | 19 | Ordinary/fixed rolls, building levels, lap and monopoly rewards on saved boards |
 | Roulette | `turntable.TurntableEvents` | 2 | Weighted draws, costs, progress and rewards |
 | Event attendance | `liveevent.AttendanceEvents` | 227 | New guest enrollment and per-day claims implemented. All 28 rewards in calendar 231 verified on the host |
@@ -104,6 +104,21 @@ and its point cost before delivering the rewards. The remaining-point exchange
 uses the stock ratio of 200 gold per 10 points. Retries reuse their original
 reward result, including random draws. Earning new Roadmap points from ordinary
 stage activity is a separate integration.
+
+### Giant Capsule Machine
+
+Each of the three machines has its own prize pool and weights. Roll once or
+ten times with saved voucher coins. Each roll grants its prize and one empty
+capsule. The prize shop spends empty capsules and tracks the purchase limit
+of each offer. The Legend exclusive weapon box delivers the grade shown by
+the box, including when that grade is an evolution of a summonable weapon.
+
+Signed packet tests cover machine choice, coin and capsule balances, sold-out
+offers and delayed retries. An in-memory clone used temporary events to test
+all three machines and all 185 shop offers across the eleven editions with
+Global date windows longer than one day. The last claim grace period ended
+on November 3, 2026. The imported save has no machine event. Earning voucher
+coins from event missions and APK verification are outstanding.
 
 ### Marble dice and rewards
 
@@ -170,7 +185,7 @@ changes have not been verified through an eligible APK session.
    to event conditions. Reward claims need explicit asset/item mappings and
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward
    mock can be a separate explicit policy when requested.
-4. **Minigames.** Gachapon, roulette, quiz and juice each need their own
+4. **Minigames.** Roulette, quiz and juice each need their own
    draw/turn/result state, timers, validation and rewards. Client assets and an
    entry response do not supply these server rules.
 5. **Web and combat content.** Preserve or replace the web component separately;
