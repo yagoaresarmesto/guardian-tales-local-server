@@ -3,10 +3,13 @@
 
 import json
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from guardian_tales.campaigns.campaign import STAGE_CLEARED, STAGE_OPENED
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
+from guardian_tales.settlement import legacy_basecamp, legacy_heavenhold
 from guardian_tales.settlement.legacy_heavenhold import ENTER, RESOURCE
 from tests.village.test_village_harvest import VillageFixture
 
@@ -80,3 +83,60 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
                 "SELECT name FROM sqlite_master WHERE name='legacy_heavenhold_state'"
             ).fetchone()
         )
+
+    def test_basecamp_party_harvests_use_legacy_portal_clock_and_owned_ticket(self):
+        self.save_stage(110010014, STAGE_CLEARED)
+        p = self.store.account.profile()
+        user = p["User"]
+        hero = user["Characters"][0]
+        hero.update(BlessLevel=0, LimitBreaks=0)
+        user["ItemStackables"].append({"Id": 99, "ItemId": 110102, "Amount": 2, "Locked": False})
+        user["ItemIdCounter"] = 99
+        self.save_profile(p)
+        now = 1_800_000_000
+        state = self.call(None, ENTER, 75)[RESOURCE]
+        with self.assertRaises(PacketError):
+            self.call({"PartyId": 1}, legacy_basecamp.UNLOCK, 76)
+        state["DeployData"].append(
+            {"Id": 139, "SpecId": 200501, "WorkType": 0, "EndTime": now - 3600}
+        )
+        with self.db:
+            legacy_heavenhold.write(self.db, state)
+        data = SimpleNamespace(
+            slots={1: {"Level": 1, "PartySlotType": "None"}},
+            levels=[
+                {"Level": 1, "TotalExp": 1000, "NeedExp": 1000},
+                {"Level": 2, "TotalExp": 1200, "NeedExp": 200},
+            ],
+            items={110102: {"Type": "ticket", "Level": 2}},
+            heroes={
+                hero["CharacterId"]: {
+                    "OriginId": 1,
+                    "Rank": 1,
+                    "ElementalType": "None",
+                    "SummonCategory": "Story",
+                }
+            },
+            hero_scores={("Story", 1, 0): 70},
+            weapon_scores={},
+            guardian={
+                "GuardianPointItemId": 70013,
+                "PointToGoldRatio": 50,
+                "HarvestGuardianPointMaxTime": 86400,
+                "HarvestGuardianPointMinTime": 60,
+            },
+        )
+        with patch.object(legacy_basecamp.basecamp_parties, "catalog", return_value=data):
+            self.call({"PartyId": 1}, legacy_basecamp.UNLOCK, 77)
+            self.call({"PartyId": 1, "CharacterIds": [hero["Id"]]}, legacy_basecamp.CHANGE, 78)
+            with patch.object(legacy_basecamp.time, "time", return_value=now):
+                earned = self.call({"HarvestTime": now}, legacy_basecamp.HARVEST, 79)
+                self.assertEqual(earned["AddedItems"], [{"Id": 0, "ItemId": 70013, "Amount": 70}])
+                again = self.call({"HarvestTime": now}, legacy_basecamp.HARVEST, 80)
+                self.assertEqual(again["AddedItems"], [])
+            ticket = self.call({"Count": 1, "ItemId": 99}, legacy_basecamp.TICKET, 81)
+            self.assertEqual(ticket["AddedItems"], [{"Id": 0, "ItemId": 70013, "Amount": 140}])
+            self.assertEqual(ticket[RESOURCE]["DeployData"][-1]["EndTime"], now)
+            self.assertEqual(
+                self.call({"Count": 1, "ItemId": 99}, legacy_basecamp.TICKET, 81)["AddedItems"], []
+            )

@@ -16,3 +16,11 @@ Signed tests exercise the earlier story gate, the switch to modern Heavenhold,
 cache fields and reconnects. A temporary copy of the imported Global account
 with its stage flags set to the earlier range verified all 72 placements and
 the inn. This entry has yet to be verified on an eligible Android session.
+
+The legacy Guardian Base Camp uses its own portal clock and party collection.
+Unlocking and editing a slot uses the installed Guardian Level and hero
+requirements. Normal collection settles earned production from the previous
+harvest time, up to 24 hours. Tickets use an owned inventory instance and
+leave the normal collection clock intact. At the Guardian cap, excess points
+convert to gold. Signed tests and a copied imported save exercised both
+collection paths and verified that repeated requests do not pay twice.

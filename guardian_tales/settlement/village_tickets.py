@@ -50,6 +50,11 @@ def camp_ticket(user, state, data, body):
     score = basecamp_parties.hourly_score(user, state, data) * count * hours
     if not integer(score, minimum=1):
         raise ValueError("Assign a scoring Base Camp party before using a ticket")
+    ticket["Amount"] -= count
+    return camp_rewards(user, data, score, round_up=True)
+
+
+def camp_rewards(user, data, score, *, round_up=False):
     point = data.guardian["GuardianPointItemId"]
     bank = next((row["Amount"] for row in user["Assets"] if row["Id"] == point), 0)
     final = data.levels[-1]
@@ -58,8 +63,7 @@ def camp_ticket(user, state, data, body):
     points = min(remaining, score)
     # The capped ticket preview rounds conversion up, including a partial gold unit.
     ratio = data.guardian["PointToGoldRatio"]
-    gold = (score - points + ratio - 1) // ratio
-    ticket["Amount"] -= count
+    gold = (score - points + (ratio - 1 if round_up else 0)) // ratio
     return [notice(k, v) for k, v in ((point, points), (GOLD, gold)) if v]
 
 
