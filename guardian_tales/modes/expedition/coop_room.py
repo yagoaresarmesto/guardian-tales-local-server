@@ -3,6 +3,7 @@
 
 import json
 from functools import lru_cache
+from hashlib import sha256
 
 from guardian_tales.accounts import my_room
 from guardian_tales.heroes.characters import hero_transaction
@@ -18,11 +19,15 @@ from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 CREATE = "/coop-expedition/create"
 LOOKUP = "/coop-expedition/get-stage-id-by-room-id"
 JOIN = "/coop-expedition/join"
+ROOM_LIST = "/coop-expedition/get-room-list"
 CHARACTER = "/coop-expedition/select-character"
 STAGE = "/coop-expedition/select-stage"
 READY = "/coop-expedition/set-ready"
 LEAVE = "/coop-expedition/leave"
-ROUTES = (CREATE, LOOKUP, JOIN, CHARACTER, STAGE, READY, LEAVE)
+CHAT = "/coop-expedition/chat"
+ANIMATE = "/coop-expedition/animate"
+SIGNALS = (CHAT, ANIMATE)
+ROUTES = (CREATE, LOOKUP, JOIN, ROOM_LIST, CHARACTER, STAGE, READY, LEAVE, *SIGNALS)
 PUSH_ROOM = "/push/cooproom"
 PUSH_CREATED = "/push/matching/create"
 PUSH_JOINED = "/push/matching/join"
@@ -63,6 +68,11 @@ def catalog(path, stamp, size):
         data["Narratives"],
         sorted(json.loads(tables["guardianlevel"][1])["GuardianLevel"], key=lambda r: r["Level"]),
         {r["Id"]: r for r in json.loads(tables["items"][1])},
+        (
+            {r["Id"] for r in json.loads(tables["guildemojidata"][1])}
+            if "guildemojidata" in tables
+            else set()
+        ),
     )
 
 
@@ -75,7 +85,7 @@ def definitions(account):
 
 
 def select_stage(account, profile, ident, data, changing=False):
-    stages, narratives, guardian_levels, _ = data
+    stages, narratives, guardian_levels, _, _ = data
     stage = stages.get(ident) if integer(ident, minimum=1) else None
     if not stage:
         raise ValueError("Select an installed Co-op Expedition stage")
@@ -278,6 +288,36 @@ def change(account, profile, route, body, room, generation, data):
     return room
 
 
+def room_signal(route, body, owner, room, emoji_ids):
+    if not room or body.get("roomId") != room["id"]:
+        raise RoomNotFound()
+    value = {"SenderUserId": owner}
+    if route == CHAT:
+        message = body.get("message")
+        if (
+            body.keys() != {"roomId", "message"}
+            or not isinstance(message, str)
+            or not 1 <= len(message) <= 512
+            or not message.strip()
+            or any(ord(char) < 32 or 0xD800 <= ord(char) <= 0xDFFF for char in message)
+        ):
+            raise ValueError("Enter a Co-op room chat message")
+        value["Message"] = message
+        api = "/push/cooproom/chat"
+    else:
+        emoji, direction = body.get("emojiId"), body.get("direction")
+        if (
+            body.keys() != {"roomId", "emojiId", "direction"}
+            or type(emoji) is not int
+            or (emoji != -1 and emoji not in emoji_ids)
+            or direction not in ("None", "Idle", "Left", "Right")
+        ):
+            raise ValueError("Select an installed Co-op room emoji or facing direction")
+        value.update(EmojiId=emoji, Direction=direction)
+        api = "/push/cooproom/animate"
+    return Packet(2, json.dumps(value, separators=(",", ":")).encode(), api=api, body_type=1)
+
+
 def respond(account, route, body, operation_id):
     if (
         route not in ROUTES
@@ -290,6 +330,11 @@ def respond(account, route, body, operation_id):
         body = {}
     if not isinstance(body, dict):
         raise ValueError("Invalid Co-op Expedition room request")
+    if route == ROOM_LIST:
+        if body.keys() != {"stageId"} or not integer(body["stageId"], minimum=-1):
+            raise ValueError("Co-op room search requires its stage filter")
+        # The public search never reveals the sole account's private room.
+        return {"RoomList": []}, ()
     db = account.db
     if route == LOOKUP:
         if body.keys() != {"roomId"} or not isinstance(body["roomId"], str):
@@ -299,6 +344,8 @@ def respond(account, route, body, operation_id):
             raise RoomNotFound()
         return {"StageId": room["stage"]}, ()
     encoded = json.dumps([route, body], sort_keys=True, separators=(",", ":"))
+    if route == CHAT:
+        encoded = sha256(encoded.encode()).hexdigest()
     data = definitions(account)
     with hero_transaction(db):
         profile = account.profile()
@@ -318,10 +365,17 @@ def respond(account, route, body, operation_id):
             if receipt[0] != encoded:
                 raise ValueError("Co-op room request conflicts with its earlier receipt")
             # A late packet must not reopen an old room or publish a stale selection.
-            if not room or room["generation"] != receipt[1]:
+            if not room or room["generation"] != receipt[1] or route in SIGNALS:
                 return {}, ()
         else:
             generation = operation_id if route == CREATE or not room else room["generation"]
+            if route in SIGNALS:
+                updated = room_signal(route, body, owner, room, data[4])
+                db.execute(
+                    "INSERT INTO coop_private_receipts VALUES(?,?,?,?)",
+                    (owner, operation_id, encoded, generation),
+                )
+                return {}, (updated,)
             room = change(account, profile, route, body, room, generation, data)
             if room:
                 db.execute(

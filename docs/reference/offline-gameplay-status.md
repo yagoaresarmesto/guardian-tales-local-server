@@ -13,10 +13,10 @@ the counts or trace any path back to a game method. [Route audit](route-coverage
 |---|---:|---|
 | Already registered at baseline | 256 | Dispatch table at commit `36548cc`. |
 | Added and deployed in this audit | 200 | The last running game backend restarted from the updated checkout, returned HTTP 200, and retained the same saved profile checksum. |
-| Added and tested since that restart | 90 | Additional coverage includes the original Heavenhold, preserved events and rewards, local guild management, local account previews and clock, and Co-op Expedition room controls. The local backend is stopped. |
+| Added and tested since that restart | 93 | Additional coverage includes the original Heavenhold, preserved events and rewards, local guild management, local account previews and clock, and Co-op Expedition room controls. The local backend is stopped. |
 | Implemented, needs data | 4 | Legacy Heavenhold and Farm shops passed entry and purchase tests using fixture offers. The local import needs matching stock and prices. [Heavenhold shops](../heavenhold-shops.md) |
 | Solo practice only | 2 | Co-op Expedition stage start and results passed signed backend tests with one host. Ordinary battle rewards and progression remain open. [Private room](../coop-expedition-private-room.md) |
-| Still open | 181 | 26 possible offline gameplay calls, 127 guild or multiplayer calls, and 28 platform or service calls. |
+| Still open | 178 | 26 possible offline gameplay calls, 124 guild or multiplayer calls, and 28 platform or service calls. |
 | **Total** | **733** | Distinct game routes from the Android 3.57.0 client. The four registered HTTPS platform routes are counted separately. |
 
 Use the route sheet to assign work. It lists all 733 calls by exact path, status,
@@ -122,13 +122,13 @@ Shops and Co-op can investigate their data contracts in parallel.
 | Shops | 8 | Four handlers work with matching stock. The other routes still need generic or costume offers, or the Fortress currency spec and a way to earn its balance. [Heavenhold shops](../heavenhold-shops.md) |
 | Inventory and summons | 8 | Evolution Stones, expired limited mileage, and all six Summon Festival milestones passed on copies of the imported account. Start Dash and pickup exchanges still need a usable catalog and eligible tickets. [Exchange guide](../evolution-stone-exchange.md) |
 | Account and utility calls | 3 | Equipment repair, the local user summary, and profile decoration passed automated checks. The retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. The Orbital ranking screen uses its separate registered list route. [Equipment repair](../equipment-repair.md) · [Profile decoration](../profile-decoration.md) |
-| Co-op rooms and matching | 18 | Local room creation, role and preset updates, Ready, and leave passed signed and loopback tests. Room-code lookup and rejoin passed signed reconnect tests. Shared matchmaking and synchronized battles still need a separate host. [Private room](../coop-expedition-private-room.md) |
+| Co-op rooms and matching | 15 | Local room creation, role and preset updates, Ready, leave, room-code lookup, and rejoin passed signed tests. Browsing returns the local public room list, while private chat and emotes reach the host. Shared matchmaking and synchronized battles still need a separate host. [Private room](../coop-expedition-private-room.md) |
 | Guild and social features | 38 | The signed-in player can create, edit, rename, leave or disband a one-member guild. Creation costs 20,000 gold and renaming costs 2,000 paid gems. Guild notices, local application dismissal, expulsion acknowledgment and Friends preferences persist. Invites and other shared features need multiple accounts. |
 | Live PvP rooms and matching | 71 | Establish match lifecycle, peer state, and result authority across two local clients before implementing the individual Arena or Deathmatch variants. |
 | Services and external integrations | 28 | Legacy signup and clock resynchronization use the local identity and server time. Account previews verify local tokens and show the character saved in World 1. Purchases, ads, provider account operations and publisher services need their own integrations. |
 
 Of the 26 offline candidates, 16 have at least one identified direct native
-caller. The other ten need more reachability evidence. None of the 181 open calls
+caller. The other ten need more reachability evidence. None of the 178 open calls
 appears in this save's cumulative request counters. The route sheet includes
 client methods so contributors can investigate calls that their own playthroughs
 have yet to send.
@@ -154,9 +154,9 @@ or client asset dependency with the result.
 
 ## Route totals for this build
 
-The December 2, 2026 verified route sheet records **552 of 733** native game paths. This includes **296 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
+The December 2, 2026 verified route sheet records **555 of 733** native game paths. This includes **299 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
 
-### New handlers with verified local inputs (290)
+### New handlers with verified local inputs (293)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -166,7 +166,7 @@ Join the prefix and action in each row to form the exact request path.
 | `/auth/` | 3 | `get-previews`, `get-server-time`, `sign-up` |
 | `/collection/` | 6 | `check-new-item`, `claim-hero-knowledge`, `claim-item-mastery`, `claim-new-collection`, `claim-new-collection-all`, `claim-new-item-all` |
 | `/colosseum/` | 1 | `refresh-rechallenge` |
-| `/coop-expedition/` | 10 | `apply-slots`, `create`, `get-stage-id-by-room-id`, `get-stage-rankings`, `join`, `leave`, `mark-narrative`, `select-character`, `select-stage`, `set-ready` |
+| `/coop-expedition/` | 13 | `animate`, `apply-slots`, `chat`, `create`, `get-room-list`, `get-stage-id-by-room-id`, `get-stage-rankings`, `join`, `leave`, `mark-narrative`, `select-character`, `select-stage`, `set-ready` |
 | `/escape/` | 2 | `enter`, `select-characters` |
 | `/exchange/` | 6 | `boss-rush-token`, `evolve-stones`, `hero-ascend-ticket`, `kamazon-land`, `material`, `merch` |
 | `/expedition/` | 6 | `claim-district-reward`, `claim-special-collectibles-play-rewards`, `interact-collectibles`, `interact-special-collectibles`, `open-stage`, `upgrade` |
@@ -237,7 +237,7 @@ Join the prefix and action in each row to form the exact request path.
 | `/tower-infinity/` | 1 | `get-my-ranking` |
 | `/user/` | 1 | `account-buff-recall-character-growth` |
 
-### Outstanding guild and multiplayer calls (127)
+### Outstanding guild and multiplayer calls (124)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -246,7 +246,7 @@ Join the prefix and action in each row to form the exact request path.
 | `/arena/` | 11 | `cancel-matching`, `end-stage`, `enter`, `get-battle-infos`, `get-my-ranking`, `get-rankings`, `report-abuser/v2`, `report-connection-failed`, `request-matching`, `select-characters`, `start-stage` |
 | `/champion-arena/` | 13 | `cancel-matching`, `end-pick`, `end-stage`, `enter`, `get-battle-records`, `get-my-ranking`, `get-rankings`, `pick-character`, `request-matching`, `select-bans`, `start-pick`, `start-stage`, `win-by-default` |
 | `/chat/` | 6 | `channel`, `guild`, `guild/coop`, `invite-coop`, `move-channel`, `whisper` |
-| `/coop-expedition/` | 10 | `animate`, `cancel-matching`, `chat`, `get-room-list`, `give-like`, `kick`, `request-matching`, `save-troll`, `set-private-room`, `set-recruiting` |
+| `/coop-expedition/` | 7 | `cancel-matching`, `give-like`, `kick`, `request-matching`, `save-troll`, `set-private-room`, `set-recruiting` |
 | `/deathmatch/` | 15 | `cancel-matching`, `create`, `end-stage/v2`, `enter`, `get-my-ranking`, `get-rankings`, `join`, `leave`, `prepare-stage`, `request-matching`, `save-troll`, `select-characters`, `set-ready`, `set-team`, `start-stage` |
 | `/escape/` | 8 | `cancel-matching`, `chat`, `kick`, `request-join`, `request-matching`, `save-troll`, `set-private-room`, `set-ready` |
 | `/friend2/` | 12 | `accept`, `check-friend`, `invite-coop`, `presence`, `receive-gift`, `receive-send-gift`, `remove`, `request`, `search`, `send-gift`, `visit-farm`, `visit-pasture` |

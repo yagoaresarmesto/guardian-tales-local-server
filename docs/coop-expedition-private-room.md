@@ -26,6 +26,8 @@ To turn the trial off, remove the marker file. The signed practice packets have 
 | Create private room | `/coop-expedition/create` | An acknowledgment, a `/push/cooproom` with the roster, then `/push/matching/create` to open the lobby |
 | Look up your private room | `/coop-expedition/get-stage-id-by-room-id` | The stage assigned to the room code |
 | Rejoin your private room | `/coop-expedition/join` | An acknowledgment, the updated roster, then `/push/matching/join` |
+| Browse public rooms | `/coop-expedition/get-room-list` | An empty list because the local server only creates private rooms |
+| Chat or use an emoji in the private room | `/coop-expedition/chat` and `/coop-expedition/animate` | A local push for the signed-in host, with duplicates suppressed. The server stores only a request hash for chat. |
 | Change role or preset | `/coop-expedition/select-character` | An acknowledgment and the updated roster, including the selected hero's equipment |
 | Change challenge stage | `/coop-expedition/select-stage` | An acknowledgment and the updated room with readiness cleared |
 | Set or clear Ready | `/coop-expedition/set-ready` | An acknowledgment and the updated ready flag |

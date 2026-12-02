@@ -32,6 +32,7 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
             "coopexpedition": {"Chapters": [{"Id": 1}], "Narratives": [{"Id": 1, "ChapterId": 1}]},
             "stages": stages,
             "items": [],
+            "guildemojidata": [{"Id": 1}],
             "guardianlevel": {
                 "GuardianLevel": [{"Level": 1, "TotalExp": 100}, {"Level": 30, "TotalExp": 1000}]
             },
@@ -199,6 +200,7 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
         self.open_session(reconnect=True)
         self.assertEqual(self.call(code, coop_room.LOOKUP, 63), {"StageId": NORMAL})
         self.assertFalse(self.session.take_pushes())
+
         selection = {
             **code,
             "class": 2,
@@ -219,3 +221,49 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
         response = self.session.handle(parse_packet(encode_packet(request)))
         self.assertEqual((response.result_type, response.error), (1, "ERROR_PLAYROOM_NOT_FOUND"))
         self.assertFalse(self.session.take_pushes())
+
+    def test_room_discovery_and_local_signals_keep_private_stage_state(self):
+        created = self.send(coop_room.CREATE, MAKE, 71)
+        code = {"roomId": created["RoomId"]}
+        before = self.store.account.profile()
+        for i, stage in enumerate((-1, 0, NORMAL), 72):
+            self.assertEqual(
+                self.call({"stageId": stage}, coop_room.ROOM_LIST, i), {"RoomList": []}
+            )
+        self.reject(coop_room.ROOM_LIST, {"stageId": True}, 75)
+        self.reject(coop_room.CHAT, {**code, "message": " "}, 75)
+        self.reject(coop_room.ANIMATE, {**code, "emojiId": 9999, "direction": "None"}, 75)
+        self.reject(coop_room.ANIMATE, {**code, "emojiId": -1, "direction": "invalid"}, 75)
+        owner = before["User"]["Id"]
+        events = (
+            (
+                coop_room.CHAT,
+                {"message": "Ready for practice"},
+                {"Message": "Ready for practice"},
+                "chat",
+            ),
+            (
+                coop_room.ANIMATE,
+                {"emojiId": -1, "direction": "Left"},
+                {"EmojiId": -1, "Direction": "Left"},
+                "animate",
+            ),
+            (
+                coop_room.ANIMATE,
+                {"emojiId": 1, "direction": "None"},
+                {"EmojiId": 1, "Direction": "None"},
+                "animate",
+            ),
+        )
+        for i, (route, payload, expected, suffix) in enumerate(events, 76):
+            self.assertEqual(self.call({**code, **payload}, route, i), {})
+            (push,) = self.session.take_pushes()
+            self.assertEqual(
+                (push.api, push.packet_type, push.sequence_id), (f"/push/cooproom/{suffix}", 2, 0)
+            )
+            self.assertEqual(json.loads(push.body), {"SenderUserId": owner, **expected})
+            self.assertEqual(self.call({**code, **payload}, route, i), {})
+            self.assertFalse(self.session.take_pushes())
+        self.assertNotIn("Ready for practice", "\n".join(self.db.iterdump()))
+        self.assertEqual(self.send(coop_room.CREATE, MAKE, 71), created)
+        self.assertEqual(self.store.account.profile(), before)
