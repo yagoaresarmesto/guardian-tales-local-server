@@ -15,7 +15,7 @@ By default the host's Ready button updates the lobby. The offline backend also o
    ```
 
 2. Open Co-op Expedition, choose an unlocked stage and create a private room. Pick a role and preset, then press the host's **Start** button. It submits Ready for the host. The server reads the trial setting on this request.
-3. Use a fresh private room for the next run. The server accepts one started practice battle per room and records its result without charging an entry, distributing items or unlocking stages.
+3. After the results, **Retry** returns you to the private lobby with the same room code, stage and preset. Press **Start** again to get a new match ID. You can also leave and create a fresh room. Practice records its result without charging an entry, distributing items or unlocking stages.
 
 To turn the trial off, remove the marker file. The signed practice packets have been tested against a copy of the imported save. Launch, combat and return through the actual game UI still need confirmation. Classic Co-op Fire Defense uses a separate stage, results panel and API.
 
@@ -34,6 +34,7 @@ To turn the trial off, remove the marker file. The signed practice packets have 
 | Launch solo practice | `/push/coop` after the host's Ready request | A match ID, selected stage, host, four slots with one player and no observers. An explicit native test room can also request this trial. |
 | Start solo practice | `/coop-expedition/start-stage` | An acknowledgment for the match issued to this player and this room revision |
 | End solo practice | `/coop-expedition/end-stage` | An acknowledgment with `RewardState` and `AddedCoopPoint` both zero and an empty `AddedItems` |
+| Retry a finished private practice battle | `/coop-expedition/rechallenge` | The roster with readiness cleared, followed by `/push/matching/join` to return to the private lobby |
 | Leave | `/coop-expedition/leave` | An acknowledgment that lets the host return to the map |
 
 The server stores the room and request receipts in the local database. The same saved account can rejoin an open room with its six-character code after reconnecting. Replaying a request for a closed room leaves any newer room intact.

@@ -19,6 +19,7 @@ from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 CREATE = "/coop-expedition/create"
 LOOKUP = "/coop-expedition/get-stage-id-by-room-id"
 JOIN = "/coop-expedition/join"
+RECHALLENGE = "/coop-expedition/rechallenge"
 ROOM_LIST = "/coop-expedition/get-room-list"
 CHARACTER = "/coop-expedition/select-character"
 STAGE = "/coop-expedition/select-stage"
@@ -27,7 +28,7 @@ LEAVE = "/coop-expedition/leave"
 CHAT = "/coop-expedition/chat"
 ANIMATE = "/coop-expedition/animate"
 SIGNALS = (CHAT, ANIMATE)
-ROUTES = (CREATE, LOOKUP, JOIN, ROOM_LIST, CHARACTER, STAGE, READY, LEAVE, *SIGNALS)
+ROUTES = (CREATE, LOOKUP, JOIN, RECHALLENGE, ROOM_LIST, CHARACTER, STAGE, READY, LEAVE, *SIGNALS)
 PUSH_ROOM = "/push/cooproom"
 PUSH_CREATED = "/push/matching/create"
 PUSH_JOINED = "/push/matching/join"
@@ -262,6 +263,26 @@ def change(account, profile, route, body, room, generation, data):
         if body:
             raise ValueError("Leaving the private Co-op room takes no arguments")
         return None
+    if route == RECHALLENGE:
+        if (
+            body.keys() != {"roomId", "stageId", "class", "slotId"}
+            or body["roomId"] != room["id"]
+            or not integer(body["stageId"], minimum=1)
+            or body["stageId"] != room["stage"]
+            or not integer(body["slotId"], 5)
+            or body["slotId"] != room["slot"]
+            or not integer(role_number(body["class"]), 3, 1)
+            or role_number(body["class"]) != room["role"]
+            or not coop_practice.can_retry(account, profile["User"]["Id"], room)
+        ):
+            raise ValueError("Retry requires the finished private practice room, stage and preset")
+        select_stage(account, profile, room["stage"], data)
+        selection(account, profile, room["role"], room["slot"])
+        if not integer(room["cas"], INT_MAX - 1):
+            raise ValueError("Co-op room reached its maximum revision")
+        revision = room["cas"] + 1
+        room.update(generation=generation, ready=False, cas=revision, retry_revision=revision)
+        return room
     fields = {
         CHARACTER: {"class", "slotId", "roomId"},
         STAGE: {"StageId", "RoomId"},
@@ -367,8 +388,12 @@ def respond(account, route, body, operation_id):
             # A late packet must not reopen an old room or publish a stale selection.
             if not room or room["generation"] != receipt[1] or route in SIGNALS:
                 return {}, ()
+            if route == RECHALLENGE and room["cas"] != room.get("retry_revision"):
+                return {}, ()
         else:
-            generation = operation_id if route == CREATE or not room else room["generation"]
+            generation = (
+                operation_id if route in (CREATE, RECHALLENGE) or not room else room["generation"]
+            )
             if route in SIGNALS:
                 updated = room_signal(route, body, owner, room, data[4])
                 db.execute(
@@ -393,7 +418,7 @@ def respond(account, route, body, operation_id):
         if not room:
             return {}, ()
         updates = (packet(account, profile, room, data),)
-        if route in (CREATE, JOIN):
+        if route in (CREATE, JOIN, RECHALLENGE):
             # The normal response clears old room state. Populate the room before
             # CommitJoinRoom transitions from the expedition map to the host lobby.
             updates += (

@@ -15,6 +15,23 @@ PUSH = "/push/coop"
 RESULTS = {"Victory": 1, "Draw": 2, "Defeated": 3, "Timeout": 4}
 
 
+def can_retry(account, owner, room):
+    if not room["test"] and not (account.references.directory / MARKER).is_file():
+        return False
+    db = account.db
+    if not db.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='coop_solo_runs' AND type='table'"
+    ).fetchone():
+        return False
+    return (
+        db.execute(
+            "SELECT 1 FROM coop_solo_runs WHERE owner=? AND generation=? AND revision=? AND status='finished'",
+            (owner, room["generation"], room["cas"]),
+        ).fetchone()
+        is not None
+    )
+
+
 def offer(account, room, roster, operation_id, replay):
     """Issue once in the private room's transaction; retry only an unstarted offer."""
     db = account.db

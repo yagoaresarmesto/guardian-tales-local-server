@@ -103,3 +103,41 @@ class SoloPracticeTests(unittest.TestCase):
         self.assertEqual(self.client.call({"coopId": match["CoopId"]}, practice.START, 80), {})
         lost = self.end(match, "Defeated")
         self.assertEqual(self.client.call(lost, practice.END, 81)["RewardState"], 0)
+
+    def test_rechallenge_after_private_settlement_reopens_one_lobby(self):
+        original = self.client.store.account.profile()
+        self.marker.touch()
+        room = self.enter()
+        retry = {"roomId": room["RoomId"], "stageId": rooms.NORMAL, "class": 1, "slotId": 0}
+        self.client.reject(lobby.RECHALLENGE, retry, 77)
+        first = self.ready(room, 71)[1][1]
+        self.client.call({"coopId": first["CoopId"]}, practice.START, 72)
+        self.client.reject(lobby.RECHALLENGE, retry, 77)
+        self.client.call(self.end(first, "Defeated"), practice.END, 73)
+        self.client.open_session(reconnect=True)
+        self.client.reject(lobby.RECHALLENGE, dict(retry, roomId="other"), 77)
+        self.client.reject(lobby.RECHALLENGE, dict(retry, stageId=rooms.HARD), 77)
+        self.client.reject(lobby.RECHALLENGE, dict(retry, slotId=True), 77)
+        self.client.reject(lobby.RECHALLENGE, dict(retry, **{"class": "Healer"}), 77)
+        self.assertEqual(self.client.call(retry, lobby.RECHALLENGE, 77), {})
+        roster, transition = self.client.session.take_pushes()
+        self.assertEqual((roster.api, transition.api), (lobby.PUSH_ROOM, lobby.PUSH_JOINED))
+        value = json.loads(roster.body)
+        self.assertEqual(value["RoomId"], room["RoomId"])
+        self.assertFalse(value["Slots"][0]["IsReady"])
+        self.assertEqual(json.loads(transition.body), {"Mode": 7, "Success": True, "Error": None})
+        self.assertEqual(self.client.call(retry, lobby.RECHALLENGE, 77), {})
+        self.assertEqual(self.client.session.take_pushes(), (roster, transition))
+        self.client.reject(lobby.RECHALLENGE, retry, 78)
+        second = self.ready(value, 79)[1][1]
+        self.assertNotEqual(first["CoopId"], second["CoopId"])
+        self.assertEqual(self.client.call(retry, lobby.RECHALLENGE, 77), {})
+        self.assertFalse(self.client.session.take_pushes())
+        self.client.call({"coopId": second["CoopId"]}, practice.START, 80)
+        self.assertEqual(
+            self.client.call(self.end(second, "Victory"), practice.END, 81)["RewardState"], 0
+        )
+        self.client.send(lobby.LEAVE, None, 82)
+        self.assertEqual(self.client.call(retry, lobby.RECHALLENGE, 77), {})
+        self.assertFalse(self.client.session.take_pushes())
+        self.assertEqual(self.client.store.account.profile(), original)
