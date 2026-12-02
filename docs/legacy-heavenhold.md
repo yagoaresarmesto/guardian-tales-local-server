@@ -6,7 +6,8 @@ Global feature table. It returns a separate `UserHeavenHold` resource to the
 legacy client's `/heavenhold/enter` request.
 
 On the first visit, the local backend seeds the 72 original deployment spots,
-the level-one inn at its native grid location, and the original sealed portals.
+then applies the installed starting layout. This restores the level-one inn,
+Park, story portals, vendor, and obstacles at their original locations.
 It writes the legacy response once, so reopening keeps both the placements
 and their original clocks. The initial local visitor schedule uses up to four
 eligible owned followers. Shop stock and assigned parties start empty. If an
@@ -15,7 +16,8 @@ import includes a captured legacy entry response, it serves as the initial state
 Signed tests exercise the earlier story gate, the switch to modern Heavenhold,
 cache fields and reconnects. A temporary copy of the imported Global account
 with its stage flags set to the earlier range verified all 72 placements and
-the inn. This entry has yet to be verified on an eligible Android session.
+the initial building, vendor, and portal IDs. This entry has yet to be verified
+on an eligible Android session.
 
 The legacy Guardian Base Camp uses its own portal clock and party collection.
 Unlocking and editing a slot uses the installed Guardian Level and hero

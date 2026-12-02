@@ -55,13 +55,24 @@ def available(account):
 def initial(account, now):
     data = account.references.read_bytes("static_data_get.bin")
     spots, inn_spot, inn, *_ = catalog(data)
+    tables = source_tables(data)
+    preset = {inn_spot: inn}
+    if "heavenholdpreset2" in tables:
+        rows = json.loads(tables["heavenholdpreset2"][1])
+        known_spots = {s["Id"] for s in spots}
+        known_deployments = {s["Id"] for s in json.loads(tables["heavenholddeploydata"][1])}
+        if len({s["Id"] for s in rows}) != len(rows) or any(
+            s["Id"] not in known_spots or s["SpecId"] not in known_deployments for s in rows
+        ):
+            raise ValueError("Invalid Legacy Heavenhold starting layout")
+        preset.update({s["Id"]: s["SpecId"] for s in rows})
     start = now.isoformat()
     tomorrow = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return {
         "DeployData": [
             {
                 "Id": s["Id"],
-                "SpecId": inn if s["Id"] == inn_spot else s["SpecId"],
+                "SpecId": preset.get(s["Id"], s["SpecId"]),
                 "WorkType": 0,
                 "EndTime": 0,
             }
