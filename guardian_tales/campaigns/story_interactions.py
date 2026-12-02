@@ -173,7 +173,7 @@ def execute(account, profile, route, body):
             raise ValueError("Expected a stage ID for radar")
         stage_id = next(iter(body.values()))
     if not integer(stage_id, minimum=1) or str(stage_id) not in load(account.references)[1]:
-        raise ValueError("Unknown main story stage")
+        raise ValueError("Unknown story stage")
     if route in (RANKINGS, RADAR):
         if not progress["StageStates"].get(str(stage_id), 0) & STAGE_OPENED:
             raise ValueError("Open the story stage first")

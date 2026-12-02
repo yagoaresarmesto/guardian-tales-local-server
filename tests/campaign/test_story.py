@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from guardian_tales.campaigns.story import load_story_catalog, open_eligible_stages
+from guardian_tales.campaigns.story_data import parse
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -238,6 +239,131 @@ class NativeStoryTests(unittest.TestCase):
             ).fetchall(),
             [(1, 1), (2, 1)],
         )
+
+    def test_standalone_story_exit_checkpoints_and_rewards(self):
+        root = self.account.references.directory
+        profile = self.account.profile()
+        next(a for a in profile["User"]["Assets"] if a["Id"] == 70032)["Amount"] = 60
+        profile["UserProgress"]["QuestProgresses"].append(
+            {"Id": 60068, "Grade": -1, "InnerProgress": 0, "CustomStates": None}
+        )
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+        start, following, last, challenge = 601080001, 601080002, 601080003, 611080001
+        chapter = {
+            "ChapterId": 60108,
+            "Chapters": "event_messenger",
+            "FirstStageId": start,
+            "LastStageId": last,
+        }
+        rows = [
+            {
+                "Id": number,
+                "Name": name,
+                "Tilemap": {"Default": name},
+                "Stamina": 0,
+                "SideStoryStamina": 10 if number == challenge else 15,
+                "IsOpened": opened,
+                "Quests": [60068] if number == following else [],
+            }
+            for number, name, opened in (
+                (start, "bridge_1", True),
+                (following, "bridge_2", False),
+                (last, "bridge_3", False),
+                (challenge, "substage_bridge_1", True),
+            )
+        ]
+        tables = {
+            "chapterdata": {"Chapter": [chapter]},
+            "stages": rows,
+            "quests": [
+                {
+                    "Id": 60068,
+                    "Chapter": 60108,
+                    "EndingGrades": [0],
+                    "ProgressOpenStages": {"3": [last]},
+                }
+            ],
+            "items": [{"Id": 70009, "Type": "goods"}],
+            "stagemetaitem": {"bridge_1": {"HandleNames": {"PurpleCoin": ["", "coin"]}}},
+            "chapterprogressreward": [
+                {
+                    "StageType": 60,
+                    "Difficulty": 0,
+                    "ChapterId": 108,
+                    "Rewards": [{"ItemId": 70009, "Amount": 10}],
+                },
+            ],
+        }
+        raw = "".join(
+            f"{name}\n{body}\n1\n{digest(body.encode())}\n"
+            for name, body in ((name, json.dumps(value)) for name, value in tables.items())
+        )
+        static = compress((raw + "\n\n\n").encode())
+        (root / "static_data_get.bin").write_bytes(static)
+        self.assertEqual(parse(static), ({}, {}, {}))
+        (root / "standalone_story_maps.json").write_text(
+            json.dumps(
+                {
+                    "tilemaps": {
+                        "bridge_1": {
+                            "handles": {"7": {"next_bridge": 1, "inner_room": 2}},
+                            "events": {
+                                "exits": {"next_bridge": "bridge_2"},
+                                "inner_exits": {"inner_room": True},
+                            },
+                        },
+                        "bridge_2": {"handles": {"7": {}}, "events": {}},
+                        "bridge_3": {"handles": {"7": {}}, "events": {}},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        for stage in (following, last, challenge):
+            with self.assertRaises(PacketError):
+                self.call("/stage/start-stage", {"StageId": stage})
+        progress = self.call("/stage/get-stage-progresses", {"ChapterCode": 60108})
+        self.assertEqual(set(progress["StageProgresses"]), {str(start), str(following), str(last)})
+        progress = self.call("/stage/get-stage-progresses", {"ChapterCode": 61108})
+        self.assertEqual(set(progress["StageProgresses"]), {str(challenge)})
+
+        def finish(stage, exit_name=None):
+            return self.call(
+                "/stage/end-stage", {"StageId": stage, "ExitName": exit_name, "IsClearExit": True}
+            )
+
+        entry = self.call("/stage/start-stage", {"StageId": start})
+        self.assertEqual(next(a["Amount"] for a in entry["User"]["Assets"] if a["Id"] == 70032), 45)
+        with self.assertRaises(PacketError):
+            finish(start, "inner_room")
+        coins = {"StageId": start, "Items": [{"Id": 1, "ItemId": 70016}]}
+        self.call("/stage/pick-stage-coins", coins)
+        retry = self.call("/stage/pick-stage-coins", coins)
+        self.assertEqual(next(a["Amount"] for a in retry["User"]["Assets"] if a["Id"] == 70016), 1)
+        finish(start, "next_bridge")
+        self.call("/stage/start-stage", {"StageId": following})
+        quest = {"StageId": following, "QuestId": 60068}
+        self.call("/stage/start-quest", quest)
+        progress = self.call("/stage/progress-quest", quest | {"InnerProgress": 3})
+        self.assertIn(last, progress["OpenedStages"])
+        self.call(
+            "/stage/clear-quest",
+            quest | {"Grade": 0, "StageCustom": {"QuestCustomState": {"tested": 1}}},
+        )
+        stored = next(
+            q for q in self.account.profile()["UserProgress"]["QuestProgresses"] if q["Id"] == 60068
+        )
+        self.assertEqual(stored["CustomStates"], {"tested": 1})
+        finish(following)
+        self.call("/stage/start-stage", {"StageId": last})
+        finish(last)
+        self.call("/stage/start-stage", {"StageId": challenge})
+        reward = "/user/claim-chapter-progress-rewards", {"ChapterCode": 60108}
+        self.assertEqual(
+            self.call(*reward)["AddedItems"], [{"Id": 0, "ItemId": 70009, "Amount": 10}]
+        )
+        self.assertEqual(self.call(*reward)["AddedItems"], [])
 
 
 class StoryEntryTests(unittest.TestCase):

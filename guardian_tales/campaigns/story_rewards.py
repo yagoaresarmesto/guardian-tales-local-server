@@ -33,7 +33,7 @@ def reward_tables(body):
     chapters = {
         r["StageType"] * 1000 + r["Difficulty"] * 100 + r["ChapterId"]: r["Rewards"]
         for r in table("chapterprogressreward", [])
-        if r["StageType"] == 10
+        if r["StageType"] in (10, 60)
     }
     followers = {r["Id"]: r for r in table("followers", {}).get("Rewards", [])}
     features = {r["Id"]: r for r in table("unlockfeature", [])}
@@ -67,10 +67,13 @@ def claim(account, route, request):
         claimed_worlds = claimed["ChapterProgress"]
         if key in claimed_worlds:
             return {"UserClaimedReward": claimed, "AddedItems": []}
+        quest_chapter = key if key // 1000 == 60 else key - 10000
         if (
             any(not progress["StageStates"].get(s, 0) & STAGE_CLEARED for s in world[key])
             or any(
-                q["Id"] not in complete for q in quests.values() if q.get("Chapter") == key - 10000
+                q["Id"] not in complete
+                for q in quests.values()
+                if q.get("Chapter") == quest_chapter
             )
             or any(
                 profile[k].get(str(key), {}).get("Current", -1)

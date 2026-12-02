@@ -1934,6 +1934,50 @@ save and entered and returned from a stage there. The Inn main clear was
 also verified in-game. A fresh playthrough of every world, script branch
 and cutscene is still unverified.
 
+## Standalone stories
+
+Open the existing Side Story menu and choose a Side Story, Short Story, or
+Memorial available to your client. The Messenger episode uses its Bridge Story
+map. Existing story prerequisites, the client’s regional availability rules
+and on-demand downloads still apply. The challenge stages open after the
+corresponding episode’s final story stage.
+
+| Content in the 3.57.0 backend catalog | Episodes | Stages |
+|---|---:|---:|
+| Side Stories including the Messenger Bridge Story | 8 | 39 |
+| Short Stories including collaboration episodes | 22 | 24 |
+| Memorials | 6 | 6 |
+| Side Story challenge stages | | 26 |
+| Total | 36 | 95 |
+
+The stages use the existing campaign requests. Named exits and quest
+checkpoints unlock subsequent stages. Story pickups, quest rewards, first-clear
+gems, and chapter rewards use the installed tables and save progress locally.
+Side Stories and Short Stories share event purple coins. The numbered
+world completion tool keeps its original scope. A fresh local guest plays
+with normal prerequisites. Imported accounts use the existing campaign test
+permission.
+
+The local reference bundle needs `standalone_story_maps.json` for named exits
+and handle indices that do not appear in the static table. Generate it once for
+the matching build from your externally decoded `KONG` tilemaps. The input
+directory contains the decoded `.bytes` files, while the CDN uses the original
+client resources.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.build_standalone_story_catalog --reference-dir .\local\client-data\reference --tilemap-dir <decoded-Tilemaps-directory>
+```
+
+Keep the generated index with the other local reference files. The helper
+validates the input and refuses to overwrite an existing index. The installed
+Android resource bundle must also contain the matching tilemaps and on-demand
+archives.
+
+Signed backend checks exercised all 95 stage entries and clears, map pickups,
+quest checkpoints, and all eight Side Story chapter claims on a copy of the
+imported save. Menu visibility, downloads and full episode playthroughs still
+need Android verification.
+
 The optional monster catalog contains `stages`, mapping string stage IDs to
 objects keyed by public monster handle. Each handle has exactly `index`,
 `experience` and `gold`: an index from 1 through 254, unique within the stage,

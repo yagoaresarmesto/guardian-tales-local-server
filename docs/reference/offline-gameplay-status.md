@@ -44,6 +44,7 @@ earlier checks. The new route totals measure backend dispatch coverage.
 
 | Area | What works on the local backend | Limits relevant to playing |
 |---|---|---|
+| Standalone stories | The existing stage routes accept all 95 stages across Side Stories, Bridge Story, Short Stories, Memorials and Side Story challenges. Signed tests exercised chapter reads, every stage entry and clear, quest checkpoints, map pickups, and chapter claims. | Matching tilemaps and the standalone map index are required. Menu visibility and playthroughs still need Android checks. [Standalone stories](../reference-data.md#standalone-stories) |
 | Tower, Rift and Awakening Dungeon | Start and finish battles, sweep eligible stages and handle the supported refills. The installed Tower catalog has 505 floors in 14 groups. | Stage unlocks, party requirements, tickets and costs still apply. |
 | Expedition | Solo Expedition progression, district and stage operations, rankings and practice now have handlers for all 13 known paths. | Solo Expedition, Unexplored Expedition and Co-op Expedition use different protocols. |
 | Raid and Colosseum | The remaining Guild Raid practice operations and individual Colosseum rematch refresh work. Boss Rush supports three scored steps, ten team slots, individual rankings and threshold claims. | Its last Global scoring window closed August 18, 2026. A three-team run on a copied save used an in-season test clock. [Boss Rush](../single-raid.md) |

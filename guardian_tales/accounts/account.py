@@ -738,6 +738,8 @@ class AccountStore:
         specs = FIRST_STAGE_PICKUPS
         purple_coin = 71000 + stage_id % 1000000 // 10000
         if stage_id != FIRST_STAGE_ID:
+            stage = load_native_story(self.references)[1].get(str(stage_id), {})
+            purple_coin = stage.get("purple_coin", purple_coin)
             handles = stage_handles(self.references, stage_id)
             specs = {
                 purple_coin: (2, set(handles.get("2", {}).values())),

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Main-story specifications from the preserved client tables."""
+"""Numbered campaign and standalone story specifications from the client tables."""
 
 import json
 from functools import lru_cache
@@ -17,23 +17,26 @@ def load(references):
 
 @lru_cache(maxsize=2)
 def _parsed_file(path, stamp, size):
-    return parse(path.read_bytes())
+    return parse(path.read_bytes(), include_standalone=True)
 
 
 @lru_cache(maxsize=2)
-def parse(body):
+def parse(body, *, include_standalone=False):
     _, tables = records(decode(body))
     if not {"chapterdata", "stages", "quests"} <= tables.keys():
         return {}, {}, {}
 
     chapters = {}
+    standalone = {}
     for row in json.loads(tables["chapterdata"][1])["Chapter"]:
         code = row["ChapterId"]
-        if (
-            row.get("FirstStageId")
-            and 10000 < code < 10300
-            and row["Chapters"].startswith("chapter_")
-        ):
+        if not row.get("FirstStageId"):
+            continue
+        name = row["Chapters"]
+        if 10000 < code < 10300 and name.startswith("chapter_"):
+            chapters[code] = []
+        elif include_standalone and name.startswith(("event_", "shortstory_", "memorial_")):
+            standalone[code] = row
             chapters[code] = []
 
     required_previous = {}
@@ -52,9 +55,18 @@ def parse(body):
     for row in json.loads(tables["stages"][1]):
         stage_id = row["Id"]
         chapter_code = stage_id // 10000
+        challenge = (
+            61000 <= chapter_code < 62000
+            and chapter_code - 1000 in standalone
+            and (row.get("Name") or "").startswith("substage_")
+        )
         # Main stages and side stages/passages share the story map's chapter code.
         if 11000 < chapter_code < 11300:
             chapter_code -= 1000
+        if challenge:
+            # The challenge tab requests its own code. Its stages do not affect
+            # the story tab's completion and collectible totals.
+            chapters.setdefault(chapter_code, [])
         if chapter_code not in chapters:
             continue
         key = str(stage_id)
@@ -75,12 +87,26 @@ def parse(body):
             "requires_discovery": not (row.get("IsOpened") or required_stage or required_quests)
             or bool(row.get("MarkerCondition")),
         }
+        chapter = standalone.get(chapter_code - 1000 if challenge else chapter_code)
+        if chapter:
+            stage = stages[key]
+            stage["standalone"] = True
+            if chapter["Chapters"].startswith(("event_", "shortstory_")):
+                # The native ChapterCode groups both episode types under one currency.
+                stage["purple_coin"] = 70016
+            if chapter["Chapters"].startswith("event_"):
+                stage["stamina"] = row.get("SideStoryStamina") or row["Stamina"]
+            if challenge and row.get("IsOpened") and chapter.get("LastStageId"):
+                # The native challenge tab opens after the episode's final story stage.
+                stage["requires_cleared"] = [chapter["LastStageId"]]
 
     story_quest_ids = {quest_id for stage in stages.values() for quest_id in stage["quest_ids"]}
     quests = {
         r["Id"]: r
         for r in json.loads(tables["quests"][1])
-        if r["Id"] in story_quest_ids or 10000 + (r.get("Chapter") or 0) in chapters
+        if r["Id"] in story_quest_ids
+        or 10000 + (r.get("Chapter") or 0) in chapters
+        or r.get("Chapter") in standalone
     }
     return chapters, stages, quests
 
@@ -93,6 +119,7 @@ def stage_quest(stages, quests, stage_id, quest_id):
     return (
         quest_id in quests
         and quests[quest_id].get("Type") == "Hidden"
-        and stage.get("chapter") == 10000 + (quests[quest_id].get("Chapter") or 0)
+        and stage.get("chapter")
+        == (0 if stage.get("standalone") else 10000) + (quests[quest_id].get("Chapter") or 0)
         and not any(quest_id in s["quest_ids"] for s in stages.values())
     )

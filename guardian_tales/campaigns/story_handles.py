@@ -8,6 +8,7 @@ from guardian_tales.modes.guild.raid_static import decode, records
 
 CATALOG = "story_handles.json"
 EVENT_CATALOG = "story_map_events.json"
+STANDALONE_CATALOG = "standalone_story_maps.json"
 CATEGORIES = {
     "General": "1",
     "PurpleCoin": "2",
@@ -84,12 +85,16 @@ def metadata(references, stage_id):
 
 def map_events(references, stage_id, *, required=False):
     tilemap = catalog(references).get("maps", {}).get(stage_id)
+    supplemental = _map_row(references, STANDALONE_CATALOG, tilemap).get("events")
+    if supplemental is not None:
+        return supplemental
     return _map_row(references, EVENT_CATALOG, tilemap, required)
 
 
 def stage_handles(references, stage_id):
     tilemap = catalog(references).get("maps", {}).get(stage_id)
-    row = dict(_map_row(references, CATALOG, tilemap))
+    supplemental = _map_row(references, STANDALONE_CATALOG, tilemap).get("handles", {})
+    row = supplemental | _map_row(references, CATALOG, tilemap)
     for key, names in metadata(references, stage_id).get("HandleNames", {}).items():
         if key in CATEGORIES:
             row[CATEGORIES[key]] = {

@@ -33,6 +33,16 @@ def custom_state(value):
     return value
 
 
+def saved_custom_state(quest):
+    states = quest.get("CustomStates")
+    # Imported profiles store null for quests that have never set a variable.
+    if states is None:
+        return {}
+    if not isinstance(states, dict):
+        raise ValueError("Invalid saved story quest custom state")
+    return states
+
+
 def save_profile(account, profile):
     account.db.execute(
         "UPDATE local_account SET profile=? WHERE id=1",
@@ -183,8 +193,9 @@ def apply_custom(account, profile, stage_id, custom, quest_id=None):
     if quest is None:
         raise ValueError("Start the quest before saving its variables")
     values = custom_state(fields["QuestCustomState"])
-    if any(quest["CustomStates"].get(k) != v for k, v in values.items()):
-        quest["CustomStates"].update(values)
+    state = saved_custom_state(quest)
+    if any(state.get(k) != v for k, v in values.items()):
+        quest["CustomStates"] = state | values
         progress["Cas"] += 1
         return True
     return False
@@ -231,12 +242,10 @@ def handle(account, route, request):
     quest = next((q for q in progress["QuestProgresses"] if q["Id"] == quest_id), None)
     if quest is None:
         raise ValueError("Start the story quest before saving its progress")
-    state = quest.get("CustomStates")
-    if not isinstance(state, dict):
-        raise ValueError("Invalid saved story quest custom state")
+    state = saved_custom_state(quest)
     if route == SET_QUEST_CUSTOM:
         if any(state.get(key) != v for key, v in values.items()):
-            state.update(values)
+            quest["CustomStates"] = state | values
             progress["Cas"] += 1
             with account.db:
                 save_profile(account, profile)
