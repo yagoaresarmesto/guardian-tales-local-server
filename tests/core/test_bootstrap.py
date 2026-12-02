@@ -61,6 +61,56 @@ class BootstrapTests(unittest.TestCase):
         self.assertFalse(self.session.signed_in)
         self.assertEqual(self.db.execute("SELECT sign_in_count FROM guest").fetchone()[0], 0)
 
+    def test_legacy_signup_initializes_identity_without_completing_the_prologue(self):
+        body = {"AuthKind": 0, "AccessToken": "local-guest", "SystemInfo": {}}
+        before = self.session.store.account.profile()
+        with self.assertRaises(PacketError):
+            self.session.handle(request({**body, "AuthKind": True}, "/auth/sign-up"))
+        signed = json.loads(self.session.handle(request(body, "/auth/sign-up")).body)
+        self.assertTrue(self.session.signed_in)
+        self.assertTrue(signed["NeedPrologue"])
+        self.assertEqual(signed["UserId"], before["User"]["Id"])
+        self.assertEqual(self.session.store.account.profile(), before)
+        reconnect = request({"AuthKind": 0, "AccessToken": "same-local-guest", "Reconnect": True})
+        response = json.loads(self.session.handle(reconnect).body)
+        self.assertEqual(response["Uuid"], signed["Uuid"])
+
+    def test_account_previews_accept_only_issued_local_credentials(self):
+        body = {"AppId": "422316", "AuthKind": 0}
+        route = "/auth/get-previews"
+
+        def preview(token):
+            return json.loads(
+                self.session.handle(request({**body, "AccessToken": token}, route)).body
+            )["Previews"]
+
+        with self.assertRaises(PacketError):
+            preview("invalid")
+        creds = self.session.store.platform_credentials()
+        self.assertEqual(preview(creds["kongAccessToken"]), [])
+        self.session.store.account.complete_prologue(
+            "Example",
+            {
+                "IsMale": True,
+                "VoiceType": 1,
+                "Weapon1ItemId": 9010010,
+                "Weapon2ItemId": 9080010,
+                "BobLindaQuestGrade": 0,
+            },
+        )
+        self.db.execute("PRAGMA query_only=ON")
+        before = self.db.total_changes
+        token = creds["kongAccessToken"]
+        rows = preview(token)
+        self.assertEqual(preview(creds["guestToken"]), rows)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["Name"], rows[0]["World"]), ("Example", 1))
+        self.assertIsNotNone(rows[0]["RepresentativeCharacterSpecId"])
+        with self.assertRaises(PacketError):
+            preview(token + "bad")
+        self.assertFalse(self.session.signed_in)
+        self.assertEqual(self.db.total_changes, before)
+
     def test_corrupt_json_does_not_update_guest(self):
         packet = Packet(0, b"{bad", body_type=1, api="/auth/sign-in", sequence_id=5)
         with self.assertRaises(PacketError):

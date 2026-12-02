@@ -22,6 +22,13 @@ NOTICE = "/guild/change-notice"
 NOTICES = "/guild/change-notice/v2"
 LEAVE = "/guild/leave"
 DISBAND = "/guild/disband"
+CANCEL_APPLICATION = "/guild/cancel-request-join"
+ACK_EXPULSION = "/guild/commit-expelled"
+APPLICANT = -5
+APPLICATION_CANCELLED = -7
+EXPELLED = -1
+EXPULSION_ACKNOWLEDGED = -2
+MEMBERSHIP_EXIT = (LEAVE, DISBAND, CANCEL_APPLICATION, ACK_EXPULSION)
 INFO_FIELDS = {"Introduce", "Emblem", "IsPublic"}
 FIELDS = {
     CHECK: {"Name"},
@@ -30,8 +37,7 @@ FIELDS = {
     RENAME: {"Name"},
     NOTICE: {"Notice"},
     NOTICES: {"Notices"},
-    LEAVE: set(),
-    DISBAND: set(),
+    **dict.fromkeys(MEMBERSHIP_EXIT, set()),
 }
 ROUTES = tuple(FIELDS)
 
@@ -143,6 +149,25 @@ def action(account, profile, route, body, args):
         profile["GuildMember"] = member
         update_metadata(account.db, local_guild(member, account.db), {**body, "CreatedAt": now})
         save_profile(account, profile)
+    elif route in (CANCEL_APPLICATION, ACK_EXPULSION):
+        member = profile.get("GuildMember")
+        kind = (member or {}).get("Type")
+        required, resulting = (
+            (APPLICANT, APPLICATION_CANCELLED)
+            if route == CANCEL_APPLICATION
+            else (EXPELLED, EXPULSION_ACKNOWLEDGED)
+        )
+        if kind != resulting:
+            if (
+                kind != required
+                or member.get("UserId") != user["Id"]
+                or not integer(member.get("Cas"), MAX_REVISION - 1)
+            ):
+                raise ValueError("No matching guild application or expulsion on this save")
+            member.update(Type=resulting, GuildId=0, Cas=member["Cas"] + 1)
+            if route == CANCEL_APPLICATION:
+                member["TypeAt"] = now
+            save_profile(account, profile)
     elif route in (LEAVE, DISBAND):
         if member:
             if (route == DISBAND) != (member.get("Type") == GUILD_MASTER):
@@ -180,7 +205,7 @@ def action(account, profile, route, body, args):
 
 
 def handle(account, route, body, operation_id, now=None):
-    if body is None and route in (LEAVE, DISBAND):
+    if body is None and route in MEMBERSHIP_EXIT:
         body = {}
     if (
         route not in FIELDS
@@ -204,8 +229,10 @@ def handle(account, route, body, operation_id, now=None):
         if current and current["Name"].casefold() == body["Name"].casefold():
             raise ValueError("This name already belongs to the local guild")
         return {}
-    source = account.references.read_bytes("static_data_get.bin")
+    costs = (0, 0, 0)
+    if route in (CREATE, RENAME, NOTICES):
+        costs = rules(account.references.read_bytes("static_data_get.bin"))
     clock = (now or datetime.now(timezone.utc)).isoformat()
-    result = transact(account, route, body, operation_id, action, (rules(source), clock))
+    result = transact(account, route, body, operation_id, action, (costs, clock))
     result["Guild"] = own_guild(account, None)["Guild"]
     return result

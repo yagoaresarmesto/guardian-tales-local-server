@@ -101,7 +101,13 @@ from guardian_tales.modes import (
     single_raid,
     solo_dungeons,
 )
-from guardian_tales.modes.expedition import coop_coins, coop_presets, expedition, unexplored
+from guardian_tales.modes.expedition import (
+    coop_coins,
+    coop_presets,
+    coop_room,
+    expedition,
+    unexplored,
+)
 from guardian_tales.modes.guild import (
     guild_arcade,
     guild_local,
@@ -147,12 +153,14 @@ from guardian_tales.rewards import (
     equipment_book,
     festival_missions,
     guardian_pass,
+    hero_growth_event,
     inbox,
     live_bingo,
     live_event_rewards,
     live_gacha,
     live_marble,
     live_points,
+    live_quiz,
     live_roulette,
     live_slime_juice,
     one_act_play,
@@ -236,8 +244,10 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(live_gacha.ROUTES, live_gacha.handle),
     **dict.fromkeys(live_marble.ROUTES, live_marble.handle),
     **dict.fromkeys(live_points.ROUTES, live_points.handle),
+    **dict.fromkeys(live_quiz.ROUTES, live_quiz.handle),
     live_roulette.ROUTE: live_roulette.handle,
     **dict.fromkeys(live_slime_juice.ROUTES, live_slime_juice.handle),
+    **dict.fromkeys(hero_growth_event.ROUTES, hero_growth_event.handle),
     **dict.fromkeys(return_event.ROUTES, return_event.handle),
     **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),
     **dict.fromkeys(appearance.ROUTES, appearance.handle),
@@ -284,6 +294,8 @@ BOOTSTRAP_ROUTES = (
     "/auth/get-server-info",
     "/announcement/all",
     "/auth/sign-in",
+    "/auth/sign-up",
+    "/auth/get-previews",
     "/auth/unpause",
     "/auth/get-server-time",
     "/static-data/resource-url",
@@ -297,6 +309,7 @@ BOOTSTRAP_ROUTES = (
     *LOBBY_ROUTES,
     *PLAY_MENU_ROUTES,
     *preset_reads.ROUTES,
+    *coop_room.ROUTES,
     *village_buildings.ROUTES,
     *knight_training.ROUTES,
     training_unlock.ROUTE,
@@ -398,6 +411,66 @@ class GuestStore:
         return {
             "kongAccessToken": signed + "." + signature,
             "guestToken": "local." + keys["guest_token"].hex(),
+        }
+
+    def account_preview(self, body):
+        if (
+            not isinstance(body, dict)
+            or set(body) != {"AppId", "AuthKind", "AccessToken"}
+            or body["AppId"] != "422316"
+            or type(body["AuthKind"]) is not int
+            or body["AuthKind"] not in (0, 2)
+            or not isinstance(body["AccessToken"], str)
+            or not body["AccessToken"].isascii()
+            or not 1 <= len(body["AccessToken"]) <= 4096
+        ):
+            raise ValueError("Invalid local account preview request")
+        if not self.db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='guest_secrets'"
+        ).fetchone():
+            raise ValueError("A local platform token is required for account previews")
+        keys = dict(self.db.execute("SELECT name,value FROM guest_secrets"))
+        if not {"signing_key", "guest_token"} <= keys.keys():
+            raise ValueError("A local platform token is required for account previews")
+        guest_uuid = self.db.execute("SELECT uuid FROM guest WHERE id=1").fetchone()[0]
+        token = body["AccessToken"]
+        if not hmac.compare_digest(token, "local." + keys["guest_token"].hex()):
+            try:
+                header, payload, signature = token.split(".")
+                signed = f"{header}.{payload}".encode("ascii")
+                mac = hmac.new(keys["signing_key"], signed, hashlib.sha256).digest()
+                if not hmac.compare_digest(signature, base64.b64encode(mac).decode().rstrip("=")):
+                    raise ValueError("Invalid token signature")
+                claims = json.loads(base64.b64decode(payload + "=" * (-len(payload) % 4)))
+                if (
+                    not isinstance(claims, dict)
+                    or claims.get("Issuer") != "guardian-local"
+                    or claims.get("PlayerId") != guest_uuid
+                    or type(claims.get("Exp")) is not int
+                    or claims["Exp"] <= time.time()
+                ):
+                    raise ValueError("Invalid or expired local account claims")
+            except ValueError as exc:
+                raise ValueError("A current local platform token is required for previews") from exc
+        if self.account.needs_prologue():
+            return {"Previews": []}
+        user = self.account.profile()["User"]
+        leader = user.get("RepresentativeCharacterId") or next(
+            (i for i in user.get("Party", {}).get("Characters", ()) if i), 0
+        )
+        character = next((r["CharacterId"] for r in user["Characters"] if r["Id"] == leader), None)
+        return {
+            "Previews": [
+                {
+                    "UserId": user["Id"],
+                    "HashTag": user.get("HashTag", ""),
+                    "World": 1,
+                    "PlatformId": guest_uuid,
+                    "PlatformKind": body["AuthKind"],
+                    "Name": user["Name"],
+                    "RepresentativeCharacterSpecId": character,
+                }
+            ]
         }
 
     def sign_in(self):
@@ -530,6 +603,30 @@ class BootstrapSession:
         if route not in BOOTSTRAP_ROUTES:
             raise PacketError("API operation not implemented")
         body = read_json_body(request)
+        if route == "/auth/get-previews":
+            return json_response(request, self.store.account_preview(body))
+        if route in coop_room.ROUTES:
+            if not self.signed_in:
+                raise PacketError("Local guest sign-in required")
+            try:
+                epoch = self.request_epoch or self.store.request_epoch(True)
+                result, pushes = coop_room.respond(
+                    self.store.account, route, body, epoch + ":" + str(request["sequence_id"])
+                )
+                response = json_response(request, result)
+            except coop_room.RoomNotFound:
+                return Packet(
+                    packet_type=1,
+                    body_type=1,
+                    body=b"{}",
+                    result_type=1,
+                    error="ERROR_PLAYROOM_NOT_FOUND",
+                    sequence_id=request["sequence_id"],
+                )
+            except (ValueError, FileNotFoundError) as exc:
+                raise PacketError(str(exc)) from exc
+            self.pending_pushes.extend(pushes)
+            return response
         if route in village_buildings.ROUTES:
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
@@ -1461,19 +1558,21 @@ class BootstrapSession:
                 body=compressed_empty_list(),
             )
         else:
+            is_signup = route == "/auth/sign-up"
             if (
                 not isinstance(body, dict)
                 or type(body.get("AuthKind")) is not int
                 or not 0 <= body["AuthKind"] <= 0x7FFFFFFF
                 or not isinstance(body.get("AccessToken"), str)
                 or len(body["AccessToken"]) > 131072
-                or type(body.get("Reconnect")) is not bool
+                or not is_signup
+                and type(body.get("Reconnect")) is not bool
             ):
-                raise PacketError("Malformed sign-in request")
+                raise PacketError("Malformed local authentication request")
             # AccessToken is deliberately not retained. All connections in this
             # local development instance use the same isolated guest identity.
             value = self.store.sign_in()
-            self.request_epoch = self.store.request_epoch(body["Reconnect"])
+            self.request_epoch = self.store.request_epoch(False if is_signup else body["Reconnect"])
             self.colosseum_opponents = ()
             self.signed_in = True
         return json_response(request, value)

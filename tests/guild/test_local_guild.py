@@ -81,3 +81,28 @@ class LocalGuildTests(VillageFixture, unittest.TestCase):
         self.assertIsNone(departed["Guild"])
         self.assertEqual(departed["GuildMember"]["AttendanceCount"], 12)
         self.assertEqual(self.store.account.profile()["User"], before["User"])
+
+    def test_imported_application_and_expulsion_can_be_dismissed_once(self):
+        for route, original, expected in (
+            (local.CANCEL_APPLICATION, local.APPLICANT, local.APPLICATION_CANCELLED),
+            (local.ACK_EXPULSION, local.EXPELLED, local.EXPULSION_ACKNOWLEDGED),
+        ):
+            with self.subTest(route=route):
+                profile = self.store.account.profile()
+                before = "2026-01-01T10:00:00+00:00"
+                profile["GuildMember"] = {
+                    "UserId": profile["User"]["Id"],
+                    "GuildId": 3,
+                    "Type": original,
+                    "Cas": 3,
+                    "TypeAt": before,
+                }
+                self.save_profile(profile)
+                sequence = 105 if route == local.CANCEL_APPLICATION else 107
+                result = self.call(None, route, sequence)
+                dismissed = result["GuildMember"]
+                self.assertEqual((dismissed["GuildId"], dismissed["Type"]), (0, expected))
+                self.assertIsNone(result["Guild"])
+                if route == local.ACK_EXPULSION:
+                    self.assertEqual(dismissed["TypeAt"], before)
+                self.assertEqual(self.call(None, route, sequence + 1)["GuildMember"], dismissed)

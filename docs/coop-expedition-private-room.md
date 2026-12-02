@@ -11,9 +11,11 @@ This implements the one-player lobby for the current Co-op Expedition. Shared ma
 | Action | Request | What the client receives |
 | --- | --- | --- |
 | Create private room | `/coop-expedition/create` | An acknowledgment, a `/push/cooproom` with the roster, then `/push/matching/create` to open the lobby |
+| Look up your private room | `/coop-expedition/get-stage-id-by-room-id` | The stage assigned to the room code |
+| Rejoin your private room | `/coop-expedition/join` | An acknowledgment, the updated roster, then `/push/matching/join` |
 | Change role or preset | `/coop-expedition/select-character` | An acknowledgment and the updated roster, including the selected hero's equipment |
 | Change challenge stage | `/coop-expedition/select-stage` | An acknowledgment and the updated room with readiness cleared |
 | Set or clear Ready | `/coop-expedition/set-ready` | An acknowledgment and the updated ready flag |
 | Leave | `/coop-expedition/leave` | An acknowledgment that lets the host return to the map |
 
-The server stores the room and request receipts in the local database. A retry after reconnecting can recover the current room. Replaying a request for a closed room leaves any newer room intact.
+The server stores the room and request receipts in the local database. The same saved account can rejoin an open room with its six-character code after reconnecting. Replaying a request for a closed room leaves any newer room intact.

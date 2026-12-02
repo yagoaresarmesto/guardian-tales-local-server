@@ -7,7 +7,7 @@ import unittest
 from guardian_tales.modes.expedition import coop_presets, coop_room
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.packet_reader import parse_packet
-from guardian_tales.runtime.protocol import PacketError, encode_packet
+from guardian_tales.runtime.protocol import Packet, PacketError, encode_packet
 from tests.village.test_village_harvest import VillageFixture
 
 NORMAL, HARD, SECOND = 320010001, 320011001, 320011002
@@ -63,8 +63,12 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
         pushes = self.session.take_pushes()
         if not pushes:
             return None
-        self.assertEqual(len(pushes), 2 if route == coop_room.CREATE else 1)
-        if route == coop_room.CREATE:
+        transitions = {
+            coop_room.CREATE: coop_room.PUSH_CREATED,
+            coop_room.JOIN: coop_room.PUSH_JOINED,
+        }
+        self.assertEqual(len(pushes), 2 if route in transitions else 1)
+        if route in transitions:
             transition = pushes[1]
             self.assertEqual(
                 (
@@ -73,7 +77,7 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
                     transition.sequence_id,
                     transition.body_type,
                 ),
-                (2, coop_room.PUSH_CREATED, 0, 1),
+                (2, transitions[route], 0, 1),
             )
             self.assertEqual(
                 json.loads(transition.body), {"Mode": 7, "Success": True, "Error": None}
@@ -187,3 +191,31 @@ class CoopRoomTests(VillageFixture, unittest.TestCase):
         profile["UserProgress"]["QuestProgresses"] = []
         self.save_profile(profile)
         self.reject(coop_room.CREATE, MAKE, 52)
+
+    def test_room_code_rejoins_own_room_after_reconnect_and_closed_codes_get_a_response(self):
+        created = self.send(coop_room.CREATE, MAKE, 61)
+        code = {"roomId": created["RoomId"]}
+        self.send(coop_room.READY, {**code, "ready": True}, 62)
+        self.open_session(reconnect=True)
+        self.assertEqual(self.call(code, coop_room.LOOKUP, 63), {"StageId": NORMAL})
+        self.assertFalse(self.session.take_pushes())
+        selection = {
+            **code,
+            "class": 2,
+            "slotId": 1,
+            "byRecruiting": False,
+            "stageId": NORMAL,
+            "testMode": False,
+        }
+        resumed = self.send(coop_room.JOIN, selection, 64)
+        self.assertEqual(resumed["RoomId"], created["RoomId"])
+        self.assertEqual(resumed["Slots"][0]["CoopExpeditionClass"], 2)
+        self.assertFalse(resumed["Slots"][0]["IsReady"])
+        self.assertEqual(self.send(coop_room.JOIN, selection, 64), resumed)
+        self.send(coop_room.LEAVE, None, 65)
+        request = Packet(
+            0, json.dumps(code).encode(), body_type=1, api=coop_room.LOOKUP, sequence_id=66
+        )
+        response = self.session.handle(parse_packet(encode_packet(request)))
+        self.assertEqual((response.result_type, response.error), (1, "ERROR_PLAYROOM_NOT_FOUND"))
+        self.assertFalse(self.session.take_pushes())

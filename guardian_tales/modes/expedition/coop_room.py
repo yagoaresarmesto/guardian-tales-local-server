@@ -16,14 +16,32 @@ from guardian_tales.settlement.village import INT_MAX, integer
 from guardian_tales.teams.presets import GEAR_FIELDS, validate_members
 
 CREATE = "/coop-expedition/create"
+LOOKUP = "/coop-expedition/get-stage-id-by-room-id"
+JOIN = "/coop-expedition/join"
 CHARACTER = "/coop-expedition/select-character"
 STAGE = "/coop-expedition/select-stage"
 READY = "/coop-expedition/set-ready"
 LEAVE = "/coop-expedition/leave"
-ROUTES = (CREATE, CHARACTER, STAGE, READY, LEAVE)
+ROUTES = (CREATE, LOOKUP, JOIN, CHARACTER, STAGE, READY, LEAVE)
 PUSH_ROOM = "/push/cooproom"
 PUSH_CREATED = "/push/matching/create"
+PUSH_JOINED = "/push/matching/join"
 CLASSES = {1: "Dealer", 2: "Tanker", 3: "Healer"}
+
+
+class RoomNotFound(ValueError):
+    """The supplied room code does not refer to this player's private room."""
+
+
+def saved_room(db, owner):
+    table = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='coop_private_room'"
+    ).fetchone()
+    if table:
+        row = db.execute("SELECT state FROM coop_private_room WHERE owner=?", (owner,)).fetchone()
+        if row:
+            return json.loads(row[0])
+    return None
 
 
 @lru_cache(maxsize=1)
@@ -211,6 +229,23 @@ def change(account, profile, route, body, room, generation, data):
             ready=False,
             cas=1,
         )
+    if route == JOIN:
+        if (
+            not {"roomId", "class", "slotId", "byRecruiting", "stageId"} <= body.keys()
+            or body.keys() - {"roomId", "class", "slotId", "byRecruiting", "stageId", "testMode"}
+            or body["byRecruiting"] is not False
+            or body.get("testMode") is not None
+            and type(body["testMode"]) is not bool
+        ):
+            raise ValueError("Rejoin a saved private Co-op Expedition room by its code")
+        if not room or body["roomId"] != room["id"] or body["stageId"] != room["stage"]:
+            raise RoomNotFound()
+        select_stage(account, profile, room["stage"], data)
+        selection(account, profile, body["class"], body["slotId"])
+        if not integer(room["cas"], INT_MAX - 1):
+            raise ValueError("Co-op room reached its maximum revision")
+        room.update(role=body["class"], slot=body["slotId"], ready=False, cas=room["cas"] + 1)
+        return room
     if not room:
         raise ValueError("Create a private local Co-op Expedition room first")
     if route == LEAVE:
@@ -255,8 +290,15 @@ def respond(account, route, body, operation_id):
         body = {}
     if not isinstance(body, dict):
         raise ValueError("Invalid Co-op Expedition room request")
-    encoded = json.dumps([route, body], sort_keys=True, separators=(",", ":"))
     db = account.db
+    if route == LOOKUP:
+        if body.keys() != {"roomId"} or not isinstance(body["roomId"], str):
+            raise ValueError("A local Co-op Expedition room code is required")
+        room = saved_room(db, account.profile()["User"]["Id"])
+        if not room or body["roomId"] != room["id"]:
+            raise RoomNotFound()
+        return {"StageId": room["stage"]}, ()
+    encoded = json.dumps([route, body], sort_keys=True, separators=(",", ":"))
     data = definitions(account)
     with hero_transaction(db):
         profile = account.profile()
@@ -267,8 +309,7 @@ def respond(account, route, body, operation_id):
         db.execute(
             "CREATE TABLE IF NOT EXISTS coop_private_receipts(owner INTEGER, operation TEXT, request TEXT NOT NULL, generation TEXT NOT NULL, PRIMARY KEY(owner,operation))"
         )
-        row = db.execute("SELECT state FROM coop_private_room WHERE owner=?", (owner,)).fetchone()
-        room = json.loads(row[0]) if row else None
+        room = saved_room(db, owner)
         receipt = db.execute(
             "SELECT request,generation FROM coop_private_receipts WHERE owner=? AND operation=?",
             (owner, operation_id),
@@ -298,10 +339,15 @@ def respond(account, route, body, operation_id):
         if not room:
             return {}, ()
         updates = (packet(account, profile, room, data),)
-        if route == CREATE:
+        if route in (CREATE, JOIN):
             # The normal response clears old room state. Populate the room before
             # CommitJoinRoom transitions from the expedition map to the host lobby.
             updates += (
-                Packet(2, b'{"Mode":7,"Success":true,"Error":null}', api=PUSH_CREATED, body_type=1),
+                Packet(
+                    2,
+                    b'{"Mode":7,"Success":true,"Error":null}',
+                    api=PUSH_CREATED if route == CREATE else PUSH_JOINED,
+                    body_type=1,
+                ),
             )
         return {}, updates
