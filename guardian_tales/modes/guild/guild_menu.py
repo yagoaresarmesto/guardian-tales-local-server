@@ -13,6 +13,9 @@ CASTLE_ENTER = "/guild-castle/enter"
 CASTLE_LEAVE = "/guild-castle/leave"
 SCARECROW_INDIVIDUAL = "/guild-castle/get-scarecrow-individual-rankings"
 SCARECROW_GUILD = "/guild-castle/get-scarecrow-guild-rankings"
+GUILD_NAME = "/guild/get-guild-name"
+GUILD_CARD = "/guild/get-guild-profile-card"
+GUILD_ONLINE = "/guild/get-online-member-list"
 # The client indexes each response list by the bit position of its element.
 SCARECROW_RECORDS = (
     "ScarecrowBasic",
@@ -28,6 +31,9 @@ GUILD_MENU_ROUTES = (
     "/guild/red-dot",
     "/guild-raid2/reset",
     "/guild/claim-guild-daily-attendance",
+    GUILD_NAME,
+    GUILD_CARD,
+    GUILD_ONLINE,
     CASTLE_ENTER,
     CASTLE_LEAVE,
     SCARECROW_INDIVIDUAL,
@@ -179,6 +185,31 @@ def read(account, route, request):
         return {"AddedItems": []}
     if route == "/guild/get-my-guild":
         return own_guild(account, request)
+    if route in (GUILD_NAME, GUILD_CARD):
+        if (
+            not isinstance(request, dict)
+            or set(request) != {"GuildId"}
+            or not integer(request["GuildId"], minimum=1)
+        ):
+            raise ValueError("Guild names and cards require a guild ID")
+        guild = own_guild(account, None)["Guild"]
+        if not guild or guild["Id"] != request["GuildId"]:
+            raise ValueError("The requested guild is unavailable in this local account")
+        if route == GUILD_NAME:
+            return {"GuildName": guild["Name"]}
+        return {
+            "GuildProfileCard": {
+                "Guild": guild,
+                "GuildRaidDamagePrev": None,
+                "GuildRaidRankPrev": None,
+                "GuildRaidRankRecord": None,
+            }
+        }
+    if route == GUILD_ONLINE:
+        if request not in (None, {}):
+            raise ValueError("The online guild member list accepts no parameters")
+        member = saved_member(account.profile())
+        return {"OnlineUserIds": [member["UserId"]] if member else []}
     if route == "/guild/red-dot":
         if request is not None and (not isinstance(request, dict) or request):
             raise ValueError("Local guild notification reads accept no parameters")

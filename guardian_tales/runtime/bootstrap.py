@@ -15,7 +15,13 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-from guardian_tales.accounts import appearance, my_room, profile_card, profile_stickers
+from guardian_tales.accounts import (
+    appearance,
+    my_room,
+    profile_card,
+    profile_stickers,
+    visitor_gifts,
+)
 from guardian_tales.accounts.account import (
     ACCOUNT_ROUTES,
     AccountStore,
@@ -131,6 +137,7 @@ from guardian_tales.modes.orbital.orbital import enter as enter_orbital
 from guardian_tales.modes.orbital.orbital import save_formation as save_orbital_formation
 from guardian_tales.modes.tetis import tetis, tetis_map_trial, tetis_presets
 from guardian_tales.rewards import (
+    achievement_claims,
     achievements,
     coffee_grinders,
     daily_compass,
@@ -143,6 +150,7 @@ from guardian_tales.rewards import (
     live_event_rewards,
     live_gacha,
     live_marble,
+    live_roulette,
     one_act_play,
     return_event,
 )
@@ -150,6 +158,7 @@ from guardian_tales.settlement import (
     heavenhold_farm,
     heavenhold_shops,
     legacy_basecamp,
+    legacy_buildings,
     legacy_harvest,
     legacy_heavenhold,
     pasture,
@@ -188,12 +197,15 @@ HERO_MUTATION_HANDLERS = {
 LOCAL_MODE_HANDLERS = {
     profile_card.SUMMARY: profile_card.summary,
     **dict.fromkeys(profile_stickers.ROUTES, profile_stickers.handle),
+    **dict.fromkeys(visitor_gifts.ROUTES, visitor_gifts.handle),
     **dict.fromkeys(achievements.ROUTES, achievements.read),
+    **dict.fromkeys(achievement_claims.ROUTES, achievement_claims.handle),
     hero_ascent.ROUTE: hero_ascent.handle,
     **dict.fromkeys(equipment_repair.ROUTES, equipment_repair.handle),
     village_purchase.ROUTE: village_purchase.handle,
     legacy_heavenhold.ENTER: legacy_heavenhold.enter,
     **dict.fromkeys(legacy_basecamp.ROUTES, legacy_basecamp.handle),
+    **dict.fromkeys(legacy_buildings.ROUTES, legacy_buildings.handle),
     **dict.fromkeys(legacy_harvest.ROUTES, legacy_harvest.handle),
     **dict.fromkeys(heavenhold_shops.ROUTES, heavenhold_shops.handle),
     **dict.fromkeys(village_complaints.ROUTES, village_complaints.handle),
@@ -215,6 +227,7 @@ LOCAL_MODE_HANDLERS = {
     **dict.fromkeys(live_bingo.ROUTES, live_bingo.handle),
     **dict.fromkeys(live_gacha.ROUTES, live_gacha.handle),
     **dict.fromkeys(live_marble.ROUTES, live_marble.handle),
+    live_roulette.ROUTE: live_roulette.handle,
     **dict.fromkeys(return_event.ROUTES, return_event.handle),
     **dict.fromkeys(one_act_play.ROUTES, one_act_play.handle),
     **dict.fromkeys(appearance.ROUTES, appearance.handle),
@@ -261,6 +274,7 @@ BOOTSTRAP_ROUTES = (
     "/announcement/all",
     "/auth/sign-in",
     "/auth/unpause",
+    "/auth/get-server-time",
     "/static-data/resource-url",
     "/static-data/device-specific-settings",
     "/static-data/in-app-product-ids",
@@ -579,11 +593,11 @@ class BootstrapSession:
                 )
             except (ValueError, FileNotFoundError) as exc:
                 raise PacketError(str(exc)) from exc
-        if route == "/auth/unpause":
+        if route in ("/auth/unpause", "/auth/get-server-time"):
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
             if body not in (None, {}):
-                raise PacketError("Unpause accepts no parameters")
+                raise PacketError("Clock synchronization accepts no parameters")
             return json_response(request, {"ServerTime": utc_now(), "StartOfDay": "00:00:00"})
         if (
             route == classic_coop.LEAVE

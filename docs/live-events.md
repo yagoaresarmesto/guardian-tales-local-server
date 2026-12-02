@@ -251,11 +251,14 @@ Achievement progress. `/achievement/get-rankings` returns an empty standings
 map because account snapshots contain no standings by turn. These reads
 preserve the recorded points and claim flags.
 
-Historical claims need an eligible season and its per-turn mission counters.
-Personal reward tiers use season points and the claimed tier. Guild tiers also
-need guild-wide points, which the imported member contribution cannot supply.
-Each of the five trophies requires its specified previously claimed mission.
-The host currently supports reads for this family.
+Personal mission claims use the saved group counters and the original mission
+windows. Claims advance season points once per mission, and point redemption
+pays each newly reached tier through the requested point cutoff. The five
+trophies open after their respective missions are claimed. Tests on temporary
+records verified personal rewards across all five Global seasons and every
+trophy prerequisite. The imported profile had no historical mission counters.
+Guild tiers still require a matching guild-wide score. The save retains the
+player's contribution.
 
 The Co-op Expedition pass has five API wrappers for individual or bulk reward
 claims, individual or bulk mission claims, and skipping a pass level. The

@@ -8,7 +8,7 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from guardian_tales.modes.guild import guild_requests
+from guardian_tales.modes.guild import guild_menu, guild_requests
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
 from guardian_tales.runtime.packet_reader import parse_packet
@@ -57,6 +57,35 @@ class GuildReadTests(unittest.TestCase):
             {"AuthKind": 0, "AccessToken": "synthetic-only", "Reconnect": reconnect},
             "/auth/sign-in",
         )
+
+    def test_signed_guild_name_card_and_presence_use_saved_local_membership(self):
+        with self.assertRaises(PacketError):
+            self.call(route=guild_menu.GUILD_ONLINE)
+        self.login()
+        self.assertEqual(self.call(route=guild_menu.GUILD_ONLINE), {"OnlineUserIds": []})
+        profile = synthetic_snapshot()["profile"]
+        profile["GuildMember"] = {"GuildId": 7, "UserId": profile["User"]["Id"]}
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+
+        self.db.execute("PRAGMA query_only=ON")
+        before = self.db.total_changes
+        own = self.call(route=OWN_GUILD)["Guild"]
+        self.assertEqual(
+            self.call({"GuildId": 7}, guild_menu.GUILD_NAME), {"GuildName": own["Name"]}
+        )
+        card = self.call({"GuildId": 7}, guild_menu.GUILD_CARD)["GuildProfileCard"]
+        self.assertEqual(card["Guild"], own)
+        self.assertIsNone(card["GuildRaidRankRecord"])
+        self.assertEqual(
+            self.call(route=guild_menu.GUILD_ONLINE, native_empty=True),
+            {"OnlineUserIds": [profile["User"]["Id"]]},
+        )
+        for bad in ({"GuildId": 8}, {"GuildId": True}, None):
+            for route in (guild_menu.GUILD_NAME, guild_menu.GUILD_CARD):
+                with self.subTest(route=route, bad=bad), self.assertRaises(PacketError):
+                    self.call(bad, route)
+        self.assertEqual(self.db.total_changes, before)
 
     def test_evolution_stone_request_persists_with_catalog_limits_and_cooldown(self):
         create, listing = guild_requests.ROUTES

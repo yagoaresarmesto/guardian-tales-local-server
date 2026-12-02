@@ -13,9 +13,9 @@ the counts or trace any path back to a game method. [Route audit](route-coverage
 |---|---:|---|
 | Already registered at baseline | 256 | Dispatch table at commit `36548cc`. |
 | Added and deployed in this audit | 200 | The last running game backend restarted from the updated checkout, returned HTTP 200, and retained the same saved profile checksum. |
-| Added and tested since that restart | 38 | Equipment repair, stone and mileage exchanges, profile decoration, Civil Affairs, modern dispatch and recruitment, legacy Heavenhold production, Bingo, Marble, Giant Capsule Machine and Summon Festival passed automated checks. The local backend is stopped. |
+| Added and tested since that restart | 55 | Additional coverage includes the original Heavenhold layout, construction and income, preserved event rewards, Backroom friendship, local guild reads, and client clock resynchronization. The local backend is stopped. |
 | Implemented, needs data | 4 | Legacy Heavenhold and Farm shops passed entry and purchase tests using fixture offers. The local import needs matching stock and prices. [Heavenhold shops](../heavenhold-shops.md) |
-| Still open | 235 | 57 possible offline gameplay calls, 147 guild or multiplayer calls, and 31 platform or service calls. |
+| Still open | 218 | 44 possible offline gameplay calls, 147 guild or multiplayer calls, and 31 platform or service calls. |
 | **Total** | **733** | Distinct game routes from the Android 3.57.0 client. The four registered HTTPS platform routes are counted separately. |
 
 Use the route sheet to assign work. It lists all 733 calls by exact path, status,
@@ -117,21 +117,21 @@ Shops and Co-op can investigate their data contracts in parallel.
 | Work package | Open calls | Starting point and dependency |
 |---|---:|---|
 | Modern village | 0 | All eleven previously open calls passed automated checks. The copied save completed all four saved complaints and a dispatch. Recruitment used an eligible test roster. [Civil Affairs Center](../civil-affairs-center.md) |
-| Legacy Heavenhold | 8 | Entry, Base Camp, Inn production and visiting followers passed packet tests. Placement, construction, portals and Princess gifts remain. [Legacy Heavenhold](../legacy-heavenhold.md) |
+| Legacy Heavenhold | 1 | Entry, harvest, construction, demolition, and portals passed on a copy of the account with pre–World 19 flags. The Princess gift needs its original reward pool. [Legacy Heavenhold](../legacy-heavenhold.md) · [Building operations](legacy-heavenhold-buildings.md) |
 | Bingo and Marble | 0 | Bingo passed a full recorded season rotation. Marble passed ordinary and fixed draws, both lap formats and monopoly payouts on eligible copies. Both modes use the preserved event dates. |
-| Other live events | 16 | Giant Capsule Machine draws and its prize shop passed automated checks. Point redemption, quiz, hero growth, roulette and Slime Juice still need their own rules and fixtures. Web-event calls need the external event data or interface. |
-| Achievements and visitors | 6 | Use the existing Achievement reads, then establish historical seasonal claim rules and fixtures. Backroom visitor gifts and friendship rewards consume a separate event resource. The last Achievement season in this build ended in 2024. |
+| Other live events | 15 | Giant Capsule Machine draws, its prize shop and both preserved Roulette wheels passed automated checks. Point redemption, quiz, hero growth and Slime Juice still need their own rules and fixtures. Web-event calls need the external event data or interface. |
+| Achievements and visitors | 1 | Personal missions, point rewards, trophies, and Backroom gifts and friendship rewards passed historical tests. Guild rewards still need matching guild-wide points. The last Achievement season ended in 2024. |
 | Co-op stages and rewards | 12 | Establish one local Co-op Expedition stage from selection through start, results, and bonus rewards. One path concerns Extreme rewards in Escape. Five Co-op pass wrappers have no identified direct caller or saved pass. Agree on the room and stage state with Co-op rooms and matching first. |
 | Shops | 8 | Four handlers work with matching stock. The other routes still need generic or costume offers, or the Fortress currency spec and a way to earn its balance. [Heavenhold shops](../heavenhold-shops.md) |
 | Inventory and summons | 8 | Evolution Stones, expired limited mileage, and all six Summon Festival milestones passed on copies of the imported account. Start Dash and pickup exchanges still need a usable catalog and eligible tickets. [Exchange guide](../evolution-stone-exchange.md) |
 | Account and utility calls | 3 | Equipment repair, the local user summary, and profile decoration passed automated checks. The retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. [Equipment repair](../equipment-repair.md) · [Profile decoration](../profile-decoration.md) |
 | Co-op rooms and matching | 23 | Define the shared room contract before connecting matches, ready state, and transitions to battles. Keep that contract in sync with Co-op stages and rewards. |
-| Guild and social features | 53 | Establish a second account fixture for membership, friends, presence and guild contributions. The current imported save represents one local player. |
+| Guild and social features | 50 | Guild name, profile card and presence now read the signed-in player's local guild. The remaining social calls need shared membership, friends, and guild contributions across accounts. |
 | Live PvP rooms and matching | 71 | Establish match lifecycle, peer state, and result authority across two local clients before implementing the individual Arena or Deathmatch variants. |
-| Services and external integrations | 31 | Identify which original provider or service each call requires. Purchases, ads, account providers and publisher services need their own integration evidence. |
+| Services and external integrations | 30 | Clock resynchronization returns the local server time and midnight UTC reset. Purchases, ads, account providers and publisher services need their own integration evidence. |
 
-Of the 57 offline candidates, 47 have at least one identified direct native
-caller. The other ten need more reachability evidence. None of the 235 open calls
+Of the 44 offline candidates, 34 have at least one identified direct native
+caller. The other ten need more reachability evidence. None of the 218 open calls
 appears in this save's cumulative request counters. The route sheet includes
 client methods so contributors can investigate calls that their own playthroughs
 have yet to send.
@@ -145,15 +145,16 @@ or client asset dependency with the result.
 
 ## Route totals for this build
 
-The December 2, 2026 verified route sheet records **498 of 733** native game paths. This includes **242 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
+The December 2, 2026 verified route sheet records **515 of 733** native game paths. This includes **259 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
 
-### New handlers with verified local inputs (238)
+### New handlers with verified local inputs (255)
 
 Join the prefix and action in each row to form the exact request path.
 
 | Prefix | Paths | Actions |
 |---|---:|---|
-| `/achievement/` | 2 | `enter`, `get-rankings` |
+| `/achievement/` | 5 | `claim-missions`, `claim-rewards`, `enter`, `get-rankings`, `unlock-trophy` |
+| `/auth/` | 1 | `get-server-time` |
 | `/collection/` | 6 | `check-new-item`, `claim-hero-knowledge`, `claim-item-mastery`, `claim-new-collection`, `claim-new-collection-all`, `claim-new-item-all` |
 | `/colosseum/` | 1 | `refresh-rechallenge` |
 | `/coop-expedition/` | 3 | `apply-slots`, `get-stage-rankings`, `mark-narrative` |
@@ -167,19 +168,19 @@ Join the prefix and action in each row to form the exact request path.
 | `/guild-punchking/` | 4 | `buy-items`, `claim-all-point-rewards`, `claim-point-rewards`, `set-message` |
 | `/guild-raid2/` | 3 | `abandon-stage`, `claim-season-rewards`, `get-battle-infos` |
 | `/guild-war/` | 8 | `claim-rewards`, `end-single-stage`, `get-member-battle-records`, `give-up-castle`, `marking-castle`, `start-single-stage`, `upgrade-defense`, `upgrade-offense` |
-| `/guild/` | 1 | `request-item` |
-| `/heavenhold/` | 8 | `basecamp/change-party`, `basecamp/unlock-party`, `enter`, `harvests/all/v2`, `harvests/basecamp`, `harvests/basecamp/ticket`, `harvests/use-ticket`, `harvests/visitor` |
+| `/guild/` | 4 | `get-guild-name`, `get-guild-profile-card`, `get-online-member-list`, `request-item` |
+| `/heavenhold/` | 15 | `basecamp/change-party`, `basecamp/unlock-party`, `enter`, `harvests/all/v2`, `harvests/basecamp`, `harvests/basecamp/ticket`, `harvests/use-ticket`, `harvests/visitor`, `remove`, `swap-building`, `unlock-portal`, `upgrade-building`, `upgrade-cancel`, `upgrade-complete`, `upgrade-portal` |
 | `/heavenholdfarm/` | 26 | `catch-fish`, `change-aquarium-theme`, `change-building`, `collection-claim-fishes`, `collection-updated`, `craft-mysterypot-recipe`, `create-building`, `dispose-fish`, `evolve-material`, `harvest`, `lock-fish`, `move-building`, `move-fish`, `move-obstacle-spot`, `multi-plant`, `plant`, `remove-building`, `remove-obstacle`, `summon-villager`, `summon-villager/v2`, `unlock-fish`, `upgrade-building`, `upgrade-cancel`, `upgrade-complete`, `use-bait`, `use-blueprint` |
 | `/inbox/` | 2 | `open`, `open-all` |
 | `/item/` | 7 | `apply-engrave-options`, `change-engrave-options`, `decomposition-relic`, `evolve-material`, `evolve-relic`, `exchange-evolvestone`, `exchange-material` |
 | `/kamazonland/` | 8 | `apply-preset`, `apply-set-preset`, `buy-gacha`, `buy-random-box`, `claim-likeability-reward`, `get-except-item-spec-ids`, `infinitize`, `sweep` |
 | `/knight-training/` | 3 | `claim-all`, `claim-world-clear`, `set-cleared` |
-| `/live-event/` | 14 | `claim-attendance-day-rewards`, `claim-bingo-draw`, `claim-bingo-fixed-draw`, `claim-giant-gacha-machine-draw-rewards`, `claim-giant-gacha-machine-giveaway-reward`, `claim-marble-all-laps-rewards`, `claim-marble-draw`, `claim-marble-fixed-draw`, `claim-marble-laps-rewards`, `claim-marble-monopoly-rewards`, `claim-roadmap-point-remaining-rewards`, `claim-roadmap-point-rewards`, `claim-roadmap-point-selected-rewards`, `skip-bingo-round` |
+| `/live-event/` | 15 | `claim-attendance-day-rewards`, `claim-bingo-draw`, `claim-bingo-fixed-draw`, `claim-giant-gacha-machine-draw-rewards`, `claim-giant-gacha-machine-giveaway-reward`, `claim-marble-all-laps-rewards`, `claim-marble-draw`, `claim-marble-fixed-draw`, `claim-marble-laps-rewards`, `claim-marble-monopoly-rewards`, `claim-roadmap-point-remaining-rewards`, `claim-roadmap-point-rewards`, `claim-roadmap-point-selected-rewards`, `skip-bingo-round`, `turntable-draw` |
 | `/lobby-village/` | 27 | `accept-complaints`, `add-interaction-count`, `buy-shop`, `change-basecamp-party`, `change-building-asset`, `charge-refuse-count`, `claim-complete-complaints`, `claim-service-point-rewards`, `deploy-characters`, `finish-dispatch`, `harvest-basecamp-ticket`, `harvest-inn-ticket`, `harvest-visitor`, `refresh-complaints`, `refuse-complaints`, `remove-building`, `start-dispatch`, `summon-settler`, `summon-villager/v2`, `swap-building`, `unlock-basecamp-party`, `unlock-building`, `unlock-portal`, `upgrade-building`, `upgrade-building-cancel`, `upgrade-building-complete`, `upgrade-manufacture` |
 | `/merch/` | 1 | `sell/v2` |
 | `/mini-game/` | 2 | `load`, `save` |
 | `/mission/` | 5 | `claim-compass-all`, `claim-compass-step`, `claim-daily-all`, `claim-daily-reward`, `claim-event-all` |
-| `/my-room/` | 3 | `buy-item`, `changes`, `mark-favorites-music` |
+| `/my-room/` | 5 | `buy-item`, `changes`, `claim-friendship-reward`, `mark-favorites-music`, `visitor-gifts` |
 | `/party/` | 1 | `get-presets` |
 | `/pasture/` | 20 | `bond-monster`, `bond-monster-all`, `change-accessory`, `change-observation-building`, `claim-affinity-reward`, `collection-claim-monsters`, `donate`, `enter`, `feed-monster`, `feed-monster/v2`, `giveaway-monster`, `interact-observation-building`, `pray-monster/v2`, `record-score`, `reject-monster`, `release-monster`, `tutorial`, `upgrade-building`, `upgrade-npc`, `visit-monster` |
 | `/preset/` | 1 | `get-presets-from-type` |
@@ -200,28 +201,27 @@ Join the prefix and action in each row to form the exact request path.
 |---|---:|---|
 | `/shop/` | 4 | `buy-heavenholdfarmshop-item`, `buy-heavenholdshop-item`, `enter-heavenholdfarmshop`, `enter-heavenholdshop` |
 
-### Outstanding local gameplay candidates (57)
+### Outstanding local gameplay candidates (44)
 
 Join the prefix and action in each row to form the exact request path.
 
 | Prefix | Paths | Actions |
 |---|---:|---|
-| `/achievement/` | 4 | `claim-guild-rewards`, `claim-missions`, `claim-rewards`, `unlock-trophy` |
+| `/achievement/` | 1 | `claim-guild-rewards` |
 | `/builder/` | 1 | `command` |
 | `/coop-expedition/` | 11 | `end-stage`, `open-bonus-treasure`, `pass/claim-all`, `pass/claim-mission`, `pass/claim-mission-all`, `pass/claim-one`, `pass/skip-level`, `rechallenge`, `select-character`, `select-stage`, `start-stage` |
 | `/escape/` | 1 | `claim-extreme-open-reward` |
 | `/guild-war/` | 1 | `buy-items` |
-| `/heavenhold/` | 8 | `recv-gift`, `remove`, `swap-building`, `unlock-portal`, `upgrade-building`, `upgrade-cancel`, `upgrade-complete`, `upgrade-portal` |
+| `/heavenhold/` | 1 | `recv-gift` |
 | `/heavenholdfarm/` | 1 | `change-state` |
 | `/item/` | 2 | `expire`, `use-jump-ticket` |
-| `/live-event/` | 16 | `buy-items-by-live-event-cash`, `buy-items-by-web-event-cash`, `claim-all-live-point-rewards`, `claim-all-web-point-rewards`, `claim-live-point-rewards`, `claim-quiz-rewards`, `claim-web-point-rewards`, `hero-growth-event/claim-all`, `hero-growth-event/set-cleared`, `quiz-answer`, `set-up-quiz-board`, `slime-juice/claim-coin-reward`, `slime-juice/claim-sns-reward`, `slime-juice/end`, `slime-juice/upgrade`, `turntable-draw` |
-| `/my-room/` | 2 | `claim-friendship-reward`, `visitor-gifts` |
+| `/live-event/` | 15 | `buy-items-by-live-event-cash`, `buy-items-by-web-event-cash`, `claim-all-live-point-rewards`, `claim-all-web-point-rewards`, `claim-live-point-rewards`, `claim-quiz-rewards`, `claim-web-point-rewards`, `hero-growth-event/claim-all`, `hero-growth-event/set-cleared`, `quiz-answer`, `set-up-quiz-board`, `slime-juice/claim-coin-reward`, `slime-juice/claim-sns-reward`, `slime-juice/end`, `slime-juice/upgrade` |
 | `/shop/` | 3 | `buy-costume-collection`, `buy-lobbyshop-item`, `buy-random-set-costume` |
 | `/summon/` | 5 | `claim-start-dash-rewards`, `paid-gem-step-up-event-character`, `start-dash-character`, `use-collaboration-pickup-ticket`, `use-pickup-ticket` |
 | `/tower-infinity/` | 1 | `get-my-ranking` |
 | `/user/` | 1 | `account-buff-recall-character-growth` |
 
-### Outstanding guild and multiplayer calls (147)
+### Outstanding guild and multiplayer calls (144)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -237,9 +237,9 @@ Join the prefix and action in each row to form the exact request path.
 | `/friendly-arena/` | 16 | `apply-preset-change`, `cancel-matching`, `chat`, `create`, `end-stage`, `join`, `kick`, `leave`, `request-matching`, `select-character-orders`, `select-host`, `select-mode`, `select-stage`, `set-observer`, `set-ready`, `start-stage` |
 | `/friendly-deathmatch/` | 16 | `apply-preset-change`, `cancel-matching`, `chat`, `create`, `end-stage`, `join`, `leave`, `request-matching`, `select-character-orders`, `select-host`, `select-mode`, `select-stage`, `set-observer`, `set-ready`, `set-team`, `start-stage` |
 | `/guild-castle/` | 6 | `accept-or-decline-duel`, `allocate-entity-id`, `broadcast`, `challenge-to-duel`, `finish-duel`, `send` |
-| `/guild/` | 27 | `accept-applicant`, `accept-invite`, `cancel-request-join`, `change-information`, `change-member-type`, `change-notice`, `change-notice/v2`, `check-name`, `commit-expelled`, `create`, `decline-applicant`, `decline-invite`, `disband`, `expel-member`, `get-guild-name`, `get-guild-profile-card`, `get-online-member-list`, `invite-coop`, `leave`, `receive-item`, `rename`, `request-invite`, `request-join/v2`, `search`, `search-invitee`, `search-invitee-hashtag`, `send-item` |
+| `/guild/` | 24 | `accept-applicant`, `accept-invite`, `cancel-request-join`, `change-information`, `change-member-type`, `change-notice`, `change-notice/v2`, `check-name`, `commit-expelled`, `create`, `decline-applicant`, `decline-invite`, `disband`, `expel-member`, `invite-coop`, `leave`, `receive-item`, `rename`, `request-invite`, `request-join/v2`, `search`, `search-invitee`, `search-invitee-hashtag`, `send-item` |
 
-### Outstanding service calls (31)
+### Outstanding service calls (30)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -247,7 +247,7 @@ Join the prefix and action in each row to form the exact request path.
 |---|---:|---|
 | `/abuser-report/` | 2 | `get-today-report-count`, `report` |
 | `/ad/` | 5 | `enable-radar`, `garage-refill-playcount`, `get-inbox-reward`, `upgrade-accelerate-heavenhold`, `upgrade-accelerate-lobby-village` |
-| `/auth/` | 10 | `answer-captcha`, `bind-account`, `check-transfer-kong`, `find-account`, `get-captcha`, `get-info-for-transfer-kong`, `get-previews`, `get-server-time`, `sign-up`, `transfer-kong` |
+| `/auth/` | 9 | `answer-captcha`, `bind-account`, `check-transfer-kong`, `find-account`, `get-captcha`, `get-info-for-transfer-kong`, `get-previews`, `sign-up`, `transfer-kong` |
 | `/inbox/` | 1 | `use-kong-coupon` |
 | `/kakao/` | 3 | `claim-inbox`, `log-cash-item`, `use-coupon` |
 | `/shop/` | 5 | `claim-subscribe`, `fallback-invoice-cashshop-item`, `invoice-cashshop-item`, `reserve-cashshop-item`, `set-user-age` |
