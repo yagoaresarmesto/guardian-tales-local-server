@@ -85,7 +85,14 @@ def grant_item(account, user, spec_id, amount=1, level=0):
             user["ItemWeapons"].append(row)
             result.append(row.copy())
         return result
-    if kind not in {"costume", "equipcostume", "artifact", "orb", "quest_item"}:
+    if kind not in {
+        "costume",
+        "equipcostume",
+        "artifact",
+        "orb",
+        "quest_item",
+        "lobbyvillageblueprint",
+    }:
         raise ValueError("Unknown story inventory item type")
     existing = next((it for it in user["ItemMiscs"] if it["ItemId"] == spec_id), None)
     if existing is None:

@@ -137,9 +137,13 @@ changes have not been verified through an eligible APK session.
 
 1. **Preserved menus.** Check the native reward screens for the implemented
    actions and preserve account state across reconnects.
-2. **Roadmap earning and Bingo.** These have saved records in the test account.
-   The remaining work is to connect earned Roadmap points and model Bingo draws
-   and round transitions during eligible windows.
+2. **Roadmap and Bingo earning.** Both have saved records in the test account.
+   The Bingo board accepts a single draw, five distinct random draws, a fixed
+   number, and a paid skip during its event and reward period. Coins, per-cell
+   rewards, completed lines and new boards persist together. Each full board
+   advances the round and the final board's reward table repeats. A skip
+   forfeits unopened squares and unfinished lines. Event point earning from
+   gameplay is a separate step.
 3. **Points, attendance and milestones.** Connect only verified activity counters
    to event conditions. Reward claims need explicit asset/item mappings and
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward

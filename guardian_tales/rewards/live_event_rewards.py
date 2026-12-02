@@ -32,6 +32,7 @@ def catalog(path, stamp, size):
 
     roadmap = table("s3roadmapevents")
     attendance = table("liveevent")
+    bingo = table("s3bingoevents")
     returning = table("s3returnevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
@@ -51,7 +52,18 @@ def catalog(path, stamp, size):
     nodes = {}
     for r in roadmap.get("RoadmapPointRewards", []):
         nodes.setdefault(r["EventId"], {})[r["NodeId"]] = r
+    rounds = {}
+    lines = {}
+    for r in bingo.get("BingoRounds", []):
+        rounds.setdefault(r["EventId"], {})[r["Round"]] = r
+    for r in bingo.get("BingoPatternCompleteRewards", []):
+        lines.setdefault((r["EventId"], r["Round"]), []).append(r)
     return {
+        "bingo_events": schedules(bingo, "BingoEvents", True),
+        "bingo_rounds": rounds,
+        "bingo_cells": {r["Id"]: r["Rewards"] for r in bingo.get("BingoCellRewards", [])},
+        "bingo_patterns": {r["Id"]: set(r["Pattern"]) for r in bingo.get("BingoPatterns", [])},
+        "bingo_lines": lines,
         "roadmaps": schedules(roadmap, "RoadmapEvents", True),
         "attendance": schedules(attendance, "AttendanceEvents", False),
         "returns": schedules(returning, "ReturnEvents", False),

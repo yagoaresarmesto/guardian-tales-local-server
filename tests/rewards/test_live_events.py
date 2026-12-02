@@ -11,7 +11,7 @@ from pathlib import Path
 
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.modes.guild.raid_static import compress, digest
-from guardian_tales.rewards import achievements, return_event
+from guardian_tales.rewards import achievements, live_bingo, return_event
 from guardian_tales.rewards import live_event_rewards as claims
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
@@ -340,6 +340,27 @@ class EventClaims(unittest.TestCase):
                 ],
             ],
         }
+        tables["s3bingoevents"] = {
+            "BingoEvents": [{"Id": 23, "SeasonId": 33}],
+            "BingoRounds": [
+                {
+                    "EventId": 23,
+                    "Round": n,
+                    "CellRewardIds": list(range(1, 26)),
+                    "DrawCost": 5,
+                    "FixedDrawCost": 10,
+                    "SkipCost": 30,
+                }
+                for n in (1, 2)
+            ],
+            "BingoCellRewards": [
+                {"Id": i, "Rewards": [{"ItemId": 70001, "Amount": i}]} for i in range(1, 26)
+            ],
+            "BingoPatterns": [{"Id": 1, "Pattern": [0, 1, 2, 3, 4]}],
+            "BingoPatternCompleteRewards": [
+                {"EventId": 23, "Round": n, "PatternId": 1, "Rewards": self.rewards} for n in (1, 2)
+            ],
+        }
         source = []
         for key, value in tables.items():
             raw = json.dumps(value)
@@ -372,6 +393,66 @@ class EventClaims(unittest.TestCase):
                 "INSERT INTO imported_account VALUES(1,?,?,?,?)", ("0" * 64, "test", "{}", "{}")
             )
         return profile
+
+    def bingo(self, marked, coins=120, round_no=1):
+        profile = self.imported(0)
+        profile["UserEvent"]["BingoEvents"] = {
+            "23": {
+                "Id": 23,
+                "Coin": coins,
+                "Round": round_no,
+                "CellNumbers": list(range(25, 0, -1)),
+                "MarkedIndices": marked,
+            }
+        }
+        with self.db:
+            save_profile(self.account, profile)
+
+    def test_bingo_number_and_position_rewards_retry_and_paid_skip(self):
+        self.bingo([0, 1, 2, 3])
+        body = {"EventId": 23, "Number": 21}
+        result = self.call(live_bingo.FIXED, body)
+        original_seq = self.seq
+        self.assertEqual(result["DrawNumbers"], [21])
+        board = result["UserEvent"]["BingoEvents"]["23"]
+        self.assertEqual((board["MarkedIndices"], board["Coin"]), (list(range(5)), 110))
+        self.assertEqual([r["Amount"] for r in result["AddedItems"]], [21, 4])
+        with self.assertRaises(PacketError):
+            self.call(live_bingo.FIXED, body)
+        draw = self.call(live_bingo.DRAW, {"EventId": 23, "Count": 5})
+        self.assertEqual(len(set(draw["DrawNumbers"])), 5)
+        self.assertTrue(set(draw["DrawNumbers"]).isdisjoint(range(21, 26)))
+        skip = self.call(live_bingo.SKIP, {"EventId": 23})
+        board = skip["UserEvent"]["BingoEvents"]["23"]
+        self.assertEqual((board["Round"], board["MarkedIndices"], board["Coin"]), (2, [], 55))
+        self.assertEqual(sorted(board["CellNumbers"]), list(range(1, 26)))
+        self.assertEqual(skip["AddedItems"], [])
+        retry = self.call(live_bingo.FIXED, body, original_seq)
+        self.assertEqual((retry["DrawNumbers"], retry["AddedItems"]), ([21], result["AddedItems"]))
+        self.assertEqual(retry["UserEvent"], skip["UserEvent"])
+
+    def test_bingo_last_ball_advances_repeating_bonus_and_expired_board_is_preserved(self):
+        self.bingo(list(range(24)), coins=5, round_no=8)
+        draw = {"EventId": 23, "Count": 1}
+        before = self.db.total_changes
+        for route, args in (
+            (live_bingo.DRAW, {"EventId": 23, "Count": 5}),
+            (live_bingo.FIXED, {"EventId": 23, "Number": 1}),
+            (live_bingo.SKIP, {"EventId": 23}),
+            (live_bingo.DRAW, {"EventId": 23, "Count": True}),
+        ):
+            with self.assertRaises(PacketError):
+                self.call(route, args)
+        with self.assertRaises(ValueError):
+            live_bingo.handle(
+                self.account, live_bingo.DRAW, draw, "expired", self.now + timedelta(days=5)
+            )
+        self.assertEqual(self.db.total_changes, before)
+        result = self.call(live_bingo.DRAW, draw)
+        self.assertEqual(result["DrawNumbers"], [1])
+        board = result["UserEvent"]["BingoEvents"]["23"]
+        self.assertEqual((board["Coin"], board["Round"], board["MarkedIndices"]), (0, 9, []))
+        self.assertEqual([r["Amount"] for r in result["AddedItems"]], [1])
 
     def test_return_requires_a_qualified_absence_and_tracks_earned_mission_progress(self):
         with self.db:
