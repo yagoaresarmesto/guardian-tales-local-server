@@ -52,7 +52,7 @@ before selecting a season. The content itself remains external.
 | Bingo | `s3bingoevents.BingoEvents` | 23 | Board state, ordinary/fixed draws, coins, round transitions and rewards |
 | Giant gachapon | `s3gachaevents.GiantGachaMachineEvents` | 18 | Weighted machine draws, empty-capsule earnings and limited-stock shop purchases on saved events |
 | Marble/dice boards | `s3marbleevents.MarbleEvents` | 19 | Ordinary/fixed rolls, building levels, lap and monopoly rewards on saved boards |
-| Roulette | `turntable.TurntableEvents` | 2 | Weighted draws, costs, progress and rewards |
+| Roulette | `turntable.TurntableEvents` | 2 | Single or multiple spins, published prize odds and saved local paid-gem spending |
 | Event attendance | `liveevent.AttendanceEvents` | 227 | New guest enrollment and per-day claims implemented. All 28 rewards in calendar 231 verified on the host |
 | Returning players | `s3returnevents.ReturnEvents` | 22 | Eligible sign-in, seven attendance rewards, earned missions and the return-point shop |
 | Quiz | `quizevents.QuizEvents` | 5 | Board setup, answers, progress and claims |
@@ -104,6 +104,26 @@ and its point cost before delivering the rewards. The remaining-point exchange
 uses the stock ratio of 200 gold per 10 points. Retries reuse their original
 reward result, including random draws. Earning new Roadmap points from ordinary
 stage activity is a separate integration.
+
+### Lucky Roulette
+
+The Dead Cells and Clevatess wheels contain twelve distinct prizes each. The
+first spin is free, spins 2–5 cost 300 saved paid gems each, and spins 6–12
+cost 600 each. All twelve cost 5,400 in total. The client can request several
+spins together. Prices advance once per prize and the host returns the winning
+IDs in draw order. English help entry 19312 specifies that ordinary prizes
+share the probability of removed prizes in proportion to their original odds.
+The two costumes retain their published percentages until only costumes
+remain, at which point they share the remaining probability by their weights.
+[Dead Cells event notice](https://www.guardiantales.com/news/4708?lang=en) and
+[Clevatess event notice](https://www.guardiantales.com/news/4753).
+
+Both wheels delivered all twelve prizes on temporary boards backed by an
+in-memory copy of the imported account. The test confirmed the paid balance,
+free-gem balance and repeat receipts. Separate signed regressions cover
+an unaffordable spin, the wallpaper item, the sticker-pack update and the end
+of a completed wheel. These are host tests. The last Global wheel ended
+on March 17, 2026 and the imported account has no saved wheel.
 
 ### Giant Capsule Machine
 
@@ -185,7 +205,7 @@ changes have not been verified through an eligible APK session.
    to event conditions. Reward claims need explicit asset/item mappings and
    atomic progress plus durable receipts so retries cannot pay twice. A no-reward
    mock can be a separate explicit policy when requested.
-4. **Minigames.** Roulette, quiz and juice each need their own
+4. **Minigames.** Quiz and juice each need their own
    draw/turn/result state, timers, validation and rewards. Client assets and an
    entry response do not supply these server rules.
 5. **Web and combat content.** Preserve or replace the web component separately;

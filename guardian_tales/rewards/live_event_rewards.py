@@ -13,6 +13,7 @@ from guardian_tales.modes import solo_dungeons as dungeons
 from guardian_tales.modes.guild.punchking_season import timestamp
 from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.modes.kamazone.kamazone_economy import deliver
+from guardian_tales.rewards.challenges import grant_reward
 from guardian_tales.settlement.village import MAX_REVISION, integer
 
 ATTENDANCE = "/live-event/claim-attendance-day-rewards"
@@ -35,6 +36,7 @@ def catalog(path, stamp, size):
     bingo = table("s3bingoevents")
     marble = table("s3marbleevents")
     gacha = table("s3gachaevents")
+    roulette = table("turntable")
     returning = table("s3returnevents")
     periods = {r["Id"]: r for r in table("seasondate").get("EventPeriod", [])}
 
@@ -71,6 +73,8 @@ def catalog(path, stamp, size):
     for row in gacha.get("GiantGachaMachineDrawRewards", []):
         machines.setdefault((row["EventId"], row["MachineId"]), []).append(row)
     return {
+        "roulette_events": schedules(roulette, "TurntableEvents", False),
+        "roulette_prizes": event_rows(roulette.get("TurntableRewards", []), "Id"),
         "gacha_events": schedules(gacha, "GiantGachaMachineEvents", True),
         "gacha_machines": machines,
         "gacha_shop": event_rows(gacha.get("GiantGachaMachineGiveawayRewards", []), "GiveawayId"),
@@ -175,7 +179,11 @@ def award(account, profile, data, rewards):
     for reward in rewards:
         item, amount = reward["ItemId"], reward["Amount"]
         spec = data["items"][item]
-        if spec.get("BoxType") == "DropItemList" and spec.get("DropItems", {}).keys() == {
+        if spec["Type"] == "MyRoomMedia":
+            user = profile["User"]
+            if not any(r["ItemId"] == item for r in user["ItemMiscs"]):
+                result.append(grant_reward(user, {}, dict(item_id=item, amount=1, storage="misc")))
+        elif spec.get("BoxType") == "DropItemList" and spec.get("DropItems", {}).keys() == {
             "FixedItems"
         }:
             fixed = [{**r, "Amount": r["Amount"] * amount} for r in spec["DropItems"]["FixedItems"]]

@@ -12,7 +12,14 @@ from unittest.mock import patch
 
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.modes.guild.raid_static import compress, digest
-from guardian_tales.rewards import achievements, live_bingo, live_gacha, live_marble, return_event
+from guardian_tales.rewards import (
+    achievements,
+    live_bingo,
+    live_gacha,
+    live_marble,
+    live_roulette,
+    return_event,
+)
 from guardian_tales.rewards import live_event_rewards as claims
 from guardian_tales.rewards.live_events import EVENT_MAPS, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
@@ -446,6 +453,27 @@ class EventClaims(unittest.TestCase):
             }
             for w, r, base in ((900003, 3, True), (900004, 4, False))
         )
+        tables["turntable"] = {
+            "TurntableEvents": [{"Id": 1, "SeasonId": 22, "CostPaidGem": [0, 300, 300, 600]}],
+            "TurntableRewards": [
+                {
+                    "Id": i,
+                    "EventId": 1,
+                    "IsFixedProbability": fixed,
+                    "Probability": prob,
+                    "Rewards": [{"ItemId": item, "Amount": 1}],
+                }
+                for i, prob, fixed, item in (
+                    (1, 60, False, 70001),
+                    (2, 36, False, 340011),
+                    (3, 2, True, 300030),
+                    (4, 2, True, 70001),
+                )
+            ],
+        }
+        tables["items"].extend(
+            [{"Id": 340011, "Type": "MyRoomMedia"}, {"Id": 300030, "Type": "StickerPack"}]
+        )
         source = []
         for key, value in tables.items():
             raw = json.dumps(value)
@@ -537,6 +565,60 @@ class EventClaims(unittest.TestCase):
                 self.account, live_gacha.BUY, buy, "after", self.now + timedelta(days=4)
             )
         self.assertEqual(self.db.total_changes, before)
+
+    def test_roulette_keeps_costume_odds_and_redistributes_ordinary_prizes(self):
+        p = claims.definitions(self.account)["roulette_prizes"][1]
+        self.assertEqual(live_roulette.prize_weights(list(p.values())), [60, 36, 2, 2])
+        self.assertEqual(live_roulette.prize_weights([p[2], p[3], p[4]]), [96, 2, 2])
+        self.assertEqual(live_roulette.prize_weights([p[3], p[4]]), [2, 2])
+        weights = live_roulette.prize_weights([p[1], p[2], p[3]])
+        self.assertEqual(weights[2], 2)
+        self.assertAlmostEqual(weights[0] / weights[1], 60 / 36)
+
+    def test_roulette_free_spin_paid_batch_and_last_prize_persist_on_retry(self):
+        profile = self.imported(0)
+        profile["UserEvent"]["TurntableEvents"] = {"1": {"Id": 1, "ClaimedRewards": []}}
+        paid = next((x for x in profile["User"]["Assets"] if x["Id"] == 70002), None)
+        if paid is None:
+            paid = {"Id": 70002, "Amount": 0, "Spent": 0}
+            profile["User"]["Assets"].append(paid)
+        paid.update(Amount=600, Spent=5)
+        with self.db:
+            save_profile(self.account, profile)
+        route = live_roulette.ROUTE
+        one = {"eventId": 1, "count": 1}
+        with patch.object(live_roulette.RNG, "choices", side_effect=lambda pool, **kw: [pool[0]]):
+            free = self.call(route, one)
+            self.assertEqual(free["RewardsTurntableIds"], [1])
+            self.assertEqual(
+                next(x for x in free["User"]["Assets"] if x["Id"] == 70002)["Amount"], 600
+            )
+            batch = self.call(route, {**one, "count": 2})
+        seq = self.seq
+        self.assertEqual(batch["RewardsTurntableIds"], [2, 3])
+        self.assertIn(300030, batch["UserStickerPacks"])
+        self.assertTrue(any(x["ItemId"] == 340011 for x in batch["User"]["ItemMiscs"]))
+        paid = next(x for x in batch["User"]["Assets"] if x["Id"] == 70002)
+        self.assertEqual((paid["Amount"], paid["Spent"]), (0, 605))
+        before = self.db.total_changes
+        with self.assertRaises(PacketError):
+            self.call(route, one)
+        with self.assertRaises(PacketError):
+            self.call(route, {"EventId": 1, "count": 1})
+        self.assertEqual(self.db.total_changes, before)
+        self.assertEqual(
+            self.call(route, {**one, "count": 2}, seq)["AddedItems"], batch["AddedItems"]
+        )
+        profile = self.account.profile()
+        next(x for x in profile["User"]["Assets"] if x["Id"] == 70002)["Amount"] = 600
+        with self.db:
+            save_profile(self.account, profile)
+        last = self.call(route, one)
+        self.assertEqual(last["UserEvent"]["TurntableEvents"]["1"]["ClaimedRewards"], [1, 2, 3, 4])
+        with self.assertRaises(PacketError):
+            self.call(route, one)
+        with self.assertRaises(ValueError):
+            live_roulette.handle(self.account, route, one, "ended", self.now + timedelta(days=120))
 
     def marble(self, distance=0, points=5000, levels=None):
         profile = self.imported(0)
