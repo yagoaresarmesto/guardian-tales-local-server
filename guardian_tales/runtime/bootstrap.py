@@ -97,6 +97,7 @@ from guardian_tales.modes import (
     arena_practice,
     classic_coop,
     colosseum,
+    deathmatch_practice,
     garage,
     mini_games,
     rift,
@@ -201,6 +202,7 @@ from .protocol import Packet, PacketError
 PUSH_MODE_HANDLERS = {
     **dict.fromkeys(coop_room.ROUTES, coop_room.respond),
     **dict.fromkeys(arena_practice.ROUTES, arena_practice.respond),
+    **dict.fromkeys(deathmatch_practice.ROUTES, deathmatch_practice.respond),
 }
 
 HERO_MUTATION_HANDLERS = {

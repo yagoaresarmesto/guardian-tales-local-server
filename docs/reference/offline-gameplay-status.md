@@ -15,8 +15,8 @@ the counts or trace any path back to a game method. [Route audit](route-coverage
 | Added and deployed in this audit | 200 | The last running game backend restarted from the updated checkout, returned HTTP 200, and retained the same saved profile checksum. |
 | Added and tested since that restart | 93 | Additional coverage includes the original Heavenhold, preserved events and rewards, local guild management, local account previews and clock, and Co-op Expedition room controls. The local backend is stopped. |
 | Implemented, needs data | 8 | Shop entry and purchases need matching stock. Yutnori rewards need an active Global event and earned balances. Limited Reset needs an active `HeroRevert` account buff. [Heavenhold shops](../heavenhold-shops.md) |
-| Solo practice only | 11 | Co-op Expedition stage start, results, and Results Retry passed signed backend tests with one host. Arena passed the lobby, bot match start and settlement, and local statistics reads. Ranked play and ordinary rewards remain open. [Private room](../coop-expedition-private-room.md) |
-| Still open | 165 | 21 possible offline gameplay calls, 116 guild or multiplayer calls, and 28 platform or service calls. |
+| Solo practice only | 19 | Co-op Expedition stage start, results, and Retry passed signed backend tests. Arena and Death Match passed local bot matching, battle start, result handling, and statistics reads. Ranked play and ordinary rewards remain open. [Private room](../coop-expedition-private-room.md) |
+| Still open | 157 | 21 possible offline gameplay calls, 108 guild or multiplayer calls, and 28 platform or service calls. |
 | **Total** | **733** | Distinct game routes from the Android 3.57.0 client. The four registered HTTPS platform routes are counted separately. |
 
 Use the route sheet to assign work. It lists all 733 calls by exact path, status,
@@ -52,6 +52,7 @@ earlier checks. The new route totals measure backend dispatch coverage.
 | Kama-ZONE | All 24 game paths have handlers, including the remaining presets, Infinity and seasonal shop and mission operations. | Each rotation still depends on the assets and rules in the installed build. |
 | Classic Co-op and Co-op Expedition | Classic Co-op can enter its native pre-room flow and save one owned hero. Co-op Expedition remembers viewed narratives and its six combat loadouts. Its private room can issue an opt-in solo practice match, and its per-stage Hall of Fame opens with empty standings. | Fire Defense uses the regular party leader. Co-op Expedition practice has no rewards or progress. Its native launch and return still need APK confirmation. |
 | Arena | The opt-in trial uses the selected three-hero preset, a stock bot team, and a preserved Arena map. The practice result leaves trophies, entries, record and save unchanged. | The original European daily windows still apply. The actual APK launch and result screen still need checking. [Arena bot practice](../arena-bot-practice.md) |
+| Death Match | The opt-in Free-for-All trial uses the selected three-hero preset and five stock bot squads on an installed Death Match map. It tests cancellation, preparation, start and results without changing the saved account. | The original European daily windows still apply. APK gameplay still needs checking. [Death Match bot practice](../death-match-practice.md) |
 | Heavenhold, Farm and Pasture | Manage village buildings, upgrades, workers, occupants and portals. Plant, harvest, craft, fish, run the aquarium, use mystery-pot recipes and host farm villagers. Pasture supports feeding, bonding, the monster book and its rewards. | Locally started construction has a recorded refund. Farm regrowth, fishing rolls and within-rarity species selection use local rules. |
 | Knight Training and Guardian Base Camp | Enroll eligible guests, finish training objectives, redeem selected rewards, unlock Training Room slots, advance Guardian Level and claim milestones. | Imported enrollments and already-claimed rewards carry forward. |
 | Collection Book and equipment | Claim individual hero objectives, equipment discoveries, sets and mastery levels. Set and mastery claims apply their combat bonuses. Preview a new engraving and keep or discard the result using the active forge costs. | All 17 mastery levels and 20 bonus values matched the imported profile. The Book discovers gear when opened. Engraved or limit-broken donor refunds remain unresolved. |
@@ -77,7 +78,7 @@ remain in the database.
 Signed packet tests exercise the normal route dispatcher. Temporary databases and
 in-memory copies cover imported and new accounts, including rejected requests,
 reconnects, duplicate rewards and repeat purchases. Tests using private reference
-files used the installed 3.57.0 data. The December 2 runs covered 1,739 test
+files used the installed 3.57.0 data. The December 2 runs covered 1,742 test
 cases across all 15 groups with no failures. The optional eight-floor Kama-ZONE
 test passed separately using the installed EU data. This audit has no new client
 playthroughs for the added routes.
@@ -125,11 +126,11 @@ The tables below list the required evidence for each group.
 | Account and utility calls | 3 | Equipment repair, the local user summary, and profile decoration passed automated checks. The retained Orbital, Farm and Builder paths still lack a confirmed in-game caller. The Orbital ranking screen uses its separate registered list route. [Equipment repair](../equipment-repair.md) · [Profile decoration](../profile-decoration.md) |
 | Co-op rooms and matching | 15 | Local room creation, role and preset updates, Ready, leave, room-code lookup, and rejoin passed signed tests. Browsing returns the local public room list, while private chat and emotes reach the host. Shared matchmaking and synchronized battles still need a separate host. [Private room](../coop-expedition-private-room.md) |
 | Guild and social features | 38 | The signed-in player can create, edit, rename, leave or disband a one-member guild. Creation costs 20,000 gold and renaming costs 2,000 paid gems. Guild notices, local application dismissal, expulsion acknowledgment and Friends preferences persist. Invites and other shared features need multiple accounts. |
-| Live PvP rooms and matching | 71 | Arena practice uses the client's bot controller and supports one local player without standings, rewards or a playroom host. Live matches across clients need peer state, synchronization, and result authority. |
+| Live PvP rooms and matching | 71 | Arena and Death Match practice use the client's bot controllers without standings, rewards or a playroom host. Live matches across clients need peer state, synchronization, and result authority. |
 | Services and external integrations | 28 | Legacy signup and clock resynchronization use the local identity and server time. Account previews verify local tokens and show the character saved in World 1. Purchases, ads, provider account operations and publisher services need their own integrations. |
 
 Of the 21 offline candidates, 11 have at least one identified direct native
-caller. The other ten need more reachability evidence. None of the 165 open calls
+caller. The other ten need more reachability evidence. None of the 157 open calls
 appears in this save's cumulative request counters. The route sheet includes
 client methods so contributors can investigate calls that their own playthroughs
 have yet to send.
@@ -153,11 +154,12 @@ or client asset dependency with the result.
 | Yutnori | A playable Global event period and a saved Web Event record with earned points or cash. The installed Global period is a four-second placeholder and the imported account has no such record. The minigame uses a separate web service to earn these balances. [Yutnori contracts](web-event.md) |
 | Limited Reset | A saved and unexpired `User.Options.AccountBuffs.HeroRevert` from an eligible event. This account has no such buff. The local handler refunds accumulated experience, paid awakening materials, and stored awakening gold for an eligible hero. [Limited Reset](../hero-limited-reset.md) |
 | Co-op stage start, finish and treasure | A signed ordinary multiplayer battle start and settlement from a completed test run. The installed stage table contains the rewards and bonus chest price. |
+| Champion Arena | The two-sided ban and pick sequence, captured from an eligible room through room revisions, both players' picks, final order and match launch. The client can resolve its own pick timeout. The existing Arena bot squads each contain three heroes and supply no reserve pool or opposing draft decisions. |
 | Legacy Farm state change, Builder command, item expiration and Orbital personal ranking | A client action and its matching request and response. For GardenId, include the garden state before and after the action. The Orbital screen calls the public-ranking list rather than the personal wrapper. Only inbox entries expose an expiration field in the ordinary inventory and mail schemas. |
 
 ## Route totals for this build
 
-The December 2, 2026 verified route sheet records **568 of 733** native game paths. This includes **312 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
+The December 2, 2026 verified route sheet records **576 of 733** native game paths. This includes **320 newly registered paths** since commit `36548cc`. The table counts code registrations. The mode notes above give the tested behavior and known limitations.
 
 ### New handlers with verified local inputs (293)
 
@@ -216,7 +218,7 @@ Join the prefix and action in each row to form the exact request path.
 | `/shop/` | 4 | `buy-heavenholdfarmshop-item`, `buy-heavenholdshop-item`, `enter-heavenholdfarmshop`, `enter-heavenholdshop` |
 | `/user/` | 1 | `account-buff-recall-character-growth` |
 
-### Registered for solo practice (11)
+### Registered for solo practice (19)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -224,6 +226,7 @@ Join the prefix and action in each row to form the exact request path.
 |---|---:|---|
 | `/arena/` | 8 | `cancel-matching`, `end-stage`, `enter`, `get-battle-infos`, `get-my-ranking`, `get-rankings`, `request-matching`, `start-stage` |
 | `/coop-expedition/` | 3 | `end-stage`, `rechallenge`, `start-stage` |
+| `/deathmatch/` | 8 | `cancel-matching`, `end-stage/v2`, `enter`, `get-my-ranking`, `get-rankings`, `prepare-stage`, `request-matching`, `start-stage` |
 
 ### Outstanding local gameplay candidates (21)
 
@@ -241,7 +244,7 @@ Join the prefix and action in each row to form the exact request path.
 | `/summon/` | 5 | `claim-start-dash-rewards`, `paid-gem-step-up-event-character`, `start-dash-character`, `use-collaboration-pickup-ticket`, `use-pickup-ticket` |
 | `/tower-infinity/` | 1 | `get-my-ranking` |
 
-### Outstanding guild and multiplayer calls (116)
+### Outstanding guild and multiplayer calls (108)
 
 Join the prefix and action in each row to form the exact request path.
 
@@ -251,7 +254,7 @@ Join the prefix and action in each row to form the exact request path.
 | `/champion-arena/` | 13 | `cancel-matching`, `end-pick`, `end-stage`, `enter`, `get-battle-records`, `get-my-ranking`, `get-rankings`, `pick-character`, `request-matching`, `select-bans`, `start-pick`, `start-stage`, `win-by-default` |
 | `/chat/` | 6 | `channel`, `guild`, `guild/coop`, `invite-coop`, `move-channel`, `whisper` |
 | `/coop-expedition/` | 7 | `cancel-matching`, `give-like`, `kick`, `request-matching`, `save-troll`, `set-private-room`, `set-recruiting` |
-| `/deathmatch/` | 15 | `cancel-matching`, `create`, `end-stage/v2`, `enter`, `get-my-ranking`, `get-rankings`, `join`, `leave`, `prepare-stage`, `request-matching`, `save-troll`, `select-characters`, `set-ready`, `set-team`, `start-stage` |
+| `/deathmatch/` | 7 | `create`, `join`, `leave`, `save-troll`, `select-characters`, `set-ready`, `set-team` |
 | `/escape/` | 8 | `cancel-matching`, `chat`, `kick`, `request-join`, `request-matching`, `save-troll`, `set-private-room`, `set-ready` |
 | `/friend2/` | 12 | `accept`, `check-friend`, `invite-coop`, `presence`, `receive-gift`, `receive-send-gift`, `remove`, `request`, `search`, `send-gift`, `visit-farm`, `visit-pasture` |
 | `/friendly-arena/` | 16 | `apply-preset-change`, `cancel-matching`, `chat`, `create`, `end-stage`, `join`, `kick`, `leave`, `request-matching`, `select-character-orders`, `select-host`, `select-mode`, `select-stage`, `set-observer`, `set-ready`, `start-stage` |
