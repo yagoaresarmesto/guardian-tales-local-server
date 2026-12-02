@@ -94,6 +94,7 @@ from guardian_tales.lobby_ui.lobby import respond as lobby_response
 from guardian_tales.lobby_ui.play_menu import PLAY_MENU_ROUTES
 from guardian_tales.lobby_ui.play_menu import read as play_menu_read
 from guardian_tales.modes import (
+    arena_practice,
     classic_coop,
     colosseum,
     garage,
@@ -196,6 +197,11 @@ from guardian_tales.teams.preset_order import ROUTE as PRESET_REORDER_ROUTE
 
 from .packet_reader import lz4_block
 from .protocol import Packet, PacketError
+
+PUSH_MODE_HANDLERS = {
+    **dict.fromkeys(coop_room.ROUTES, coop_room.respond),
+    **dict.fromkeys(arena_practice.ROUTES, arena_practice.respond),
+}
 
 HERO_MUTATION_HANDLERS = {
     hero_awakening.ROUTE: hero_awakening.awaken,
@@ -315,7 +321,7 @@ BOOTSTRAP_ROUTES = (
     *LOBBY_ROUTES,
     *PLAY_MENU_ROUTES,
     *preset_reads.ROUTES,
-    *coop_room.ROUTES,
+    *PUSH_MODE_HANDLERS,
     *village_buildings.ROUTES,
     *knight_training.ROUTES,
     training_unlock.ROUTE,
@@ -611,12 +617,12 @@ class BootstrapSession:
         body = read_json_body(request)
         if route == "/auth/get-previews":
             return json_response(request, self.store.account_preview(body))
-        if route in coop_room.ROUTES:
+        if route in PUSH_MODE_HANDLERS:
             if not self.signed_in:
                 raise PacketError("Local guest sign-in required")
             try:
                 epoch = self.request_epoch or self.store.request_epoch(True)
-                result, pushes = coop_room.respond(
+                result, pushes = PUSH_MODE_HANDLERS[route](
                     self.store.account, route, body, epoch + ":" + str(request["sequence_id"])
                 )
                 response = json_response(request, result)
