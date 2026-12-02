@@ -20,3 +20,21 @@ Client evidence includes `NetworkProcessor.UpgradeBuilding` (54534), `RemoveObje
 
 The signed tests cover build and worker limits, elapsed and early completion, stale deadlines, reconnect retries, cancellation, placement and demolition, obstacle rewards, and quest/level gates. A read-only backup of the imported campaign save was staged before World 19 in memory and exercised all seven requests, including both portals, the vending machine, canned soup and the sealed goddess. The original client screen still needs a pre–World 19 gameplay check.
 
+## Little Princess gifts
+
+The original lobby calls `/heavenhold/recv-gift` without arguments when its gift icon is tapped. `HeavenholdPrincess.RefreshPresent` uses `UserHeavenHold.PresentAvailable` to compare the saved gift deadline with server time. Its success callback reads `AddedItems` for the reward notice. The server persists one reward, the new deadline, and the request receipt together. A repeated claim, including one after reconnecting, pays once.
+
+The installed `heavenholddata.Constants` selects gift group 9999 at a 360-minute interval. Its seven entries in `lobbyvillage.Candidate` are one weighted draw.
+
+| Gift | Chance |
+| --- | ---: |
+| 1,000 gold | 20% |
+| 1,500 gold | 15% |
+| 2,000 gold | 5% |
+| 1 Star Piece | 10% |
+| 10 free gems | 25% |
+| 20 free gems | 20% |
+| 30 free gems | 5% |
+
+Two signed regression tests cover the date boundary, early claims, retry after reconnect, malformed timestamps, and modern-board exclusion. A due gift on a copy of the imported save awarded a Star Piece with a six-hour cooldown.
+

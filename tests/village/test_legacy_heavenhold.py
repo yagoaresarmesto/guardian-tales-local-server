@@ -10,7 +10,12 @@ from unittest.mock import patch
 from guardian_tales.campaigns.campaign import STAGE_CLEARED, STAGE_OPENED
 from guardian_tales.modes.guild.raid_static import compress, digest
 from guardian_tales.runtime.protocol import PacketError
-from guardian_tales.settlement import legacy_basecamp, legacy_harvest, legacy_heavenhold
+from guardian_tales.settlement import (
+    legacy_basecamp,
+    legacy_gift,
+    legacy_harvest,
+    legacy_heavenhold,
+)
 from guardian_tales.settlement.legacy_heavenhold import ENTER, RESOURCE
 from tests.village.test_village_harvest import VillageFixture
 
@@ -41,6 +46,11 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
                 {"Id": 96, "Type": "StageOpen", "Value": {"Default": 100190001}},
             ],
             "constants": {"NumSlideMaxCount": 50},
+            "lobbyvillage": {
+                "Candidate": [
+                    {"GroupId": 9999, "ItemId": 70001, "Amount": 1000, "Probability": 1.0}
+                ]
+            },
             "followers": {
                 "Followers": [
                     {"Id": 1, "HeavenholdVisitRegard": False},
@@ -51,6 +61,8 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
             "heavenholddata": {
                 "Constants": {
                     "CircuitTime": 60,
+                    "PrincessPresentCandidate": 9999,
+                    "PrincessPresentInterval": 360,
                     "SPBonus": 0.005,
                     "MaxSPGeneration": 8,
                     "InnHeroMaxCount": [9],
@@ -75,6 +87,44 @@ class LegacyHeavenholdTests(VillageFixture, unittest.TestCase):
         p = self.store.account.profile()
         p["UserProgress"]["StageStates"][str(ident)] = progress
         self.save_profile(p)
+
+    def test_princess_gift_pays_one_due_reward_and_respects_the_saved_timer(self):
+        self.save_stage(110010014, STAGE_CLEARED)
+        now = 1_800_000_000
+        due = datetime.fromtimestamp(now, timezone.utc)
+        state = self.call(None, ENTER, 75)[RESOURCE]
+        state["NextGiftTime"] = due.isoformat().replace("+00:00", ".0000001Z")
+        with self.db:
+            legacy_heavenhold.write(self.db, state)
+        self.assertNotIn("AddedItems", self.call(None, legacy_gift.ROUTE, 76, now=now))
+        claimed = self.call(None, legacy_gift.ROUTE, 77, now=now + 1)
+        self.assertEqual(claimed["AddedItems"], [{"Id": 0, "ItemId": 70001, "Amount": 1000}])
+        self.assertEqual(self.asset(claimed, 70001)["Amount"], 1100)
+        self.assertEqual(
+            datetime.fromisoformat(claimed[RESOURCE]["NextGiftTime"]),
+            due + timedelta(hours=6, seconds=1),
+        )
+        self.open_session(reconnect=True)
+        for sequence in (76, 77):
+            self.assertNotIn(
+                "AddedItems", self.call(None, legacy_gift.ROUTE, sequence, now=now + 86400)
+            )
+        self.assertNotIn("AddedItems", self.call({}, legacy_gift.ROUTE, 78, now=now + 100))
+        self.assertEqual(self.asset(self.store.account.profile(), 70001)["Amount"], 1100)
+
+    def test_princess_gift_preserves_invalid_or_modern_boards(self):
+        self.save_stage(110010014, STAGE_CLEARED)
+        state = self.call(None, ENTER, 75)[RESOURCE]
+        state["NextGiftTime"] = "yesterday"
+        with self.db:
+            legacy_heavenhold.write(self.db, state)
+        before = list(self.db.iterdump())
+        with self.assertRaises(PacketError):
+            self.call({}, legacy_gift.ROUTE, 76)
+        self.assertEqual(list(self.db.iterdump()), before)
+        self.save_stage(100190001, STAGE_OPENED)
+        with self.assertRaises(PacketError):
+            self.call({}, legacy_gift.ROUTE, 77)
 
     def test_signed_entry_keeps_an_independent_legacy_state_through_reconnect(self):
         self.save_stage(110010014, STAGE_CLEARED)
