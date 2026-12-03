@@ -10,4 +10,12 @@ Extract the complete Windows x64 ZIP into a writable folder and double-click **L
 
 **Return to the previous setup.** Stop the preview and open the usual checkout as before. Keep **Player data** if you want to retain play in the preview. For a manual update, close the launcher and replace **Launcher.exe** and **Application** in the same folder with the new distribution. The distribution contains no player data.
 
-**Build.** Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), and the .NET Framework C# compiler. In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it. Windows and MuMu are the targets of this preview.
+## Verified on Windows with MuMu
+
+On December 3, 2026, a tester imported the Drive pack and account into an empty launcher profile on an existing Windows installation. The launcher verified 15,941 resources and 43 references. In a new MuMu instance, the tester reached the lobby with the expected heroes and completed **Download All**.
+
+After closing the game, launcher and emulator, the tester reopened the same instance and launcher. The instance was still selected, and the game returned to the lobby with the expected heroes. The account import and resource download were each needed only once.
+
+## Building the preview
+
+Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), and the .NET Framework C# compiler. In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it. Windows and MuMu are the targets of this preview.
