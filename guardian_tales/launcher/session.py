@@ -4,12 +4,15 @@
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
-from pathlib import Path
+import zipfile
+from contextlib import contextmanager
+from pathlib import Path, PurePosixPath
 
 from guardian_tales.launcher.setup import content_status
 from guardian_tales.runtime.android_bridge import PACKAGE, Device, preflight, serial
@@ -68,13 +71,62 @@ def check_build(device):
         raise ValueError("This instance needs the European Google Play build 3.57.0 (431).")
 
 
+@contextmanager
+def apk_files(selection):
+    """Provide one installable set for ADB for the duration of the install."""
+    suffixes = [Path(path).suffix.lower() for path in selection]
+    if suffixes and all(suffix == ".apk" for suffix in suffixes):
+        yield selection
+        return
+    if suffixes != [".apks"]:
+        raise ValueError("Choose one .apks archive, or the base .apk and its splits together.")
+
+    with tempfile.TemporaryDirectory(prefix="gt-launcher-apks-") as directory:
+        paths = []
+        try:
+            with zipfile.ZipFile(selection[0]) as archive:
+                members = [
+                    member
+                    for member in archive.infolist()
+                    if not member.is_dir() and member.filename.lower().endswith(".apk")
+                ]
+                if not members:
+                    raise ValueError("This .apks archive contains no APK files.")
+                names = [PurePosixPath(member.filename.lower()) for member in members]
+                if len(members) > 1 and (
+                    len({name.parent for name in names}) != 1
+                    or len(set(names)) != len(names)
+                    or not any(name.name == "base.apk" for name in names)
+                ):
+                    raise ValueError(
+                        "Choose a single set containing base.apk and its matching splits."
+                    )
+                if sum(member.file_size for member in members) > shutil.disk_usage(directory).free:
+                    raise ValueError(
+                        "There is not enough temporary disk space to open this .apks archive."
+                    )
+                members.sort(
+                    key=lambda member: PurePosixPath(member.filename.lower()).name != "base.apk"
+                )
+                for index, member in enumerate(members):
+                    # The APK manifest identifies the split. Archive paths are never used as output paths.
+                    path = Path(directory) / f"{index}.apk"
+                    with archive.open(member) as source, path.open("xb") as target:
+                        shutil.copyfileobj(source, target, length=1024 * 1024)
+                    paths.append(str(path))
+        except zipfile.BadZipFile as error:
+            raise ValueError("The .apks archive is damaged or incomplete.") from error
+        yield paths
+
+
 def install_apks(cli, target, files):
     device = connect_device(cli, target)
     if device.adb("shell", "pm", "path", PACKAGE, check=False).startswith(b"package:"):
         check_build(device)
         return "The supported game is already installed."
-    action = "install-multiple" if len(files) > 1 else "install"
-    output = device.adb(action, "--pkg", PACKAGE, *files).decode(errors="replace")
+    with apk_files(files) as packages:
+        action = "install-multiple" if len(packages) > 1 else "install"
+        output = device.adb(action, "--pkg", PACKAGE, *packages).decode(errors="replace")
     if "Success" not in output:
         raise ValueError("MuMu could not install this APK set: " + output[-200:])
     check_build(device)

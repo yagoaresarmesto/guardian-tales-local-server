@@ -386,11 +386,11 @@ class Launcher:
     def apks(self):
         target = self.selection()
         paths = filedialog.askopenfilenames(
-            title="Select the base APK and all matching splits",
-            filetypes=[("Android APK", "*.apk")],
+            title="Select one APKS archive or the base APK and its splits",
+            filetypes=[("Android game packages", ("*.apks", "*.apk"))],
         )
         if paths and messagebox.askyesno(
-            "Install game", f"Install the {len(paths)} selected APK file(s) in {target[1]}?"
+            "Install game", f"Install the selected game package in {target[1]}?"
         ):
             self.task("Installing game files…", lambda: install_apks(self.cli, target, paths))
 

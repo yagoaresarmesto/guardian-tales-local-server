@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from guardian_tales.launcher.session import install_apks
+from guardian_tales.launcher.session import apk_files, install_apks
 from guardian_tales.launcher.setup import import_account, install_content
 
 
@@ -58,6 +58,42 @@ class LauncherImportTests(unittest.TestCase):
 
 
 class LauncherDeviceTests(unittest.TestCase):
+    @patch("guardian_tales.launcher.session.connect_device")
+    def test_drive_archive_installs_base_and_split_together(self, connect):
+        installed = []
+
+        def adb(*args, **kwargs):
+            if args[:2] == ("shell", "pm"):
+                return b""
+            if args[0] == "install-multiple":
+                self.assertEqual(args[1:3], ("--pkg", "com.kakaogames.gdts"))
+                installed.extend(map(Path, args[3:]))
+                self.assertEqual([p.read_bytes() for p in installed], [b"base", b"arm64"])
+                return b"Success"
+            return b"versionName=3.57.0\nversionCode=431 minSdk=28"
+
+        connect.return_value.adb.side_effect = adb
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "guardian tales 3.57.0.APKS"
+            with zipfile.ZipFile(bundle, "w") as archive:
+                archive.writestr("split_config.arm64_v8a.apk", b"arm64")
+                archive.writestr("metadata.json", b"{}")
+                archive.writestr("base.apk", b"base")
+            self.assertIn("verified", install_apks("cli", (2, "Test"), [str(bundle)]))
+        self.assertEqual(len(installed), 2)
+        self.assertFalse(any(p.exists() for p in installed))
+
+    def test_multiple_variants_or_mixed_inputs_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            bundle = Path(temp) / "game.apks"
+            with zipfile.ZipFile(bundle, "w") as archive:
+                archive.writestr("one/base.apk", b"first")
+                archive.writestr("two/base.apk", b"second")
+            for selection in ([bundle], [bundle, "loose.apk"]):
+                with self.subTest(selection=selection), self.assertRaises(ValueError):
+                    with apk_files(selection):
+                        self.fail("An ambiguous set reached the install step")
+
     @patch("guardian_tales.launcher.session.connect_device")
     def test_existing_install_is_verified_and_retained(self, connect):
         device = connect.return_value
