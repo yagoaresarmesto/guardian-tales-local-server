@@ -71,6 +71,8 @@ class Launcher:
         self.save_state = tk.StringVar()
         self.message = tk.StringVar(value="Choose your Drive folder to set up this profile.")
         root.title("Guardian Tales · Local launcher")
+        if sys.platform == "win32":
+            root.iconbitmap(default=str(Path(__file__).with_name("launcher.ico")))
         root.configure(bg=BG)
         self.style()
         masthead = tk.Frame(root, bg=HEADER, padx=26, pady=13)

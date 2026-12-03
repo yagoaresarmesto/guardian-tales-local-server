@@ -109,6 +109,7 @@ def build(output, git_prefix, build_number=0):
             compiler,
             "/nologo",
             "/target:winexe",
+            "/win32icon:" + str(ROOT / "guardian_tales/launcher/launcher.ico"),
             "/reference:System.Windows.Forms.dll",
             "/out:" + str(output / "Launcher.exe"),
             ROOT / "scripts/WindowsLauncher.cs",

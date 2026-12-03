@@ -16,6 +16,8 @@ Before extraction, the launcher checks the ZIP parts, available disk space and W
 
 **Update the portable launcher.** Stop your local session, choose **Check for updates** at the bottom of the window and confirm the download. The launcher checks the published size and SHA-256 from GitHub, tests the new runtime and restarts into it. Continue to open the original **Launcher.exe**. The account, resources, certificates and selected instance stay in the same **Player data** folder. An interrupted download can be retried from the same button.
 
+**Launcher icon on older installations.** Checking for updates also updates the window icon. If the original **Launcher.exe** still shows the old icon in File Explorer, close the launcher and copy just **Launcher.exe** from the new ZIP over the original file.
+
 Each successful Windows packaging run on the experimental launcher branch publishes a numbered [Windows preview](https://github.com/yagoaresarmesto/guardian-tales-local-server/releases). Older previews without the button need a one-time migration: close the launcher, copy **Launcher.exe** and **Application** from a new Windows ZIP into its existing folder, and keep **Player data**.
 
 ## Verified on Windows with MuMu
