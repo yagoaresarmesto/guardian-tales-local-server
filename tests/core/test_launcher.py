@@ -7,11 +7,13 @@ import sqlite3
 import tempfile
 import unittest
 import zipfile
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from guardian_tales.launcher import session as sessions
 from guardian_tales.launcher import updates
-from guardian_tales.launcher.session import apk_files, install_apks
+from guardian_tales.launcher.session import PACKAGE, Session, SessionIssue, apk_files, install_apks
 from guardian_tales.launcher.setup import import_account, install_content
 
 
@@ -176,6 +178,126 @@ class LauncherImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             install_content(manifest, self.destination)
         self.assertFalse(self.destination.exists())
+
+
+class LauncherPlayTests(unittest.TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.session = Session(root)
+        self.session.state.mkdir(parents=True)
+        (self.session.state / "server.sqlite3").touch()
+        self.cli = root / "mumu-cli.exe"
+        self.cli.touch()
+        self.target = (2, "Test")
+        self.status = Mock()
+        self.connect = stack.enter_context(patch.object(sessions, "connect_device"))
+        self.device = self.connect.return_value
+        self.device.name = "Test"
+        self.component = PACKAGE + "/com.unity3d.player.UnityPlayerActivity"
+        stack.enter_context(patch.object(sessions, "content_status", return_value="test"))
+        stack.enter_context(patch.object(sessions, "require_free_ports"))
+        stack.enter_context(patch.object(sessions, "preflight"))
+        stack.enter_context(patch.object(sessions.socket, "create_connection"))
+        stack.enter_context(patch.object(self.session, "prepare_cert"))
+        stack.enter_context(patch.object(self.session, "spawn", side_effect=self.spawn))
+        stack.enter_context(
+            patch.object(
+                sessions, "active_services", return_value=[(10100,), (18081,), (19100,), (19881,)]
+            )
+        )
+        self.session.logs.mkdir()
+
+    def spawn(self, name, args):
+        process = Mock()
+        process.poll.return_value = None
+        self.session.workers[name] = process
+        (self.session.logs / (name + ".log")).write_text(
+            "BRIDGE READY:" if name == "bridge" else ""
+        )
+
+    def play(self):
+        self.session.start(self.cli, self.target, self.status, launch_game=True)
+
+    def test_play_opens_only_the_selected_package_after_readiness(self):
+        def adb(*args):
+            if "dumpsys" in args:
+                return b"versionName=3.57.0\nversionCode=431"
+            self.assertEqual(self.session.panel_port, 17658)
+            self.assertIn("bridge", self.session.workers)
+            if "resolve-activity" in args:
+                self.assertEqual(args[-2:], ("-p", PACKAGE))
+                return ("priority=0\r\n" + self.component + "\r\n").encode()
+            self.assertIn("start", args)
+            self.assertEqual(args[-2:], ("-n", self.component))
+            return b"Starting: Intent\r\nStatus: ok\r\nComplete"
+
+        self.device.adb.side_effect = adb
+        self.play()
+        self.connect.assert_called_once_with(self.cli, self.target)
+        self.assertEqual(self.device.adb.call_count, 3)
+        self.session.stop()
+        with self.assertRaisesRegex(RuntimeError, "Start a local MuMu session"):
+            self.session.open_game()
+
+    def test_server_only_starts_without_contacting_android(self):
+        self.session.start(self.cli, None, self.status, launch_game=True)
+        self.assertEqual(set(self.session.workers), {"game", "cdn"})
+        self.assertEqual(self.session.panel_port, 19658)
+        self.connect.assert_not_called()
+        self.session.stop()
+
+    def test_app_launch_failure_keeps_session_and_retries_only_the_app(self):
+        self.device.adb.side_effect = [
+            b"versionName=3.57.0\nversionCode=431",
+            b"another.package/.Activity",
+            self.component.encode(),
+            b"Status: timeout",
+            self.component.encode(),
+            b"Status: ok",
+        ]
+        with self.assertRaises(SessionIssue) as first:
+            self.play()
+        self.assertEqual(first.exception.action, "Retry opening game")
+        self.assertEqual(self.device.adb.call_count, 2)
+        with self.assertRaisesRegex(SessionIssue, "timeout"):
+            self.session.open_game()
+        self.session.open_game()
+        self.assertEqual(self.session.panel_port, 17658)
+        self.connect.assert_called_once()
+        self.session.stop()
+
+    def test_unavailable_instance_and_game_offer_matching_actions(self):
+        self.connect.side_effect = ValueError("Start the selected Android instance first")
+        with self.assertRaises(SessionIssue) as offline:
+            self.play()
+        self.assertEqual(offline.exception.action, "Refresh MuMu")
+        self.connect.side_effect = None
+        self.device.adb.return_value = b"Unable to find package"
+        with self.assertRaises(SessionIssue) as missing:
+            self.play()
+        self.assertEqual(missing.exception.action, "Install APK files")
+        self.assertFalse(self.session.workers)
+
+    def test_service_timeout_names_the_log_and_never_opens_android(self):
+        self.device.adb.return_value = b"versionName=3.57.0\nversionCode=431"
+        for stage, log in enumerate(("game", "cdn", "bridge")):
+            with (
+                self.subTest(log=log),
+                patch.object(
+                    self.session,
+                    "wait_for",
+                    side_effect=[None] * stage + [TimeoutError("timed out")],
+                ),
+            ):
+                with self.assertRaises(SessionIssue) as failure:
+                    self.play()
+                self.assertEqual(failure.exception.action, "Open log")
+                self.assertEqual(failure.exception.log, self.session.logs / (log + ".log"))
+                self.assertFalse(self.session.workers)
+                self.assertIsNone(self.session.panel_port)
+        self.assertTrue(all(call.args[1] == "dumpsys" for call in self.device.adb.call_args_list))
 
 
 class LauncherDeviceTests(unittest.TestCase):

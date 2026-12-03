@@ -15,7 +15,7 @@ The portable launcher includes Python, the local server and the web dashboard. T
 2. **Prepare the Drive files.** Download `content-manifest.json`, all the content ZIP parts, your `guardian-tales-save-import-*.zip` account backup and the matching game package (`.apks`, or the base APK and its splits) into a separate folder. If Drive wrapped the files in `drive-download-*.zip` archives, extract those outer archives. Keep the original content ZIP parts compressed beside the manifest and leave the save ZIP intact.
 3. **Import your account and resources.** In the launcher, select **Setup → Choose Drive folder** and pick that folder. Wait for verification to finish. Under **Play → Installation**, you should see the content pack ID and **Working copy ready**.
 4. **Install the game in MuMu.** Create and start a dedicated Android 12 instance in MuMu Player 12. Leave it on the Android home screen. In **Play**, click **Refresh MuMu**, select that instance and choose **Install APK files**. Select the single `.apks` file or all the matching APK splits together with the base APK.
-5. **Enter the lobby.** Click **Start local session**. Once the launcher says it is ready, open Guardian Tales in MuMu and choose **Login as Guest** to load the imported account.
+5. **Enter the lobby.** Click **Play**. The launcher starts the local services, connects the selected MuMu instance and opens Guardian Tales. Choose **Login as Guest** in the game to load the imported account.
 
 For later sessions, open the same `Launcher.exe`. To update, stop the session and click **Check for updates**. Your save, resources and emulator selection stay in `Player data`. [Full launcher guide](docs/windows-launcher-preview.md)
 

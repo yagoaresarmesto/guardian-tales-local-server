@@ -4,6 +4,7 @@
 import json
 import os
 import queue
+import subprocess
 import sys
 import threading
 import tkinter as tk
@@ -13,7 +14,13 @@ from tkinter import filedialog, messagebox, ttk
 
 from guardian_tales.content.content_pack import check
 from guardian_tales.launcher import updates
-from guardian_tales.launcher.session import DEFAULT_CLI, Session, install_apks, instances
+from guardian_tales.launcher.session import (
+    DEFAULT_CLI,
+    Session,
+    SessionIssue,
+    install_apks,
+    instances,
+)
 from guardian_tales.launcher.setup import (
     content_pending,
     content_status,
@@ -77,6 +84,7 @@ class Launcher:
             wraplength=530,
         )
         self.feedback.pack(side="left", fill="x", expand=True)
+        self.issue_button = ttk.Button(footer, style="Control.TButton")
         self.progress = ttk.Progressbar(
             root, mode="indeterminate", style="Launcher.Horizontal.TProgressbar"
         )
@@ -97,7 +105,7 @@ class Launcher:
         root.geometry(f"{max(830,root.winfo_reqwidth())}x{max(515,root.winfo_reqheight())}")
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
-        root.after(200, self.detect)
+        self.detect()
 
     def style(self):
         s = ttk.Style(self.root)
@@ -278,6 +286,7 @@ class Launcher:
         path.replace(self.settings_path)
 
     def select_target(self, event=None):
+        self.issue_button.pack_forget()
         self.settings["target"] = self.target.get()
         self.remember()
         self.render()
@@ -327,6 +336,7 @@ class Launcher:
         else:
             self.drive_button.pack(side="right")
         self.combo["state"] = "disabled" if self.busy or running else "readonly"
+        self.start_button["text"] = "Play" if self.selection() else "Start local session"
         self.start_button["state"] = (
             "normal"
             if content and saved and not pending and not running and not self.busy
@@ -381,6 +391,7 @@ class Launcher:
     def task(self, status, function, done=None):
         if self.busy:
             return
+        self.issue_button.pack_forget()
         self.busy = True
         self.progress.pack(side="bottom", fill="x", before=self.tabs)
         self.show_progress(status, 0, 0)
@@ -391,7 +402,7 @@ class Launcher:
                 result = function()
                 self.events.put(("done", (done, result)))
             except Exception as error:
-                self.events.put(("error", str(error)))
+                self.events.put(("error", error))
 
         threading.Thread(target=execute, daemon=True).start()
 
@@ -412,9 +423,12 @@ class Launcher:
             self.progress.pack_forget()
             if kind == "error":
                 self.closing = False
-                self.message.set(value)
                 self.render()
-                messagebox.showerror("Local launcher", value, parent=self.root)
+                if isinstance(value, SessionIssue):
+                    self.show_issue(value)
+                else:
+                    self.message.set(str(value))
+                    messagebox.showerror("Local launcher", str(value), parent=self.root)
             else:
                 callback, result = value
                 if callback:
@@ -428,14 +442,29 @@ class Launcher:
         if self.session.panel_port and not self.busy:
             try:
                 self.session.ensure_alive()
-            except RuntimeError as error:
-                reason = str(error)
+            except SessionIssue as error:
                 self.task(
                     "Closing the remaining services…",
                     self.session.stop,
-                    lambda _: self.message.set(reason),
+                    lambda _, issue=error: self.show_issue(issue),
                 )
         self.root.after(200, self.poll)
+
+    def show_issue(self, issue):
+        actions = {
+            "Refresh MuMu": self.detect,
+            "Locate MuMu": self.pick_cli,
+            "Install APK files": self.apks,
+            "Restore MuMu": self.restore,
+            "Open Setup": lambda: self.tabs.select(self.setup_page),
+            "Open data folder": lambda: os.startfile(self.session.profile),
+            "Open log": lambda: subprocess.Popen(["notepad.exe", str(issue.log)]),
+            "Retry": self.start,
+            "Retry opening game": self.retry_open_game,
+        }
+        self.message.set(str(issue))
+        self.issue_button.configure(text=issue.action, command=actions[issue.action])
+        self.issue_button.pack(side="right", padx=(6, 0), before=self.feedback)
 
     def pick_content(self):
         path = filedialog.askopenfilename(
@@ -552,10 +581,24 @@ class Launcher:
                 or not self.session.content.is_dir()
             ):
                 self.message.set("Choose your Drive folder in Setup to prepare this profile.")
+            elif preferred != HOST and preferred not in self.choices:
+                if self.cli.is_file():
+                    self.show_issue(
+                        SessionIssue(
+                            f"{preferred} was not found. Check the instance in MuMu.",
+                            "Refresh MuMu",
+                        )
+                    )
+                else:
+                    self.show_issue(
+                        SessionIssue("The configured MuMu tool could not be found.", "Locate MuMu")
+                    )
             elif self.target.get() == HOST:
                 self.message.set("Server only uses separate preview ports.")
             else:
-                self.message.set("Open the selected instance at its Android home screen.")
+                self.message.set(
+                    "Leave the selected instance on its Android home screen, then choose Play."
+                )
 
         self.task("Finding dedicated MuMu instances…", lambda: instances(self.cli), found)
 
@@ -596,20 +639,27 @@ class Launcher:
         if target and self.settings.get("confirmed") != list(target):
             if not messagebox.askokcancel(
                 "Connect dedicated instance",
-                f"Connect {target[1]} to this preview? Keep the game closed until ready. The project's bridge temporarily changes this instance's routing and certificate trust and restores them on Stop.",
+                f"Play Guardian Tales on {target[1]}? The launcher opens the game when the local session is ready. The bridge temporarily changes this instance's routing and certificate trust and restores them on Stop.",
             ):
                 return
             self.settings["confirmed"] = list(target)
             self.remember()
         text = (
-            "Ready. Open Guardian Tales in MuMu."
+            f"Guardian Tales opened on {target[1]}."
             if target
             else "Server ready. Open the web panel to explore the preview."
         )
         self.task(
             "Starting…",
-            lambda: self.session.start(self.cli, target, self.report),
+            lambda: self.session.start(self.cli, target, self.report, launch_game=bool(target)),
             lambda _: self.message.set(text),
+        )
+
+    def retry_open_game(self):
+        self.task(
+            "Opening Guardian Tales…",
+            self.session.open_game,
+            lambda _: self.message.set("Guardian Tales opened on the selected instance."),
         )
 
     def open_panel(self):
