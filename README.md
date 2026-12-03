@@ -3,6 +3,7 @@
 Run a private Guardian Tales save on your PC, open it in the Android client, and use a browser dashboard to manage your roster or set up a practice battle. The supported build is **Guardian Tales 3.57.0, Google Play, European service (version code 431)**. Each backend serves one local account.
 
 - **Setting up for the first time?** Start with the [imported-account setup](#set-up-an-imported-account).
+- **Trying the Windows launcher?** Use the [standalone preview](docs/windows-launcher-preview.md) to import your Drive files and start a separate local session.
 - **Already playing locally?** Jump to the [inventory editor](#inventory-editor) or the [seven game-mode tabs](#game-modes).
 - **Checking whether something works in-game?** See [current scope](#current-scope) for the difference between Android observations and host tests.
 

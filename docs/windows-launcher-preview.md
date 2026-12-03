@@ -1,0 +1,13 @@
+# Windows launcher preview
+
+Extract the complete Windows x64 ZIP into a writable folder and double-click **Launcher.exe**. Python, OpenSSL and the dashboard readers are included. Keep the emulator installation and your downloaded game files separate. The launcher writes its preview profile to **Player data**, next to **Application**.
+
+**First use.** Choose the downloaded Drive folder, or pick the content manifest and account ZIP individually. Unpack a Drive wrapper ZIP first. Keep the manifest next to its original ZIP parts. Leave room for the expanded content (approximately 10 GB) and temporary files. The importer verifies the manifest hashes and the save's companion checksums and SQLite integrity before installing. An existing account is retained.
+
+**Try the dashboard.** Select **Server only**, start the local session, then open the web panel. This profile uses separate host ports and can run alongside the regular installation. Close the preview or choose **Stop session** to stop its services. Each service writes its log under **Player data/logs**.
+
+**Play on Windows.** Start a dedicated non-main MuMu Player 12 Android 12 instance. Select it from the list; use **Locate MuMu** for a custom installation path. If needed, use **Install APK files** to select the matching European Google Play 3.57.0/431 base APK and splits together. The game session needs the usual game ports free. Keep the game closed until the launcher reports ready. The existing [MuMu bridge](mumu-client.md) temporarily configures the selected instance and restores it on stop. **Restore MuMu** recovers an interrupted preview bridge. Keep the usual installation's bridge stopped during an emulator test.
+
+**Return to the previous setup.** Stop the preview and open the usual checkout as before. Keep **Player data** if you want to retain play in the preview. For a manual update, close the launcher and replace **Launcher.exe** and **Application** in the same folder with the new distribution. The distribution contains no player data.
+
+**Build.** Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), and the .NET Framework C# compiler. In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it. Windows and MuMu are the targets of this preview.
