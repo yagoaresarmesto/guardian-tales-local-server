@@ -1,0 +1,103 @@
+name: Windows launcher
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows-launcher.yml"
+      - "guardian_tales/launcher/**"
+      - "scripts/build_windows_launcher.py"
+      - "scripts/WindowsLauncher.cs"
+      - "tests/core/test_launcher.py"
+      - "pyproject.toml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish from main (e.g. 1.0 or 1.0.1)"
+        required: true
+        type: string
+
+concurrency:
+  group: windows-launcher-${{ github.event_name == 'workflow_dispatch' && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    outputs:
+      build: ${{ steps.release.outputs.build }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install ".[panel-art,static-data,lobby-notice,hero-trials]" packaging
+      - run: python -m unittest tests.core.test_launcher tests.content.test_content_pack
+      - name: Choose the next compatible update number
+        id: release
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/github-script@v7
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        with:
+          script: |
+            const version = process.env.RELEASE_VERSION;
+            const valid = /^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(?:\.(0|[1-9][0-9]{0,5}))?$/;
+            if (!valid.test(version) || version.trim() !== version) throw Error("Use MAJOR.MINOR or MAJOR.MINOR.PATCH.");
+            const normalize = value => value.split(".").length === 2 ? value + ".0" : value;
+            const releases = await github.paginate(github.rest.repos.listReleases, {...context.repo, per_page: 100});
+            let build = 0;
+            for (const release of releases) {
+              const tag = /^launcher-win-([1-9][0-9]*)$/.exec(release.tag_name);
+              if (!tag) continue;
+              build = Math.max(build, Number(tag[1]));
+              const previous = (release.name || "").replace(/^Windows launcher /, "");
+              if (!release.draft && !release.prerelease && valid.test(previous) &&
+                  normalize(previous).localeCompare(normalize(version), "en", {numeric: true}) >= 0)
+                throw Error("Choose a newer version than " + previous);
+            }
+            core.setOutput("build", String(build + 1));
+            core.setOutput("version", version);
+      - name: Package the launcher and backend
+        env:
+          BUILD_NUMBER: ${{ steps.release.outputs.build || '0' }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          $options = @("--build-number", $env:BUILD_NUMBER)
+          if ($env:RELEASE_VERSION) { $options += @("--release-version", $env:RELEASE_VERSION) }
+          python scripts/build_windows_launcher.py build/Guardian-Tales-Launcher-Windows-x64 @options
+      - run: |
+          $package = (Resolve-Path 'build/Guardian-Tales-Launcher-Windows-x64').Path
+          python -c "import sys; from pathlib import Path; from guardian_tales.launcher.updates import check_runtime; check_runtime(Path(sys.argv[1]))" "$package"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-launcher
+          path: build/Guardian-Tales-Launcher-Windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-launcher
+      - name: Publish the verified Windows package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ needs.build.outputs.build }}
+          RELEASE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "launcher-win-$BUILD_NUMBER" Guardian-Tales-Launcher-Windows-x64.zip \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Windows launcher $RELEASE_VERSION" \
+            --notes "Windows x64 launcher and local backend from main ($GITHUB_SHA). Download and extract the ZIP for a new installation. Existing installations can use Check for updates and keep their Player data."

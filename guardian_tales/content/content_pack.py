@@ -296,12 +296,29 @@ def copy_verified(source, target, expected):
         raise ValueError("Content member failed its size/SHA-256 verification")
 
 
-def import_pack(manifest_path, output):
+def _progress(phase, total, callback):
+    """Count completed files, reporting at most about 200 updates per phase."""
+    completed = 0
+    step = max(1, total // 200)
+    if callback:
+        callback(phase, 0, total)
+
+    def advance():
+        nonlocal completed
+        completed += 1
+        if callback and (completed % step == 0 or completed == total):
+            callback(phase, completed, total)
+
+    return advance
+
+
+def import_pack(manifest_path, output, *, progress=None):
     manifest_path = Path(manifest_path).resolve()
     manifest = load_manifest(manifest_path)
     output = new_directory(output)
     seen = set()
     part_names = set()
+    checked_part = _progress("Checking ZIP parts", len(manifest["parts"]), progress)
     for part in manifest["parts"]:
         name = safe_name(part["name"])
         if "/" in name or name in part_names:
@@ -321,9 +338,11 @@ def import_pack(manifest_path, output):
                 ):
                     raise ValueError("Unexpected or duplicate content payload member")
                 seen.add(member.filename)
+        checked_part()
     if seen != set(manifest["payload"]):
         raise ValueError("Release parts do not contain the complete payload")
     output.mkdir(parents=True, exist_ok=True)
+    extracted = _progress("Extracting pack files", len(seen), progress)
     for part in manifest["parts"]:
         with zipfile.ZipFile(manifest_path.parent / part["name"]) as archive:
             for member in zip_members(archive):
@@ -331,6 +350,11 @@ def import_pack(manifest_path, output):
                     copy_verified(
                         source, output / member.filename, manifest["payload"][member.filename]
                     )
+                extracted()
+    expanded_count = len(manifest["resources"]) - sum(
+        name.startswith("resources/files/") for name in seen
+    )
+    expanded = _progress("Expanding resources", expanded_count, progress)
     for rule in manifest["expand"]:
         payload_name(rule["path"])
         if rule["path"] not in manifest["payload"] or rule["prefix"] not in (
@@ -347,7 +371,8 @@ def import_pack(manifest_path, output):
                     copy_verified(
                         source, output / "resources/files" / name, manifest["resources"][name]
                     )
-    result = check(output, manifest)
+                expanded()
+    result = check(output, manifest, progress=progress)
     rows = [
         {"path": "resources/files/" + name, **record}
         for name, record in manifest["resources"].items()
@@ -364,10 +389,11 @@ def import_pack(manifest_path, output):
     return result
 
 
-def check(output, manifest=None):
+def check(output, manifest=None, *, progress=None):
     output = Path(output).resolve()
     manifest = manifest or load_manifest(output / "content-manifest.json")
     for prefix, section in (("resources/files/", "resources"), ("reference/", "references")):
+        verified = _progress(f"Verifying {section}", len(manifest[section]), progress)
         for name, expected in manifest[section].items():
             path = output / (prefix + name)
             if (
@@ -379,6 +405,7 @@ def check(output, manifest=None):
                 raise ValueError(
                     "Imported content is missing or differs from its manifest: " + prefix + name
                 )
+            verified()
     return {
         "result": "PASS",
         "content_id": manifest["content_id"],
