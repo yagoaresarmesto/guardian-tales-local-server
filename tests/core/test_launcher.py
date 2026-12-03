@@ -52,7 +52,7 @@ class LauncherUpdateTests(unittest.TestCase):
         package = self.root
         for number, slot in enumerate(("A", "B", "A"), start=1):
             blob, release = self.package(number)
-            self.install(package, release, blob)
+            self.install(package.parent / ".." / package.parent.name / package.name, release, blob)
             package = store / slot
             self.assertEqual((store / "current").read_text(), slot)
             self.assertEqual(updates.installation_root(package), self.root)

@@ -143,9 +143,10 @@ def check_runtime(payload):
 
 
 def install(package, release, report):
+    package = package.resolve()
     if release.build <= installed_build(package):
         raise ValueError("This build is already installed or newer.")
-    root = installation_root(package).resolve()
+    root = installation_root(package)
     store = root / STORE
     if store.resolve() != store:
         raise ValueError("The update folder points outside this installation.")
