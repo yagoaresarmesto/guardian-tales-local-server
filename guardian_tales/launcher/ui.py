@@ -12,6 +12,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from guardian_tales.content.content_pack import check
+from guardian_tales.launcher import updates
 from guardian_tales.launcher.session import DEFAULT_CLI, Session, install_apks, instances
 from guardian_tales.launcher.setup import content_status, import_account, install_content
 from guardian_tales.launcher.skyline import Skyline, island_image
@@ -36,6 +37,8 @@ class Launcher:
         self.events = queue.Queue()
         self.busy = False
         self.closing = False
+        self.restart = False
+        self.package = Path(sys.executable).resolve().parent.parent
         self.actions = []
         self.art_requested = False
         self.pack_state = tk.StringVar()
@@ -53,6 +56,10 @@ class Launcher:
             footer, "Open data folder", lambda: os.startfile(profile), style="Link"
         )
         folder.pack(side="right", padx=(12, 0))
+        if (self.package / updates.STAMP).is_file() and (self.package / "Launcher.exe").is_file():
+            self.button(footer, "Check for updates", self.check_updates, style="Link").pack(
+                side="right"
+            )
         self.feedback = tk.Label(
             footer,
             textvariable=self.message,
@@ -566,6 +573,35 @@ class Launcher:
         if self.session.panel_port:
             webbrowser.open(f"http://127.0.0.1:{self.session.panel_port}/")
 
+    def check_updates(self):
+        if self.busy or self.session.workers:
+            return
+
+        def checked(release):
+            current = updates.installed_build(self.package)
+            if release is None:
+                self.message.set("No Windows launcher release has been published yet.")
+            elif release.build <= current:
+                self.message.set(f"You're up to date (build {current}).")
+            elif messagebox.askyesno(
+                "Launcher update",
+                f"Download build {release.build} ({release.size / (1024 * 1024):.1f} MB) and restart? "
+                "Your account, game files and emulator settings will be kept.",
+                parent=self.root,
+            ):
+                self.task(
+                    "Downloading launcher update…",
+                    lambda: updates.install(self.package, release, self.report),
+                    self.restart_after_update,
+                )
+            else:
+                self.message.set(f"Build {release.build} is available.")
+
+        self.task("Checking GitHub for updates…", updates.latest_release, checked)
+
+    def restart_after_update(self, _):
+        self.restart = self.closing = True
+
     def stop(self):
         self.task(
             "Stopping local services…",
@@ -586,19 +622,20 @@ class Launcher:
 def main():
     portable = Path(sys.executable).resolve().parent
     if (portable.parent / "Launcher.exe").is_file():
-        home = portable.parent / "Player data"
+        home = updates.installation_root(portable.parent) / "Player data"
     else:
         home = Path(os.environ["LOCALAPPDATA"]) / "Guardian Tales Launcher Preview"
     root = tk.Tk()
     try:
         home.mkdir(parents=True, exist_ok=True)
         with StateLock(home, filename=".launcher.lock"):
-            Launcher(root, home)
+            launcher = Launcher(root, home)
             root.mainloop()
+            return 42 if launcher.restart else 0
     except Exception as error:
         messagebox.showerror("Local launcher", str(error), parent=root)
         root.destroy()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

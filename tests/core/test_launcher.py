@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import hashlib
+import io
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -8,8 +10,127 @@ import zipfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from guardian_tales.launcher import updates
 from guardian_tales.launcher.session import apk_files, install_apks
 from guardian_tales.launcher.setup import import_account, install_content
+
+
+class LauncherUpdateTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "Application").mkdir()
+        (self.root / updates.STAMP).write_text("0")
+        self.data = self.root / "Player data"
+        self.data.mkdir()
+        for name in ("server.sqlite3", "resource", "launcher.json"):
+            (self.data / name).write_bytes(name.encode())
+
+    def package(self, build, extra=None):
+        content = io.BytesIO()
+        with zipfile.ZipFile(content, "w") as archive:
+            archive.writestr(updates.STAMP, str(build))
+            archive.writestr("Launcher.exe", "test executable")
+            if extra:
+                archive.writestr(extra, "unexpected")
+        blob = content.getvalue()
+        release = updates.Release(
+            build, "https://example.invalid/update", len(blob), hashlib.sha256(blob).hexdigest()
+        )
+        return blob, release
+
+    def install(self, source, release, content, *, runtime_error=None):
+        with (
+            patch.object(updates, "urlopen", return_value=io.BytesIO(content)),
+            patch.object(updates, "check_runtime", side_effect=runtime_error),
+        ):
+            updates.install(source, release, lambda _: None)
+
+    def test_rotation_keeps_profile_and_original_while_updating_three_times(self):
+        store = self.root / updates.STORE
+        package = self.root
+        for number, slot in enumerate(("A", "B", "A"), start=1):
+            blob, release = self.package(number)
+            self.install(package, release, blob)
+            package = store / slot
+            self.assertEqual((store / "current").read_text(), slot)
+            self.assertEqual(updates.installation_root(package), self.root)
+            self.assertEqual(updates.installed_build(package), number)
+        self.assertEqual(updates.installed_build(self.root), 0)
+        self.assertEqual(updates.installed_build(store / "B"), 2)
+        for path in self.data.iterdir():
+            self.assertEqual(path.read_bytes(), path.name.encode())
+        with self.assertRaisesRegex(ValueError, "already installed"):
+            self.install(package, release, blob)
+
+    def test_failed_or_interrupted_update_keeps_previous_selection_and_can_retry(self):
+        blob, release = self.package(1)
+        self.install(self.root, release, blob)
+        store = self.root / updates.STORE
+        blob, release = self.package(2)
+        for content in (blob[:-1], bytes(len(blob)), blob + b"extra"):
+            with self.assertRaises(ValueError):
+                self.install(store / "A", release, content)
+        with self.assertRaises(OSError):
+            self.install(store / "A", release, blob, runtime_error=OSError("cannot start"))
+        with patch.object(updates.os, "replace", side_effect=PermissionError("busy")):
+            with self.assertRaises(PermissionError):
+                self.install(store / "A", release, blob)
+        self.assertEqual((store / "current").read_text(), "A")
+        self.install(store / "A", release, blob)
+        self.assertEqual((store / "current").read_text(), "B")
+
+    def test_unexpected_package_paths_and_version_are_rejected(self):
+        for path in (
+            "Player data/server.sqlite3",
+            "Application/../../lost",
+            "Application/f:ile",
+            r"Application/..\outside",
+        ):
+            blob, release = self.package(1, path)
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Unexpected path"):
+                self.install(self.root, release, blob)
+        blob, release = self.package(1)
+        wrong = updates.Release(2, release.url, release.size, release.sha256)
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.install(self.root, wrong, blob)
+        self.assertFalse((self.root / updates.STORE / "current").exists())
+
+    def test_only_the_newest_published_windows_package_is_offered(self):
+        def metadata(build):
+            tag = f"launcher-win-{build}"
+            url = f"https://github.com/{updates.REPOSITORY}/releases/download/{tag}/{updates.ASSET}"
+            asset = dict(
+                state="uploaded",
+                size=64,
+                name=updates.ASSET,
+                digest="sha256:" + "1" * 64,
+                browser_download_url=url,
+            )
+            return dict(tag_name=tag, draft=False, assets=[asset])
+
+        older, newer, draft = metadata(9), metadata(10), metadata(11)
+        draft["draft"] = True
+        with patch.object(
+            updates,
+            "urlopen",
+            side_effect=[
+                io.BytesIO(
+                    json.dumps([older, draft] + [dict(tag_name="other", draft=False)] * 98).encode()
+                ),
+                io.BytesIO(json.dumps([newer]).encode()),
+            ],
+        ):
+            self.assertEqual(updates.latest_release().build, 10)
+        newer["assets"][0]["digest"] = None
+        with patch.object(
+            updates, "urlopen", return_value=io.BytesIO(json.dumps([newer, older]).encode())
+        ):
+            with self.assertRaisesRegex(ValueError, "no verified Windows package"):
+                updates.latest_release()
+        with patch.object(updates, "urlopen", return_value=io.BytesIO(b"[]")):
+            self.assertIsNone(updates.latest_release())
 
 
 class LauncherImportTests(unittest.TestCase):

@@ -38,7 +38,7 @@ def bundle_modules(target):
                 pending.append(req.name)
 
 
-def build(output, git_prefix):
+def build(output, git_prefix, build_number=0):
     if output.exists():
         raise ValueError(
             "Choose a new output directory; an existing preview may contain player data."
@@ -48,6 +48,7 @@ def build(output, git_prefix):
     output.mkdir(parents=True)
     rt = output / "Application"
     rt.mkdir()
+    (rt / "launcher-build.txt").write_text(str(build_number), encoding="ascii")
     base = Path(sys.base_prefix)
     for name in ("python.exe", "pythonw.exe", "LICENSE.txt"):
         shutil.copy2(base / name, rt / name)
@@ -112,7 +113,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument(
+        "--build-number", type=int, default=0, help="Windows preview release number"
+    )
+    parser.add_argument(
         "--git-prefix", type=Path, default=Path(os.environ["ProgramFiles"]) / "Git/mingw64"
     )
     args = parser.parse_args()
-    print(build(args.output.resolve(), args.git_prefix))
+    print(build(args.output.resolve(), args.git_prefix, args.build_number))

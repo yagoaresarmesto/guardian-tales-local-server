@@ -10,7 +10,9 @@ Extract the complete Windows x64 ZIP into a writable folder and double-click **L
 
 **Return to the previous setup.** Stop the preview and open the usual checkout as before. Keep **Player data** if you want to retain play in the preview.
 
-**Update the portable launcher.** Each ZIP contains a copy of the backend from the time it was built. After a repository change, use a Windows ZIP built from the revision you want. Stop the session, close the launcher and replace **Launcher.exe** and **Application** in the same folder. Keep **Player data** for your working save, resource pack and selected instance. The launcher currently has no in-app updater.
+**Update the portable launcher.** Stop your local session, choose **Check for updates** at the bottom of the window and confirm the download. The launcher checks the published size and SHA-256 from GitHub, tests the new runtime and restarts into it. Continue to open the original **Launcher.exe**. The account, resources, certificates and selected instance stay in the same **Player data** folder. An interrupted download can be retried from the same button.
+
+Each successful Windows packaging run on the experimental launcher branch publishes a numbered [Windows preview](https://github.com/yagoaresarmesto/guardian-tales-local-server/releases). Older previews without the button need a one-time migration: close the launcher, copy **Launcher.exe** and **Application** from a new Windows ZIP into its existing folder, and keep **Player data**.
 
 ## Verified on Windows with MuMu
 
