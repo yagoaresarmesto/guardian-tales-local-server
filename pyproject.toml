@@ -37,7 +37,7 @@ include = ["guardian_tales*"]
 
 [tool.setuptools.package-data]
 guardian_tales = ["templates/*.json", "templates/*.lua", "templates/*.css"]
-"guardian_tales.launcher" = ["launcher.ico"]
+"guardian_tales.launcher" = ["launcher.ico", "controls.png"]
 "guardian_tales.panel_common" = ["static/*.html", "static/*.css"]
 "guardian_tales.inventory_panel" = ["static/*/*.html", "static/*/*.css", "static/*/*.js"]
 "guardian_tales.web_panel" = ["*/*.html", "*/*.css", "*/*.js"]

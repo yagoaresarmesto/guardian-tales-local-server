@@ -30,7 +30,9 @@ class LauncherViewTests(unittest.TestCase):
             root.withdraw()
             try:
                 ui = Launcher(root, Path(temp))
+                root.update()
                 self.assertEqual(ui.tabs.select(), str(ui.setup_page))
+                self.assertEqual(ui.navigation.get(), str(ui.setup_page))
                 content = ui.session.content
                 (content / "reference").mkdir(parents=True)
                 for name in (
@@ -59,6 +61,8 @@ class LauncherViewTests(unittest.TestCase):
                 (ui.session.state / "server.sqlite3").touch()
                 ui.render()
                 self.assertEqual(ui.tabs.select(), str(ui.play_page))
+                root.update()
+                self.assertEqual(ui.navigation.get(), str(ui.play_page))
                 self.assertFalse(ui.start_button.instate(["disabled"]))
                 ui.tabs.select(ui.setup_page)
                 ui.render()
