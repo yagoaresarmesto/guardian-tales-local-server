@@ -72,19 +72,35 @@ def build(output, git_prefix, build_number=0):
     )
     ssl_dir = rt / "openssl"
     ssl_dir.mkdir()
+    for name in ("openssl.exe", "libcrypto-3-x64.dll", "libssl-3-x64.dll"):
+        shutil.copy2(git_prefix / "bin" / name, ssl_dir)
     for name in (
-        "openssl.exe",
-        "libcrypto-3-x64.dll",
-        "libssl-3-x64.dll",
         "zlib1.dll",
         "libwinpthread-1.dll",
+        "libzstd.dll",
+        "libbrotlicommon.dll",
+        "libbrotlidec.dll",
+        "libbrotlienc.dll",
     ):
-        shutil.copy2(git_prefix / "bin" / name, ssl_dir)
+        dependency = git_prefix / "bin" / name
+        if dependency.is_file():
+            shutil.copy2(dependency, ssl_dir)
     shutil.copy2(git_prefix / "etc/ssl/openssl.cnf", ssl_dir)
-    for pkg in ("openssl", "zlib", "winpthreads"):
+    for pkg in ("openssl", "zlib", "zstd", "brotli", "winpthreads"):
         licenses = git_prefix / "share/licenses" / pkg
         if licenses.is_dir():
             shutil.copytree(licenses, ssl_dir / ("licenses-" + pkg))
+    subprocess.run(
+        [ssl_dir / "openssl.exe", "version"],
+        cwd=ssl_dir,
+        check=True,
+        timeout=15,
+        env=dict(
+            os.environ,
+            PATH=os.environ["SystemRoot"] + "/System32",
+            OPENSSL_CONF=str(ssl_dir / "openssl.cnf"),
+        ),
+    )
     for name in ("LICENSE", "NOTICE"):
         shutil.copy2(ROOT / name, output)
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
@@ -116,7 +132,11 @@ if __name__ == "__main__":
         "--build-number", type=int, default=0, help="Windows preview release number"
     )
     parser.add_argument(
-        "--git-prefix", type=Path, default=Path(os.environ["ProgramFiles"]) / "Git/mingw64"
+        "--git-prefix", type=Path, help="Override the Git for Windows architecture prefix"
     )
     args = parser.parse_args()
-    print(build(args.output.resolve(), args.git_prefix, args.build_number))
+    prefix = (
+        args.git_prefix
+        or Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[1]
+    )
+    print(build(args.output.resolve(), prefix, args.build_number))
