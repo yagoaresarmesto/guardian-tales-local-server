@@ -28,13 +28,26 @@ from guardian_tales.launcher.setup import (
     install_content,
     retry_content,
 )
-from guardian_tales.launcher.skyline import Skyline, island_image
 from guardian_tales.runtime.state_lock import StateLock
 
-BG, BAR, CARD, EDGE = "#101727", "#151f30", "#202d41", "#304158"
-FG, MUTED, ACCENT, GOLD = "#edf3fa", "#abbccb", "#8dcfd4", "#ffd384"
+BG, CARD, EDGE = "#15191f", "#1e252d", "#35404b"
+FG, MUTED, ACCENT = "#f0f3f5", "#a9b7c3", "#8bd9c4"
+HEADER = "#101419"
 HOST = "Server only"
 FONT = "Segoe UI"
+
+
+def dark_title_bar(root):
+    if sys.platform == "win32":
+        import ctypes
+
+        hwnd = ctypes.c_void_p(int(root.wm_frame(), 0))
+        set_attribute = ctypes.windll.dwmapi.DwmSetWindowAttribute
+        # Older Windows versions ignore unsupported frame attributes.
+        use_dark = ctypes.c_int(1)
+        caption = ctypes.c_uint32(int.from_bytes(bytes.fromhex(HEADER[1:]), "little"))
+        set_attribute(hwnd, 20, ctypes.byref(use_dark), ctypes.sizeof(use_dark))
+        set_attribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
 
 
 class Launcher:
@@ -53,43 +66,61 @@ class Launcher:
         self.restart = False
         self.package = Path(sys.executable).resolve().parent.parent
         self.actions = []
-        self.art_requested = False
+        self.profile_ready = None
         self.pack_state = tk.StringVar()
         self.save_state = tk.StringVar()
         self.message = tk.StringVar(value="Choose your Drive folder to set up this profile.")
         root.title("Guardian Tales · Local launcher")
         root.configure(bg=BG)
         self.style()
-        self.sky = Skyline(root, FONT)
-        self.sky.pack(fill="x")
+        masthead = tk.Frame(root, bg=HEADER, padx=26, pady=13)
+        masthead.pack(fill="x")
+        self.text(masthead, "Guardian Tales", 17, FG, True).pack(side="left")
+        tk.Frame(masthead, bg=EDGE, width=1, height=20).pack(side="left", padx=14)
+        packaged = (self.package / updates.STAMP).is_file() and (
+            self.package / "Launcher.exe"
+        ).is_file()
+        edition = "Local launcher"
+        if packaged:
+            try:
+                edition += f"  ·  Build {updates.installed_build(self.package)}"
+            except (OSError, ValueError):
+                pass
+        self.text(masthead, edition, 10, MUTED).pack(side="left")
+        self.status_label = tk.Label(masthead, font=(FONT, 10, "bold"), padx=10, pady=3, bd=0)
+        self.status_label.pack(side="right")
 
-        footer = tk.Frame(root, bg=BAR, padx=22, pady=9)
+        footer = tk.Frame(root, bg=CARD, padx=24, pady=9)
         footer.pack(side="bottom", fill="x")
+        tk.Frame(root, height=1, bg=EDGE).pack(side="bottom", fill="x")
         folder = self.button(
             footer, "Open data folder", lambda: os.startfile(profile), style="Link"
         )
         folder.pack(side="right", padx=(12, 0))
-        if (self.package / updates.STAMP).is_file() and (self.package / "Launcher.exe").is_file():
+        if packaged:
             self.button(footer, "Check for updates", self.check_updates, style="Link").pack(
                 side="right"
             )
         self.feedback = tk.Label(
             footer,
             textvariable=self.message,
-            bg=BAR,
+            bg=CARD,
             fg=MUTED,
             font=(FONT, 10),
             justify="left",
             anchor="w",
-            wraplength=530,
+            width=1,
         )
         self.feedback.pack(side="left", fill="x", expand=True)
+        self.feedback.bind(
+            "<Configure>", lambda e: self.feedback.configure(wraplength=max(1, e.width - 6))
+        )
         self.issue_button = ttk.Button(footer, style="Control.TButton")
         self.progress = ttk.Progressbar(
             root, mode="indeterminate", style="Launcher.Horizontal.TProgressbar"
         )
         self.tabs = ttk.Notebook(root, style="Launcher.TNotebook")
-        self.tabs.pack(fill="both", expand=True, padx=22, pady=(14, 16))
+        self.tabs.pack(fill="both", expand=True, padx=26, pady=(14, 16))
         self.play_page = tk.Frame(self.tabs, bg=BG)
         self.setup_page = tk.Frame(self.tabs, bg=BG)
         self.tabs.add(self.play_page, text="Play", underline=0)
@@ -98,11 +129,10 @@ class Launcher:
         self.build_play()
         self.build_setup()
         self.render()
-        if self.start_button.instate(["disabled"]):
-            self.tabs.select(self.setup_page)
         root.update_idletasks()
-        root.minsize(max(710, root.winfo_reqwidth()), root.winfo_reqheight())
-        root.geometry(f"{max(830,root.winfo_reqwidth())}x{max(515,root.winfo_reqheight())}")
+        dark_title_bar(root)
+        root.minsize(max(680, root.winfo_reqwidth()), root.winfo_reqheight())
+        root.geometry(f"{max(850,root.winfo_reqwidth())}x{max(485,root.winfo_reqheight())}")
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
         self.detect()
@@ -117,11 +147,12 @@ class Launcher:
             lightcolor=BG,
             darkcolor=BG,
             tabmargins=0,
+            borderwidth=0,
         )
         s.configure(
             "Launcher.TNotebook.Tab",
             font=(FONT, 11, "bold"),
-            padding=(20, 7),
+            padding=(17, 5),
             foreground=MUTED,
             background=BG,
             bordercolor=BG,
@@ -130,21 +161,21 @@ class Launcher:
         )
         s.map(
             "Launcher.TNotebook.Tab",
-            background=[("selected", CARD), ("active", EDGE)],
-            foreground=[("selected", GOLD), ("active", FG)],
-            padding=[("selected", (20, 7)), ("!selected", (20, 7))],
-            lightcolor=[("selected", GOLD), ("!selected", BG)],
+            background=[("selected", "#263d3b"), ("active", CARD)],
+            foreground=[("selected", ACCENT), ("active", FG)],
+            lightcolor=[("selected", "#263d3b"), ("!selected", BG)],
+            padding=[("selected", (16, 5)), ("!selected", (16, 5))],
         )
         for name, bg, fg, hover in (
-            ("Main", GOLD, "#282015", "#ffdb95"),
-            ("Control", EDGE, FG, "#3d4c66"),
-            ("Link", BAR, ACCENT, EDGE),
+            ("Main", ACCENT, "#0d2823", "#aaead9"),
+            ("Control", "#303b45", FG, "#404d58"),
+            ("Link", CARD, ACCENT, "#2a383d"),
         ):
             key = name + ".TButton"
             s.configure(
                 key,
                 font=(FONT, 10, "bold"),
-                padding=(12, 7),
+                padding=(14, 8) if name == "Main" else (10, 6),
                 anchor="center",
                 borderwidth=0,
                 relief="flat",
@@ -154,32 +185,39 @@ class Launcher:
             )
             s.map(
                 key,
-                background=[("disabled", "#293448"), ("pressed", "#a7adc0"), ("active", hover)],
-                foreground=[("disabled", "#8c9ab0"), ("pressed", BG)],
+                background=[("disabled", "#29313a"), ("pressed", hover), ("active", hover)],
+                foreground=[("disabled", "#95a3af"), ("pressed", fg)],
             )
         s.configure(
             "Launcher.TCombobox",
             padding=(9, 7),
             arrowsize=13,
             arrowcolor=FG,
+            fieldbackground=BG,
+            background=EDGE,
             bordercolor=EDGE,
             lightcolor=EDGE,
             darkcolor=EDGE,
         )
         s.map(
             "Launcher.TCombobox",
-            fieldbackground=[("readonly", BAR)],
-            foreground=[("readonly", FG)],
-            selectbackground=[("readonly", BAR)],
+            fieldbackground=[("disabled", CARD), ("readonly", BG)],
+            foreground=[("disabled", MUTED), ("readonly", FG)],
+            selectbackground=[("readonly", BG)],
             selectforeground=[("readonly", FG)],
-            background=[("readonly", EDGE)],
+            background=[("readonly", "#303b45")],
         )
-        self.root.option_add("*TCombobox*Listbox.background", BAR)
+        self.root.option_add("*TCombobox*Listbox.background", CARD)
         self.root.option_add("*TCombobox*Listbox.foreground", FG)
+        self.root.option_add("*TCombobox*Listbox.selectBackground", "#36564e")
+        self.root.option_add("*TCombobox*Listbox.selectForeground", FG)
         s.configure(
             "Launcher.Horizontal.TProgressbar",
-            background=GOLD,
-            troughcolor=BG,
+            background=ACCENT,
+            troughcolor=EDGE,
+            bordercolor=EDGE,
+            lightcolor=ACCENT,
+            darkcolor=ACCENT,
             borderwidth=0,
             thickness=3,
         )
@@ -188,12 +226,16 @@ class Launcher:
         play = self.play_page
         play.columnconfigure(0, weight=3)
         play.columnconfigure(1, weight=2)
-        play.rowconfigure(0, weight=1)
-        controls = tk.Frame(play, bg=CARD, padx=18, pady=14)
-        controls.grid(row=0, column=0, sticky="nsew", pady=(9, 0), padx=(0, 8))
-        summary = tk.Frame(play, bg=CARD, padx=18, pady=14)
-        summary.grid(row=0, column=1, sticky="nsew", pady=(9, 0))
-        self.text(controls, "Emulator", 15, FG, True).pack(anchor="w", pady=(0, 7))
+        self.text(play, "Local session", 23, FG, True).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(16, 0)
+        )
+        self.play_hint = self.text(play, "", 10, MUTED)
+        self.play_hint.grid(row=1, column=0, columnspan=2, sticky="w", pady=(1, 16))
+        controls = self.card(play)
+        controls.grid(row=2, column=0, sticky="nsew", padx=(0, 12))
+        summary = self.card(play)
+        summary.grid(row=2, column=1, sticky="nsew")
+        self.text(controls, "Session destination", 12, FG, True).pack(anchor="w", pady=(0, 12))
         selectors = tk.Frame(controls, bg=CARD)
         selectors.pack(fill="x")
         self.target = tk.StringVar(value=HOST)
@@ -202,58 +244,82 @@ class Launcher:
             style="Launcher.TCombobox",
             state="readonly",
             textvariable=self.target,
-            width=17,
+            width=15,
             font=(FONT, 11),
             values=[HOST],
         )
         self.combo.pack(side="left", fill="x", expand=True)
         self.combo.bind("<<ComboboxSelected>>", self.select_target)
         self.button(selectors, "Refresh MuMu", self.detect).pack(side="right", padx=(6, 0))
-        tools = tk.Frame(controls, bg=CARD)
-        tools.pack(fill="x", pady=(8, 0))
-        self.apk = self.button(tools, "Install APK files", self.apks)
-        self.apk.pack(side="left")
-        self.recover = self.button(tools, "Restore MuMu", self.restore)
+        self.rule(controls, (16, 12))
         bar = tk.Frame(controls, bg=CARD)
-        bar.pack(side="bottom", fill="x", pady=(15, 0))
+        bar.pack(fill="x")
         self.start_button = self.button(bar, "Start local session", self.start, style="Main")
         self.open_button = self.button(bar, "Open web panel", self.open_panel, style="Main")
         self.stop_button = self.button(bar, "Stop session", self.stop)
-        self.text(summary, "Installation", 15, FG, True).pack(anchor="w", pady=(0, 8))
+        tools = tk.Frame(controls, bg=CARD)
+        tools.pack(fill="x", pady=(6, 0))
+        self.apk = self.button(tools, "Install APK files", self.apks, style="Link")
+        self.recover = self.button(tools, "Restore MuMu", self.restore, style="Link")
+        self.text(summary, "Installation", 12, FG, True).pack(anchor="w", pady=(0, 12))
         for label, var in (("Game content", self.pack_state), ("Local account", self.save_state)):
-            self.text(summary, label, 9, MUTED).pack(anchor="w")
-            tk.Label(summary, textvariable=var, bg=CARD, fg=FG, font=(FONT, 11, "bold")).pack(
-                anchor="w", pady=(0, 6)
+            self.text(summary, label, 10, MUTED).pack(anchor="w")
+            tk.Label(summary, textvariable=var, bg=CARD, fg=FG, font=(FONT, 11), bd=0).pack(
+                anchor="w", pady=(1, 9)
             )
 
     def build_setup(self):
-        setup = tk.Frame(self.setup_page, bg=CARD, padx=18, pady=12)
-        setup.pack(fill="both", expand=True, pady=(9, 0))
-        top = tk.Frame(setup, bg=CARD)
-        top.pack(fill="x", pady=(0, 6))
-        self.text(top, "Game files", 15, FG, True).pack(side="left")
+        top = tk.Frame(self.setup_page, bg=BG)
+        top.pack(fill="x", pady=(16, 15))
+        intro = tk.Frame(top, bg=BG)
+        intro.pack(side="left", fill="x", expand=True)
+        self.setup_heading = self.text(intro, "Set up your launcher", 23, FG, True)
+        self.setup_heading.pack(anchor="w")
+        self.setup_hint = self.text(
+            intro, "Choose the Drive folder with your content pack and account ZIP.", 10, MUTED
+        )
+        self.setup_hint.pack(anchor="w", pady=(1, 0))
         self.drive_button = self.button(top, "Choose Drive folder", self.drive, style="Main")
-        for title, var in (("Game content", self.pack_state), ("Local account", self.save_state)):
+        setup = self.card(self.setup_page)
+        setup.pack(fill="x")
+        for title, var in (
+            ("Game content", self.pack_state),
+            ("Local account", self.save_state),
+            ("MuMu Player", None),
+        ):
             row = tk.Frame(setup, bg=CARD)
-            row.pack(fill="x", pady=3)
-            self.text(row, title, 10, FG, True).pack(side="left")
-            tk.Label(row, textvariable=var, bg=CARD, fg=MUTED, font=(FONT, 10)).pack(
-                side="left", padx=14
-            )
+            row.pack(fill="x")
+            detail = tk.Frame(row, bg=CARD)
+            detail.pack(side="left")
+            self.text(detail, title, 11, FG, True).pack(anchor="w")
+            if var is not None:
+                tk.Label(detail, textvariable=var, bg=CARD, fg=MUTED, font=(FONT, 10), bd=0).pack(
+                    anchor="w"
+                )
+            else:
+                self.emulator_state = self.text(detail, "", 10, MUTED)
+                self.emulator_state.pack(anchor="w")
             if var is self.pack_state:
                 self.content_button = self.button(row, "Select manifest", self.pick_content)
                 self.verify_button = self.button(row, "Verify content", self.verify)
                 self.retry_button = self.button(
                     row, "Retry installation", self.retry_installation, style="Main"
                 )
-            else:
+            elif var is self.save_state:
                 self.save_button = self.button(row, "Select save ZIP", self.pick_save)
                 self.save_button.pack(side="right")
-        tk.Frame(setup, bg=EDGE, height=1).pack(fill="x", pady=(7, 5))
-        tools = tk.Frame(setup, bg=CARD)
-        tools.pack(fill="x")
-        self.text(tools, "MuMu installation", 10, FG, True).pack(side="left")
-        self.button(tools, "Locate MuMu", self.pick_cli).pack(side="right")
+            else:
+                self.button(row, "Locate MuMu", self.pick_cli).pack(side="right")
+            if var is not None:
+                self.rule(setup, (9, 9))
+
+    def card(self, parent):
+        return tk.Frame(
+            parent, bg=CARD, highlightbackground=EDGE, highlightthickness=1, padx=18, pady=15
+        )
+
+    def rule(self, parent, pady):
+        tk.Frame(parent, bg=EDGE, height=1).pack(fill="x", pady=pady)
 
     def text(self, parent, value, size, color, bold=False):
         return tk.Label(
@@ -262,6 +328,7 @@ class Launcher:
             bg=parent["bg"],
             fg=color,
             anchor="w",
+            bd=0,
             font=(FONT, size, "bold" if bold else "normal"),
         )
 
@@ -269,13 +336,6 @@ class Launcher:
         btn = ttk.Button(parent, text=label, command=action, style=style + ".TButton")
         self.actions.append(btn)
         return btn
-
-    def load_art(self):
-        try:
-            self.events.put(("art", island_image(self.session.content)))
-        except Exception:
-            # Optional pack artwork must never block setup or play.
-            return
 
     def selection(self):
         return self.choices.get(self.target.get())
@@ -290,6 +350,12 @@ class Launcher:
         self.settings["target"] = self.target.get()
         self.remember()
         self.render()
+        if self.profile_ready:
+            self.message.set(
+                "Leave the selected instance on its Android home screen."
+                if self.selection()
+                else "Server only uses separate preview ports."
+            )
 
     def render(self):
         pending = False
@@ -303,20 +369,58 @@ class Launcher:
             self.pack_state.set(
                 "Verified · ready to finish" if pending else content or "Waiting for content"
             )
-        if content and not self.art_requested:
-            self.art_requested = True
-            threading.Thread(target=self.load_art, daemon=True).start()
         saved = (self.session.state / "server.sqlite3").is_file()
         self.save_state.set("Working copy ready" if saved else "Waiting for a save")
         running = bool(self.session.workers)
-        if self.busy:
-            self.sky.set_status("Working…", GOLD)
+        ready = bool(content and saved and not pending)
+        restore_needed = (
+            self.selection()
+            and not running
+            and not self.busy
+            and self.session.bridge_record().get("active")
+        )
+        if self.profile_ready is None or ready != self.profile_ready:
+            self.tabs.select(self.play_page if ready else self.setup_page)
+            self.profile_ready = ready
+        self.setup_heading.configure(
+            text="Installation settings" if ready else "Set up your launcher"
+        )
+        self.setup_hint.configure(
+            text=(
+                "Manage your local files and emulator."
+                if ready
+                else "Choose the Drive folder with your content pack and account ZIP."
+            )
+        )
+        self.emulator_state.configure(
+            text=(
+                "Emulator tool detected"
+                if self.cli.is_file()
+                else "Locate the emulator to play on Android"
+            )
+        )
+        if not ready:
+            hint = "Finish importing your files in Setup to start a session."
         elif self.session.panel_port:
-            self.sky.set_status("Session active", "#7ce3b9")
-        elif content and saved:
-            self.sky.set_status("Ready to start", "#7ce3b9")
+            hint = "Your local session is running."
+        elif restore_needed:
+            hint = "Restore the previous MuMu session before starting a new one."
+        elif self.selection():
+            hint = "Start Guardian Tales on the selected MuMu instance."
         else:
-            self.sky.set_status("Setup required", GOLD)
+            hint = "Start the backend and open the web panel, or select a MuMu instance to play."
+        self.play_hint.configure(text=hint)
+        if self.busy:
+            state, color, surface = "Working…", "#fff1cd", "#544629"
+        elif self.session.panel_port:
+            state, color, surface = "Session active", "#cbf5e6", "#275449"
+        elif restore_needed:
+            state, color, surface = "Recovery needed", "#f7e6be", "#524735"
+        elif ready:
+            state, color, surface = "Ready to start", "#cbf5e6", "#275449"
+        else:
+            state, color, surface = "Setup required", "#f7e6be", "#524735"
+        self.status_label.configure(text=state, fg=color, bg=surface)
         for widget in self.actions:
             widget["state"] = "disabled" if self.busy or running else "normal"
         for button in (self.retry_button, self.content_button, self.verify_button):
@@ -362,12 +466,11 @@ class Launcher:
         self.apk["state"] = (
             "normal" if self.selection() and not running and not self.busy else "disabled"
         )
-        if (
-            self.selection()
-            and not self.busy
-            and not running
-            and self.session.bridge_record().get("active")
-        ):
+        if self.selection() and not running:
+            self.apk.pack(side="left")
+        else:
+            self.apk.pack_forget()
+        if restore_needed:
             self.recover.pack(side="left", padx=(6, 0))
         else:
             self.recover.pack_forget()
@@ -409,9 +512,6 @@ class Launcher:
     def poll(self):
         while not self.events.empty():
             kind, value = self.events.get()
-            if kind == "art":
-                self.sky.set_island(value)
-                continue
             if kind == "status":
                 self.message.set(value)
                 continue
@@ -580,7 +680,7 @@ class Launcher:
                 not (self.session.state / "server.sqlite3").is_file()
                 or not self.session.content.is_dir()
             ):
-                self.message.set("Choose your Drive folder in Setup to prepare this profile.")
+                self.message.set("Keep content-manifest.json beside its ZIP parts.")
             elif preferred != HOST and preferred not in self.choices:
                 if self.cli.is_file():
                     self.show_issue(

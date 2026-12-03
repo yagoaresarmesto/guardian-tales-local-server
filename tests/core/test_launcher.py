@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import sqlite3
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -15,6 +16,50 @@ from guardian_tales.launcher import session as sessions
 from guardian_tales.launcher import updates
 from guardian_tales.launcher.session import PACKAGE, Session, SessionIssue, apk_files, install_apks
 from guardian_tales.launcher.setup import import_account, install_content
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows launcher UI")
+class LauncherViewTests(unittest.TestCase):
+    def test_setup_switches_to_play_only_after_files_and_account_are_ready(self):
+        import tkinter as tk
+
+        from guardian_tales.launcher.ui import Launcher
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(Launcher, "detect"):
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                ui = Launcher(root, Path(temp))
+                self.assertEqual(ui.tabs.select(), str(ui.setup_page))
+                content = ui.session.content
+                (content / "reference").mkdir(parents=True)
+                for name in (
+                    "manifest.json",
+                    "content-manifest.json",
+                    "reference/static_data_get.bin",
+                ):
+                    (content / name).touch()
+                (content / "import-report.json").write_text(
+                    json.dumps({"result": "PASS", "content_id": "test"})
+                )
+                ui.render()
+                self.assertEqual(ui.tabs.select(), str(ui.setup_page))
+                self.assertTrue(ui.start_button.instate(["disabled"]))
+
+                ui.session.state.mkdir()
+                (ui.session.state / "server.sqlite3").touch()
+                ui.render()
+                self.assertEqual(ui.tabs.select(), str(ui.play_page))
+                self.assertFalse(ui.start_button.instate(["disabled"]))
+                ui.tabs.select(ui.setup_page)
+                ui.render()
+                self.assertEqual(ui.tabs.select(), str(ui.setup_page))
+                self.assertEqual(ui.verify_button.winfo_manager(), "pack")
+                self.assertFalse(ui.drive_button.winfo_manager())
+            finally:
+                for event in root.tk.splitlist(root.tk.call("after", "info")):
+                    root.after_cancel(event)
+                root.destroy()
 
 
 class LauncherUpdateTests(unittest.TestCase):
