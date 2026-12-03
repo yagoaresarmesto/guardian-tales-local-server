@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install ".[panel-art,static-data,lobby-notice,hero-trials]" packaging
-      - run: python -m unittest tests.core.test_launcher
+      - run: python -m unittest tests.core.test_launcher tests.content.test_content_pack
       - run: python scripts/build_windows_launcher.py build/Guardian-Tales-Launcher-Windows-x64 --build-number ${{ github.run_number }}
       - run: |
           $package = (Resolve-Path 'build/Guardian-Tales-Launcher-Windows-x64').Path

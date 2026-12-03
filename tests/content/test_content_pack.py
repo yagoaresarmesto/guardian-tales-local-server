@@ -3,11 +3,13 @@
 
 import hashlib
 import json
+import shutil
+import sqlite3
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from guardian_tales.content.content_pack import (
     CORE_REFERENCES,
@@ -15,6 +17,12 @@ from guardian_tales.content.content_pack import (
     build,
     check,
     import_pack,
+)
+from guardian_tales.launcher.setup import (
+    content_pending,
+    content_status,
+    install_content,
+    retry_content,
 )
 
 
@@ -65,6 +73,105 @@ class ContentPackTests(unittest.TestCase):
 
     def prepare(self):
         return build(self.reference, [self.root], self.release, "synthetic-content")
+
+    def test_launcher_preflight_stops_before_reading_any_archive(self):
+        with patch("guardian_tales.content.content_pack.MAX_PART_BYTES", 1600):
+            manifest = self.prepare()
+        destination = self.folder / "local/client-data"
+        source = self.release / "content-manifest.json"
+        with patch("guardian_tales.launcher.setup.import_pack") as importer:
+            with patch(
+                "guardian_tales.launcher.setup.shutil.disk_usage", return_value=Mock(free=0)
+            ):
+                with self.assertRaisesRegex(ValueError, "Not enough space"):
+                    install_content(source, destination)
+            with patch.object(Path, "rename", side_effect=PermissionError("blocked")):
+                with self.assertRaisesRegex(ValueError, "create and rename"):
+                    install_content(source, destination)
+            path_limit = OSError("Filename too long")
+            path_limit.winerror = 206
+            with patch.object(Path, "rename", side_effect=path_limit):
+                with self.assertRaisesRegex(ValueError, "shorter path"):
+                    install_content(source, destination)
+            (self.release / manifest["parts"][0]["name"]).write_bytes(b"partial")
+            with self.assertRaisesRegex(ValueError, manifest["parts"][0]["name"]):
+                install_content(source, destination)
+            for part in manifest["parts"][:2]:
+                (self.release / part["name"]).unlink()
+            with self.assertRaises(ValueError) as raised:
+                install_content(source, destination)
+            for part in manifest["parts"][:2]:
+                self.assertIn(part["name"], str(raised.exception))
+            importer.assert_not_called()
+        self.assertFalse(content_pending(destination))
+        self.assertFalse(destination.exists())
+
+    def test_launcher_recovers_verified_pack_after_restart_without_source_parts(self):
+        manifest = self.prepare()
+        destination = self.folder / "local/client-data"
+        source = self.release / "content-manifest.json"
+        save = self.folder / "save.zip"
+        db = sqlite3.connect(self.folder / "server.sqlite3")
+        db.execute("CREATE TABLE imported_account (id INTEGER PRIMARY KEY)")
+        db.execute("INSERT INTO imported_account VALUES (1)")
+        db.commit()
+        db.close()
+        data = (self.folder / "server.sqlite3").read_bytes()
+        with zipfile.ZipFile(save, "w") as archive:
+            archive.writestr("server.sqlite3", data)
+            archive.writestr("server.sqlite3.sha256", hashlib.sha256(data).hexdigest())
+        events = []
+        rename = Path.rename
+
+        def lock_final_move(path, target):
+            if target == destination:
+                raise PermissionError("locked")
+            return rename(path, target)
+
+        with patch.object(Path, "rename", lock_final_move):
+            with self.assertRaisesRegex(OSError, "Retry installation"):
+                install_content(
+                    source, destination, progress=lambda *args: events.append(args), save=save
+                )
+            with self.assertRaisesRegex(OSError, "Retry installation"):
+                retry_content(destination)
+        self.assertFalse(destination.exists())
+        self.assertTrue(content_pending(destination))
+        for phase, total in (
+            ("Checking ZIP parts", len(manifest["parts"])),
+            ("Extracting pack files", len(manifest["payload"])),
+            ("Expanding resources", 3),
+            ("Verifying resources", len(manifest["resources"])),
+            ("Verifying references", len(manifest["references"])),
+        ):
+            counts = [n for label, n, t in events if label == phase and t == total]
+            self.assertEqual((counts[0], counts[-1]), (0, total))
+            self.assertEqual(counts, sorted(counts))
+        shutil.rmtree(self.release)
+        with patch(
+            "guardian_tales.launcher.setup.import_pack", side_effect=AssertionError("reimport")
+        ):
+            retry_content(Path(str(destination)))
+        self.assertEqual(content_status(destination), manifest["content_id"])
+        self.assertEqual((destination.parent / "state/server.sqlite3").read_bytes(), data)
+        self.assertFalse(content_pending(destination))
+        self.assertEqual(check(destination)["result"], "PASS")
+
+    def test_launcher_keeps_existing_save_and_does_not_offer_incomplete_content(self):
+        manifest = self.prepare()
+        destination = self.folder / "local/client-data"
+        state = destination.parent / "state"
+        state.mkdir(parents=True)
+        (state / "server.sqlite3").write_bytes(b"existing progress")
+        source = self.release / "content-manifest.json"
+        with patch("guardian_tales.launcher.setup.import_pack", side_effect=ValueError("bad hash")):
+            with self.assertRaisesRegex(ValueError, "bad hash"):
+                install_content(source, destination)
+        self.assertFalse(content_pending(destination))
+        self.assertFalse(destination.exists())
+        install_content(source, destination)
+        self.assertEqual(content_status(destination), manifest["content_id"])
+        self.assertEqual((state / "server.sqlite3").read_bytes(), b"existing progress")
 
     def test_build_import_and_check_expand_archives_without_private_state(self):
         with patch("guardian_tales.content.content_pack.MAX_PART_BYTES", 1600):

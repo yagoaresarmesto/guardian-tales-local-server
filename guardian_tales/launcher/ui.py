@@ -14,7 +14,13 @@ from tkinter import filedialog, messagebox, ttk
 from guardian_tales.content.content_pack import check
 from guardian_tales.launcher import updates
 from guardian_tales.launcher.session import DEFAULT_CLI, Session, install_apks, instances
-from guardian_tales.launcher.setup import content_status, import_account, install_content
+from guardian_tales.launcher.setup import (
+    content_pending,
+    content_status,
+    import_account,
+    install_content,
+    retry_content,
+)
 from guardian_tales.launcher.skyline import Skyline, island_image
 from guardian_tales.runtime.state_lock import StateLock
 
@@ -229,6 +235,9 @@ class Launcher:
             if var is self.pack_state:
                 self.content_button = self.button(row, "Select manifest", self.pick_content)
                 self.verify_button = self.button(row, "Verify content", self.verify)
+                self.retry_button = self.button(
+                    row, "Retry installation", self.retry_installation, style="Main"
+                )
             else:
                 self.save_button = self.button(row, "Select save ZIP", self.pick_save)
                 self.save_button.pack(side="right")
@@ -274,13 +283,17 @@ class Launcher:
         self.render()
 
     def render(self):
+        pending = False
         try:
+            pending = content_pending(self.session.content)
             content = content_status(self.session.content)
         except (OSError, ValueError, KeyError):
             content = None
             self.pack_state.set("Incomplete installation")
         else:
-            self.pack_state.set(content or "Waiting for content")
+            self.pack_state.set(
+                "Verified · ready to finish" if pending else content or "Waiting for content"
+            )
         if content and not self.art_requested:
             self.art_requested = True
             threading.Thread(target=self.load_art, daemon=True).start()
@@ -297,23 +310,27 @@ class Launcher:
             self.sky.set_status("Setup required", GOLD)
         for widget in self.actions:
             widget["state"] = "disabled" if self.busy or running else "normal"
-        if self.session.content.exists():
-            self.content_button.pack_forget()
+        for button in (self.retry_button, self.content_button, self.verify_button):
+            button.pack_forget()
+        if pending:
+            self.retry_button.pack(side="right")
+        elif self.session.content.exists():
             self.verify_button.pack(side="right")
         else:
-            self.verify_button.pack_forget()
             self.content_button.pack(side="right")
         if self.session.state.exists():
             self.save_button.pack_forget()
         else:
             self.save_button.pack(side="right")
-        if content and saved:
+        if pending or (content and saved):
             self.drive_button.pack_forget()
         else:
             self.drive_button.pack(side="right")
         self.combo["state"] = "disabled" if self.busy or running else "readonly"
         self.start_button["state"] = (
-            "normal" if content and saved and not running and not self.busy else "disabled"
+            "normal"
+            if content and saved and not pending and not running and not self.busy
+            else "disabled"
         )
         self.open_button["state"] = (
             "normal" if self.session.panel_port and not self.busy else "disabled"
@@ -348,13 +365,25 @@ class Launcher:
     def report(self, text):
         self.events.put(("status", text))
 
+    def report_progress(self, phase, completed, total):
+        self.events.put(("progress", (phase, completed, total)))
+
+    def show_progress(self, phase, completed, total):
+        if total:
+            self.progress.stop()
+            self.progress.configure(mode="determinate", maximum=total, value=completed)
+            self.message.set(f"{phase} · {completed:,} / {total:,}")
+        else:
+            self.progress.configure(mode="indeterminate", maximum=100, value=0)
+            self.progress.start(12)
+            self.message.set(phase)
+
     def task(self, status, function, done=None):
         if self.busy:
             return
         self.busy = True
-        self.message.set(status)
         self.progress.pack(side="bottom", fill="x", before=self.tabs)
-        self.progress.start(12)
+        self.show_progress(status, 0, 0)
         self.render()
 
         def execute():
@@ -375,12 +404,16 @@ class Launcher:
             if kind == "status":
                 self.message.set(value)
                 continue
+            if kind == "progress":
+                self.show_progress(*value)
+                continue
             self.busy = False
             self.progress.stop()
             self.progress.pack_forget()
             if kind == "error":
                 self.closing = False
                 self.message.set(value)
+                self.render()
                 messagebox.showerror("Local launcher", value, parent=self.root)
             else:
                 callback, result = value
@@ -412,7 +445,7 @@ class Launcher:
         if path:
             self.task(
                 "Importing and checking the content pack. This may take several minutes…",
-                lambda: install_content(path, self.session.content),
+                lambda: install_content(path, self.session.content, progress=self.report_progress),
                 lambda _: self.message.set("Content verified."),
             )
 
@@ -475,9 +508,10 @@ class Launcher:
 
             def prepare():
                 if manifest:
-                    self.report("Importing resources and checking their hashes…")
-                    install_content(manifest, self.session.content)
-                if save:
+                    install_content(
+                        manifest, self.session.content, progress=self.report_progress, save=save
+                    )
+                elif save:
                     self.report("Checking account integrity…")
                     import_account(save, self.session.state)
                 return "Files checked. See installation status above."
@@ -486,10 +520,17 @@ class Launcher:
 
         self.task("Looking for your Drive files…", discover, choose)
 
+    def retry_installation(self):
+        self.task(
+            "Finishing installation…",
+            lambda: retry_content(self.session.content, progress=self.report_progress),
+            lambda _: self.message.set("Content installed. See installation status above."),
+        )
+
     def verify(self):
         self.task(
             "Verifying resource hashes…",
-            lambda: check(self.session.content),
+            lambda: check(self.session.content, progress=self.report_progress),
             lambda result: self.message.set(
                 f"Verified {result['resource_files']:,} resources and {result['reference_files']} references."
             ),
@@ -504,7 +545,9 @@ class Launcher:
             self.combo["values"] = list(self.choices)
             preferred = self.settings.get("target", HOST)
             self.target.set(preferred if preferred in self.choices else HOST)
-            if (
+            if self.retry_button.winfo_manager():
+                self.message.set("Your verified pack is ready. Choose Retry installation in Setup.")
+            elif (
                 not (self.session.state / "server.sqlite3").is_file()
                 or not self.session.content.is_dir()
             ):
