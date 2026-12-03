@@ -46,6 +46,15 @@ class LauncherViewTests(unittest.TestCase):
                 self.assertEqual(ui.tabs.select(), str(ui.setup_page))
                 self.assertTrue(ui.start_button.instate(["disabled"]))
 
+                ui.feedback = ui.files_status
+                ui.show_progress("Verifying resources", 8200, 15941)
+                self.assertIn("8,200 / 15,941", ui.files_status.label["text"])
+                self.assertEqual(int(ui.files_status.bar["value"]), 8200)
+                ui.show_progress("Checking account integrity", 0, 0)
+                self.assertFalse(ui.files_status.winfo_manager())
+                self.assertEqual(ui.account_status.winfo_manager(), "pack")
+                ui.account_status.clear()
+
                 ui.session.state.mkdir()
                 (ui.session.state / "server.sqlite3").touch()
                 ui.render()
@@ -56,10 +65,51 @@ class LauncherViewTests(unittest.TestCase):
                 self.assertEqual(ui.tabs.select(), str(ui.setup_page))
                 self.assertEqual(ui.verify_button.winfo_manager(), "pack")
                 self.assertFalse(ui.drive_button.winfo_manager())
+
+                ui.tabs.select(ui.play_page)
+                ui.session.workers = {"game": Mock()}
+                ui.session.panel_port = 17658
+                ui.render()
+                self.assertFalse(ui.start_button.winfo_manager())
+                self.assertEqual(ui.open_button.winfo_manager(), "pack")
+                self.assertTrue(ui.selector.instate(["disabled"]))
+                self.assertFalse(ui.stop_button.instate(["disabled"]))
             finally:
                 for event in root.tk.splitlist(root.tk.call("after", "info")):
                     root.after_cancel(event)
                 root.destroy()
+
+    def test_remembered_instance_name_and_offline_status_follow_the_selection(self):
+        import tkinter as tk
+
+        from guardian_tales.launcher.ui import Launcher
+
+        with tempfile.TemporaryDirectory() as temp:
+            profile = Path(temp)
+            settings = profile / "launcher.json"
+            settings.write_text(json.dumps({"target": "MuMu 2 · GT-CLEAN"}))
+            root = tk.Tk()
+            root.withdraw()
+            self.addCleanup(root.destroy)
+            rows = [(2, "GT-CLEAN", False), (3, "GT-CLEAN", True)]
+            with (
+                patch("guardian_tales.launcher.ui.instances", return_value=rows),
+                patch("threading.Thread.start", lambda thread: thread.run()),
+            ):
+                ui = Launcher(root, profile)
+                ui.poll()
+            self.assertEqual(ui.selector["text"], "GT-CLEAN")
+            self.assertIn("Instance 2", ui.platform["text"])
+            self.assertIn("Offline", ui.platform["text"])
+            ui.target_menu.invoke(2)
+            self.assertEqual(ui.selection(), (3, "GT-CLEAN"))
+            self.assertNotIn("Offline", ui.platform["text"])
+            self.assertEqual(json.loads(settings.read_text())["target"], "MuMu 3 · GT-CLEAN")
+            ui.target_menu.invoke(0)
+            self.assertIsNone(ui.selection())
+            self.assertEqual(ui.selector["text"], "Server only")
+            for event in root.tk.splitlist(root.tk.call("after", "info")):
+                root.after_cancel(event)
 
 
 class LauncherUpdateTests(unittest.TestCase):

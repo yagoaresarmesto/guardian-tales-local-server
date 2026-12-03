@@ -59,7 +59,7 @@ def instances(cli):
     result = json.loads(raw)
     rows = [result] if "index" in result else result.values()
     return [
-        (int(row["index"]), row["name"])
+        (int(row["index"]), row["name"], row.get("is_android_started"))
         for row in rows
         if isinstance(row, dict)
         and str(row.get("index", "")).isdigit()

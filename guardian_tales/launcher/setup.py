@@ -16,6 +16,7 @@ from guardian_tales.content.content_pack import import_pack, load_manifest, safe
 from guardian_tales.runtime.state_lock import StateLock
 
 DATABASES = ("server.sqlite3", "andras-myth-trial.sqlite3")
+ACCOUNT_CHECK = "Checking account integrity"
 
 
 def _preflight(manifest, stage, save):
@@ -114,7 +115,7 @@ def _finish_content(destination, stage, progress):
     try:
         if save and not state.exists():
             if progress:
-                progress("Checking account integrity", 0, 0)
+                progress(ACCOUNT_CHECK, 0, 0)
             import_account(save, state)
     finally:
         # A failed account import can be retried separately once content is installed.

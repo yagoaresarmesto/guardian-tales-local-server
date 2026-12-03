@@ -22,6 +22,7 @@ from guardian_tales.launcher.session import (
     instances,
 )
 from guardian_tales.launcher.setup import (
+    ACCOUNT_CHECK,
     content_pending,
     content_status,
     import_account,
@@ -50,6 +51,53 @@ def dark_title_bar(root):
         set_attribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
 
 
+class InlineStatus(tk.Frame):
+    """Show an operation and its recovery action beside the control that started it."""
+
+    def __init__(self, parent, *, replaces=None):
+        super().__init__(parent, bg=parent["bg"])
+        self.replaces = replaces
+        self.columnconfigure(0, weight=1)
+        self.label = tk.Label(
+            self, bg=self["bg"], fg=MUTED, font=(FONT, 10), anchor="w", justify="left", width=1
+        )
+        self.label.grid(row=0, column=0, sticky="ew")
+        self.label.bind("<Configure>", lambda e: self.label.configure(wraplength=max(1, e.width)))
+        self.action = ttk.Button(self, style="Control.TButton")
+        self.track = tk.Frame(self, height=9, bg=EDGE)
+        self.bar = ttk.Progressbar(self.track, style="Launcher.Horizontal.TProgressbar")
+        self.bar.place(relwidth=1, relheight=1)
+
+    def set(self, text, *, warning=False):
+        if self.replaces is not None:
+            self.replaces.pack_forget()
+        self.label.configure(text=text, fg="#ffcc91" if warning else MUTED)
+        self.pack(fill="x", pady=(5, 0))
+
+    def progress(self, phase, completed, total):
+        self.track.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(4, 1))
+        if total:
+            self.bar.stop()
+            self.bar.configure(mode="determinate", maximum=total, value=completed)
+            self.set(f"{phase} · {completed:,} / {total:,}")
+        else:
+            self.bar.configure(mode="indeterminate")
+            self.bar.start(14)
+            self.set(phase)
+
+    def clear(self):
+        self.bar.stop()
+        self.track.grid_remove()
+        self.action.grid_remove()
+        self.pack_forget()
+        if self.replaces is not None:
+            self.replaces.pack(anchor="w")
+
+    def offer(self, label, command):
+        self.action.configure(text=label, command=command)
+        self.action.grid(row=0, column=1, padx=(10, 0), sticky="e")
+
+
 class Launcher:
     def __init__(self, root, profile):
         self.root = root
@@ -69,7 +117,7 @@ class Launcher:
         self.profile_ready = None
         self.pack_state = tk.StringVar()
         self.save_state = tk.StringVar()
-        self.message = tk.StringVar(value="Choose your Drive folder to set up this profile.")
+        self.offline = set()
         root.title("Guardian Tales · Local launcher")
         if sys.platform == "win32":
             root.iconbitmap(default=str(Path(__file__).with_name("launcher.ico")))
@@ -78,23 +126,23 @@ class Launcher:
         masthead = tk.Frame(root, bg=HEADER, padx=26, pady=13)
         masthead.pack(fill="x")
         self.text(masthead, "Guardian Tales", 17, FG, True).pack(side="left")
-        tk.Frame(masthead, bg=EDGE, width=1, height=20).pack(side="left", padx=14)
+        self.text(masthead, "Local launcher", 10, MUTED).pack(side="left", padx=(14, 0))
         packaged = (self.package / updates.STAMP).is_file() and (
             self.package / "Launcher.exe"
         ).is_file()
-        edition = "Local launcher"
-        if packaged:
-            try:
-                edition += f"  ·  Build {updates.installed_build(self.package)}"
-            except (OSError, ValueError):
-                pass
-        self.text(masthead, edition, 10, MUTED).pack(side="left")
         self.status_label = tk.Label(masthead, font=(FONT, 10, "bold"), padx=10, pady=3, bd=0)
         self.status_label.pack(side="right")
 
         footer = tk.Frame(root, bg=CARD, padx=24, pady=9)
         footer.pack(side="bottom", fill="x")
         tk.Frame(root, height=1, bg=EDGE).pack(side="bottom", fill="x")
+        version = "Development build"
+        if packaged:
+            try:
+                version = f"Build {updates.installed_build(self.package)}"
+            except (OSError, ValueError):
+                version = "Windows preview"
+        self.text(footer, version, 10, MUTED).pack(side="left")
         folder = self.button(
             footer, "Open data folder", lambda: os.startfile(profile), style="Link"
         )
@@ -103,24 +151,9 @@ class Launcher:
             self.button(footer, "Check for updates", self.check_updates, style="Link").pack(
                 side="right"
             )
-        self.feedback = tk.Label(
-            footer,
-            textvariable=self.message,
-            bg=CARD,
-            fg=MUTED,
-            font=(FONT, 10),
-            justify="left",
-            anchor="w",
-            width=1,
-        )
-        self.feedback.pack(side="left", fill="x", expand=True)
-        self.feedback.bind(
-            "<Configure>", lambda e: self.feedback.configure(wraplength=max(1, e.width - 6))
-        )
-        self.issue_button = ttk.Button(footer, style="Control.TButton")
-        self.progress = ttk.Progressbar(
-            root, mode="indeterminate", style="Launcher.Horizontal.TProgressbar"
-        )
+        update_area = tk.Frame(root, bg=BG, padx=26)
+        update_area.pack(side="bottom", fill="x")
+        self.update_status = InlineStatus(update_area)
         self.tabs = ttk.Notebook(root, style="Launcher.TNotebook")
         self.tabs.pack(fill="both", expand=True, padx=26, pady=(14, 16))
         self.play_page = tk.Frame(self.tabs, bg=BG)
@@ -130,11 +163,15 @@ class Launcher:
         self.tabs.enable_traversal()
         self.build_play()
         self.build_setup()
+        self.feedback = self.play_status
         self.render()
         root.update_idletasks()
         dark_title_bar(root)
-        root.minsize(max(680, root.winfo_reqwidth()), root.winfo_reqheight())
-        root.geometry(f"{max(850,root.winfo_reqwidth())}x{max(485,root.winfo_reqheight())}")
+        # Reserve room for wrapped feedback and a recovery action at the current display scale.
+        notice_height = self.play_status.label.winfo_reqheight() * 2
+        height = max(485, root.winfo_reqheight() + notice_height)
+        root.minsize(max(680, root.winfo_reqwidth()), height)
+        root.geometry(f"{max(850, root.winfo_reqwidth())}x{height}")
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
         self.detect()
@@ -191,28 +228,23 @@ class Launcher:
                 foreground=[("disabled", "#95a3af"), ("pressed", fg)],
             )
         s.configure(
-            "Launcher.TCombobox",
-            padding=(9, 7),
-            arrowsize=13,
-            arrowcolor=FG,
-            fieldbackground=BG,
-            background=EDGE,
-            bordercolor=EDGE,
-            lightcolor=EDGE,
-            darkcolor=EDGE,
+            "Target.TMenubutton",
+            font=(FONT, 22, "bold"),
+            padding=(8, 3),
+            background=CARD,
+            foreground=FG,
+            borderwidth=0,
+            arrowsize=6,
+            arrowpadding=(4, 0),
+            arrowcolor=ACCENT,
+            anchor="w",
+            relief="flat",
         )
         s.map(
-            "Launcher.TCombobox",
-            fieldbackground=[("disabled", CARD), ("readonly", BG)],
-            foreground=[("disabled", MUTED), ("readonly", FG)],
-            selectbackground=[("readonly", BG)],
-            selectforeground=[("readonly", FG)],
-            background=[("readonly", "#303b45")],
+            "Target.TMenubutton",
+            background=[("active", "#2a383d")],
+            foreground=[("disabled", FG)],
         )
-        self.root.option_add("*TCombobox*Listbox.background", CARD)
-        self.root.option_add("*TCombobox*Listbox.foreground", FG)
-        self.root.option_add("*TCombobox*Listbox.selectBackground", "#36564e")
-        self.root.option_add("*TCombobox*Listbox.selectForeground", FG)
         s.configure(
             "Launcher.Horizontal.TProgressbar",
             background=ACCENT,
@@ -225,50 +257,46 @@ class Launcher:
         )
 
     def build_play(self):
-        play = self.play_page
-        play.columnconfigure(0, weight=3)
-        play.columnconfigure(1, weight=2)
-        self.text(play, "Local session", 23, FG, True).grid(
-            row=0, column=0, columnspan=2, sticky="w", pady=(16, 0)
-        )
-        self.play_hint = self.text(play, "", 10, MUTED)
-        self.play_hint.grid(row=1, column=0, columnspan=2, sticky="w", pady=(1, 16))
-        controls = self.card(play)
-        controls.grid(row=2, column=0, sticky="nsew", padx=(0, 12))
-        summary = self.card(play)
-        summary.grid(row=2, column=1, sticky="nsew")
-        self.text(controls, "Session destination", 12, FG, True).pack(anchor="w", pady=(0, 12))
-        selectors = tk.Frame(controls, bg=CARD)
-        selectors.pack(fill="x")
-        self.target = tk.StringVar(value=HOST)
-        self.combo = ttk.Combobox(
-            selectors,
-            style="Launcher.TCombobox",
-            state="readonly",
-            textvariable=self.target,
-            width=15,
-            font=(FONT, 11),
-            values=[HOST],
-        )
-        self.combo.pack(side="left", fill="x", expand=True)
-        self.combo.bind("<<ComboboxSelected>>", self.select_target)
-        self.button(selectors, "Refresh MuMu", self.detect).pack(side="right", padx=(6, 0))
-        self.rule(controls, (16, 12))
-        bar = tk.Frame(controls, bg=CARD)
-        bar.pack(fill="x")
+        card = self.card(self.play_page)
+        card.pack(fill="x", pady=(16, 0))
+        self.text(card, "Session destination", 10, MUTED).pack(anchor="w")
+
+        top = tk.Frame(card, bg=CARD)
+        top.pack(fill="x", pady=(4, 0))
+        bar = tk.Frame(top, bg=CARD)
+        bar.pack(side="right", padx=(14, 0))
         self.start_button = self.button(bar, "Start local session", self.start, style="Main")
         self.open_button = self.button(bar, "Open web panel", self.open_panel, style="Main")
         self.stop_button = self.button(bar, "Stop session", self.stop)
-        tools = tk.Frame(controls, bg=CARD)
-        tools.pack(fill="x", pady=(6, 0))
-        self.apk = self.button(tools, "Install APK files", self.apks, style="Link")
-        self.recover = self.button(tools, "Restore MuMu", self.restore, style="Link")
-        self.text(summary, "Installation", 12, FG, True).pack(anchor="w", pady=(0, 12))
-        for label, var in (("Game content", self.pack_state), ("Local account", self.save_state)):
-            self.text(summary, label, 10, MUTED).pack(anchor="w")
-            tk.Label(summary, textvariable=var, bg=CARD, fg=FG, font=(FONT, 11), bd=0).pack(
-                anchor="w", pady=(1, 9)
-            )
+        for primary in (self.start_button, self.open_button):
+            primary.configure(width=16)
+        self.target = tk.StringVar(value=HOST)
+        self.selector = ttk.Menubutton(top, style="Target.TMenubutton", text=HOST)
+        self.selector.pack(side="left")
+        self.target_menu = tk.Menu(
+            self.selector,
+            tearoff=False,
+            font=(FONT, 11),
+            bg=CARD,
+            fg=FG,
+            selectcolor=ACCENT,
+            activebackground="#36564e",
+            activeforeground=FG,
+        )
+        self.selector.configure(menu=self.target_menu)
+        self.platform = self.text(card, "", 10, MUTED)
+        self.platform.pack(anchor="w", padx=8)
+        card_area = tk.Frame(card, bg=CARD)
+        card_area.pack(fill="x")
+        self.play_status = InlineStatus(card_area)
+        self.rule(card, (17, 10))
+        self.readiness = self.text(card, "", 10, FG)
+        self.readiness.pack(anchor="w")
+        tools = tk.Frame(self.play_page, bg=BG)
+        tools.pack(fill="x", pady=(10, 0))
+        self.button(tools, "Refresh MuMu", self.detect).pack(side="left")
+        self.apk = self.button(tools, "Install APK files", self.apks)
+        self.recover = self.button(tools, "Restore MuMu", self.restore)
 
     def build_setup(self):
         top = tk.Frame(self.setup_page, bg=BG)
@@ -285,7 +313,7 @@ class Launcher:
         setup = self.card(self.setup_page)
         setup.pack(fill="x")
         for title, var in (
-            ("Game content", self.pack_state),
+            ("Game files", self.pack_state),
             ("Local account", self.save_state),
             ("MuMu Player", None),
         ):
@@ -295,9 +323,10 @@ class Launcher:
             detail.pack(side="left")
             self.text(detail, title, 11, FG, True).pack(anchor="w")
             if var is not None:
-                tk.Label(detail, textvariable=var, bg=CARD, fg=MUTED, font=(FONT, 10), bd=0).pack(
-                    anchor="w"
+                state_label = tk.Label(
+                    detail, textvariable=var, bg=CARD, fg=MUTED, font=(FONT, 10), bd=0
                 )
+                state_label.pack(anchor="w")
             else:
                 self.emulator_state = self.text(detail, "", 10, MUTED)
                 self.emulator_state.pack(anchor="w")
@@ -312,6 +341,14 @@ class Launcher:
                 self.save_button.pack(side="right")
             else:
                 self.button(row, "Locate MuMu", self.pick_cli).pack(side="right")
+            area = tk.Frame(setup, bg=CARD)
+            area.pack(fill="x")
+            if var is self.pack_state:
+                self.files_status = InlineStatus(area, replaces=state_label)
+            elif var is self.save_state:
+                self.account_status = InlineStatus(area, replaces=state_label)
+            else:
+                self.mumu_status = InlineStatus(area, replaces=self.emulator_state)
             if var is not None:
                 self.rule(setup, (9, 9))
 
@@ -348,16 +385,10 @@ class Launcher:
         path.replace(self.settings_path)
 
     def select_target(self, event=None):
-        self.issue_button.pack_forget()
+        self.play_status.clear()
         self.settings["target"] = self.target.get()
         self.remember()
         self.render()
-        if self.profile_ready:
-            self.message.set(
-                "Leave the selected instance on its Android home screen."
-                if self.selection()
-                else "Server only uses separate preview ports."
-            )
 
     def render(self):
         pending = False
@@ -401,23 +432,26 @@ class Launcher:
                 else "Locate the emulator to play on Android"
             )
         )
-        if not ready:
-            hint = "Finish importing your files in Setup to start a session."
-        elif self.session.panel_port:
-            hint = "Your local session is running."
-        elif restore_needed:
-            hint = "Restore the previous MuMu session before starting a new one."
-        elif self.selection():
-            hint = "Start Guardian Tales on the selected MuMu instance."
+        target = self.selection()
+        self.selector.configure(text=target[1] if target else HOST)
+        if target:
+            platform = f"MuMu Player 12 · Instance {target[0]}"
+            if self.target.get() in self.offline and not running:
+                platform += "  ·  Offline — start this instance in MuMu, then refresh"
         else:
-            hint = "Start the backend and open the web panel, or select a MuMu instance to play."
-        self.play_hint.configure(text=hint)
+            platform = "Local backend and web panel"
+        self.platform.configure(text=platform)
+        files = "✓ Game files verified" if content and not pending else "Game files pending"
+        account = "✓ Account ready" if saved else "Account pending"
+        self.readiness.configure(text=f"{files}    ·    {account}")
         if self.busy:
             state, color, surface = "Working…", "#fff1cd", "#544629"
         elif self.session.panel_port:
             state, color, surface = "Session active", "#cbf5e6", "#275449"
         elif restore_needed:
             state, color, surface = "Recovery needed", "#f7e6be", "#524735"
+        elif ready and self.target.get() in self.offline:
+            state, color, surface = "Instance offline", "#f7e6be", "#524735"
         elif ready:
             state, color, surface = "Ready to start", "#cbf5e6", "#275449"
         else:
@@ -441,7 +475,7 @@ class Launcher:
             self.drive_button.pack_forget()
         else:
             self.drive_button.pack(side="right")
-        self.combo["state"] = "disabled" if self.busy or running else "readonly"
+        self.selector["state"] = "disabled" if self.busy or running else "normal"
         self.start_button["text"] = "Play" if self.selection() else "Start local session"
         self.start_button["state"] = (
             "normal"
@@ -454,12 +488,12 @@ class Launcher:
         self.stop_button["state"] = "normal" if running and not self.busy else "disabled"
         if running:
             self.start_button.pack_forget()
-            self.open_button.pack(side="left")
-            self.stop_button.pack(side="left", padx=(8, 0))
+            self.open_button.pack(side="right")
+            self.stop_button.pack(side="right", padx=(0, 8))
         else:
             self.open_button.pack_forget()
             self.stop_button.pack_forget()
-            self.start_button.pack(side="left")
+            self.start_button.pack(side="right")
         self.verify_button["state"] = (
             "normal"
             if self.session.content.exists() and not running and not self.busy
@@ -469,7 +503,7 @@ class Launcher:
             "normal" if self.selection() and not running and not self.busy else "disabled"
         )
         if self.selection() and not running:
-            self.apk.pack(side="left")
+            self.apk.pack(side="left", padx=(6, 0))
         else:
             self.apk.pack_forget()
         if restore_needed:
@@ -484,21 +518,18 @@ class Launcher:
         self.events.put(("progress", (phase, completed, total)))
 
     def show_progress(self, phase, completed, total):
-        if total:
-            self.progress.stop()
-            self.progress.configure(mode="determinate", maximum=total, value=completed)
-            self.message.set(f"{phase} · {completed:,} / {total:,}")
-        else:
-            self.progress.configure(mode="indeterminate", maximum=100, value=0)
-            self.progress.start(12)
-            self.message.set(phase)
+        if phase == ACCOUNT_CHECK and self.feedback is self.files_status:
+            self.files_status.clear()
+            self.feedback = self.account_status
+            self.feedback.clear()
+        self.feedback.progress(phase, completed, total)
 
-    def task(self, status, function, done=None):
+    def task(self, status, function, done=None, *, notice=None):
         if self.busy:
             return
-        self.issue_button.pack_forget()
+        self.feedback.clear()
+        self.feedback = notice or self.play_status
         self.busy = True
-        self.progress.pack(side="bottom", fill="x", before=self.tabs)
         self.show_progress(status, 0, 0)
         self.render()
 
@@ -515,28 +546,37 @@ class Launcher:
         while not self.events.empty():
             kind, value = self.events.get()
             if kind == "status":
-                self.message.set(value)
+                self.feedback.set(value)
                 continue
             if kind == "progress":
                 self.show_progress(*value)
                 continue
             self.busy = False
-            self.progress.stop()
-            self.progress.pack_forget()
+            self.feedback.clear()
             if kind == "error":
                 self.closing = False
                 self.render()
+                if self.feedback is self.play_status:
+                    self.tabs.select(self.play_page)
+                elif self.feedback is not self.update_status:
+                    self.tabs.select(self.setup_page)
                 if isinstance(value, SessionIssue):
                     self.show_issue(value)
                 else:
-                    self.message.set(str(value))
-                    messagebox.showerror("Local launcher", str(value), parent=self.root)
+                    detail = str(value) or "Operation failed."
+                    self.feedback.set(detail.splitlines()[0][:150], warning=True)
+                    self.feedback.offer(
+                        "Details",
+                        lambda message=detail: messagebox.showerror(
+                            "Local launcher", message, parent=self.root
+                        ),
+                    )
             else:
                 callback, result = value
                 if callback:
                     callback(result)
                 elif result:
-                    self.message.set(result)
+                    self.feedback.set(result)
             if self.closing and not self.session.workers:
                 self.root.destroy()
                 return
@@ -564,9 +604,8 @@ class Launcher:
             "Retry": self.start,
             "Retry opening game": self.retry_open_game,
         }
-        self.message.set(str(issue))
-        self.issue_button.configure(text=issue.action, command=actions[issue.action])
-        self.issue_button.pack(side="right", padx=(6, 0), before=self.feedback)
+        self.feedback.set(str(issue), warning=True)
+        self.feedback.offer(issue.action, actions[issue.action])
 
     def pick_content(self):
         path = filedialog.askopenfilename(
@@ -577,7 +616,8 @@ class Launcher:
             self.task(
                 "Importing and checking the content pack. This may take several minutes…",
                 lambda: install_content(path, self.session.content, progress=self.report_progress),
-                lambda _: self.message.set("Content verified."),
+                lambda _: self.files_status.set("Content verified."),
+                notice=self.files_status,
             )
 
     def pick_save(self):
@@ -588,7 +628,8 @@ class Launcher:
             self.task(
                 "Verifying and importing the account…",
                 lambda: import_account(path, self.session.state),
-                lambda _: self.message.set("Account imported into the preview."),
+                lambda _: self.account_status.set("Account imported."),
+                notice=self.account_status,
             )
 
     def drive(self):
@@ -643,47 +684,67 @@ class Launcher:
                         manifest, self.session.content, progress=self.report_progress, save=save
                     )
                 elif save:
-                    self.report("Checking account integrity…")
                     import_account(save, self.session.state)
-                return "Files checked. See installation status above."
 
-            self.task("Preparing the selected files…", prepare)
+            if manifest or save:
+                self.task(
+                    "Preparing the selected files…" if manifest else "Checking account integrity…",
+                    prepare,
+                    notice=self.files_status if manifest else self.account_status,
+                )
 
-        self.task("Looking for your Drive files…", discover, choose)
+        self.task(
+            "Looking for your Drive files…",
+            discover,
+            choose,
+            notice=(self.account_status if self.session.content.exists() else self.files_status),
+        )
 
     def retry_installation(self):
         self.task(
             "Finishing installation…",
             lambda: retry_content(self.session.content, progress=self.report_progress),
-            lambda _: self.message.set("Content installed. See installation status above."),
+            notice=self.files_status,
         )
 
     def verify(self):
         self.task(
             "Verifying resource hashes…",
             lambda: check(self.session.content, progress=self.report_progress),
-            lambda result: self.message.set(
+            lambda result: self.files_status.set(
                 f"Verified {result['resource_files']:,} resources and {result['reference_files']} references."
             ),
+            notice=self.files_status,
         )
 
-    def detect(self):
+    def detect(self, notice=None):
+        if notice is None:
+            notice = (
+                self.mumu_status if self.tabs.select() == str(self.setup_page) else self.play_status
+            )
+
         def found(rows):
-            self.choices = {
-                HOST: None,
-                **{f"MuMu {index} · {name}": (index, name) for index, name in rows},
-            }
-            self.combo["values"] = list(self.choices)
+            self.choices = {HOST: None}
+            self.offline.clear()
+            self.target_menu.delete(0, "end")
+            self.target_menu.add_radiobutton(
+                label=HOST, value=HOST, variable=self.target, command=self.select_target
+            )
+            for index, name, started in rows:
+                # Keep the selection key used by existing launcher profiles.
+                key = f"MuMu {index} · {name}"
+                self.choices[key] = (index, name)
+                if started is False:
+                    self.offline.add(key)
+                self.target_menu.add_radiobutton(
+                    label=f"{name}  ·  Instance {index}",
+                    value=key,
+                    variable=self.target,
+                    command=self.select_target,
+                )
             preferred = self.settings.get("target", HOST)
             self.target.set(preferred if preferred in self.choices else HOST)
-            if self.retry_button.winfo_manager():
-                self.message.set("Your verified pack is ready. Choose Retry installation in Setup.")
-            elif (
-                not (self.session.state / "server.sqlite3").is_file()
-                or not self.session.content.is_dir()
-            ):
-                self.message.set("Keep content-manifest.json beside its ZIP parts.")
-            elif preferred != HOST and preferred not in self.choices:
+            if preferred not in self.choices and self.profile_ready:
                 if self.cli.is_file():
                     self.show_issue(
                         SessionIssue(
@@ -695,14 +756,10 @@ class Launcher:
                     self.show_issue(
                         SessionIssue("The configured MuMu tool could not be found.", "Locate MuMu")
                     )
-            elif self.target.get() == HOST:
-                self.message.set("Server only uses separate preview ports.")
-            else:
-                self.message.set(
-                    "Leave the selected instance on its Android home screen, then choose Play."
-                )
 
-        self.task("Finding dedicated MuMu instances…", lambda: instances(self.cli), found)
+        self.task(
+            "Finding dedicated MuMu instances…", lambda: instances(self.cli), found, notice=notice
+        )
 
     def pick_cli(self):
         path = filedialog.askopenfilename(
@@ -733,7 +790,7 @@ class Launcher:
             self.task(
                 "Restoring MuMu…",
                 lambda: self.session.restore(self.cli, target),
-                lambda _: self.message.set("Instance restored."),
+                lambda _: self.feedback.set("Instance restored."),
             )
 
     def start(self):
@@ -751,17 +808,22 @@ class Launcher:
             if target
             else "Server ready. Open the web panel to explore the preview."
         )
+
+        def started(_):
+            self.offline.discard(self.target.get())
+            self.play_status.set(text)
+
         self.task(
             "Starting…",
             lambda: self.session.start(self.cli, target, self.report, launch_game=bool(target)),
-            lambda _: self.message.set(text),
+            started,
         )
 
     def retry_open_game(self):
         self.task(
             "Opening Guardian Tales…",
             self.session.open_game,
-            lambda _: self.message.set("Guardian Tales opened on the selected instance."),
+            lambda _: self.feedback.set("Guardian Tales opened on the selected instance."),
         )
 
     def open_panel(self):
@@ -775,9 +837,9 @@ class Launcher:
         def checked(release):
             current = updates.installed_build(self.package)
             if release is None:
-                self.message.set("No Windows launcher release has been published yet.")
+                self.feedback.set("No Windows launcher release has been published yet.")
             elif release.build <= current:
-                self.message.set(f"You're up to date (build {current}).")
+                self.feedback.set(f"You're up to date (build {current}).")
             elif messagebox.askyesno(
                 "Launcher update",
                 f"Download build {release.build} ({release.size / (1024 * 1024):.1f} MB) and restart? "
@@ -788,11 +850,17 @@ class Launcher:
                     "Downloading launcher update…",
                     lambda: updates.install(self.package, release, self.report),
                     self.restart_after_update,
+                    notice=self.update_status,
                 )
             else:
-                self.message.set(f"Build {release.build} is available.")
+                self.feedback.set(f"Build {release.build} is available.")
 
-        self.task("Checking GitHub for updates…", updates.latest_release, checked)
+        self.task(
+            "Checking GitHub for updates…",
+            updates.latest_release,
+            checked,
+            notice=self.update_status,
+        )
 
     def restart_after_update(self, _):
         self.restart = self.closing = True
@@ -801,12 +869,12 @@ class Launcher:
         self.task(
             "Stopping local services…",
             self.session.stop,
-            lambda _: self.message.set("Session stopped."),
+            lambda _: self.feedback.set("Session stopped."),
         )
 
     def close(self):
         if self.busy:
-            self.message.set("Please wait for the current operation to finish before closing.")
+            self.feedback.set("Please wait for the current operation to finish before closing.")
         elif self.session.workers:
             self.closing = True
             self.stop()
