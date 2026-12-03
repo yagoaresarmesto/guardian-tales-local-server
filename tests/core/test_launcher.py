@@ -128,10 +128,12 @@ class LauncherUpdateTests(unittest.TestCase):
         for name in ("server.sqlite3", "resource", "launcher.json"):
             (self.data / name).write_bytes(name.encode())
 
-    def package(self, build, extra=None):
+    def package(self, build, extra=None, *, version=None):
         content = io.BytesIO()
         with zipfile.ZipFile(content, "w") as archive:
             archive.writestr(updates.STAMP, str(build))
+            if version:
+                archive.writestr(updates.VERSION_STAMP, version)
             archive.writestr("Launcher.exe", "test executable")
             if extra:
                 archive.writestr(extra, "unexpected")
@@ -181,6 +183,17 @@ class LauncherUpdateTests(unittest.TestCase):
         self.assertEqual((store / "current").read_text(), "A")
         self.install(store / "A", release, blob)
         self.assertEqual((store / "current").read_text(), "B")
+
+    def test_build_10_upgrades_to_public_version_1_0(self):
+        (self.root / updates.STAMP).write_text("10")
+        self.assertEqual(updates.installed_label(self.root), "Build 10")
+        blob, release = self.package(11, version="1.0")
+        self.install(self.root, release, blob)
+        package = self.root / updates.STORE / "A"
+        self.assertEqual(updates.installed_build(package), 11)
+        self.assertEqual(updates.installed_label(package), "Version 1.0")
+        for path in self.data.iterdir():
+            self.assertEqual(path.read_bytes(), path.name.encode())
 
     def test_unexpected_package_paths_and_version_are_rejected(self):
         for path in (
@@ -232,6 +245,15 @@ class LauncherUpdateTests(unittest.TestCase):
                 updates.latest_release()
         with patch.object(updates, "urlopen", return_value=io.BytesIO(b"[]")):
             self.assertIsNone(updates.latest_release())
+        stable, preview = metadata(11), metadata(12)
+        stable["name"] = "Windows launcher 1.0"
+        preview["prerelease"] = True
+        with patch.object(
+            updates, "urlopen", return_value=io.BytesIO(json.dumps([preview, stable]).encode())
+        ):
+            release = updates.latest_release()
+        self.assertEqual(release.build, 11)
+        self.assertEqual(release.label, "Version 1.0")
 
 
 class LauncherImportTests(unittest.TestCase):

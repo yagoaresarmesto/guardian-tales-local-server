@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Install published Windows previews beside the active runtime and the player profile."""
+"""Install published Windows packages beside the active runtime and the player profile."""
 
 import hashlib
 import json
@@ -18,6 +18,7 @@ API = f"https://api.github.com/repos/{REPOSITORY}/releases"
 ASSET = "Guardian-Tales-Launcher-Windows-x64.zip"
 STORE = ".launcher-updates"
 STAMP = "Application/launcher-build.txt"
+VERSION_STAMP = "Application/launcher-version.txt"
 LIMIT = 512 * 1024 * 1024
 
 
@@ -27,6 +28,11 @@ class Release:
     url: str
     size: int
     sha256: str
+    version: str | None = None
+
+    @property
+    def label(self):
+        return f"Version {self.version}" if self.version else f"Build {self.build}"
 
 
 def latest_release():
@@ -42,24 +48,25 @@ def latest_release():
         for item in releases:
             tag = item["tag_name"]
             match = re.fullmatch(r"launcher-win-([1-9][0-9]*)", tag)
-            if not match or item["draft"]:
+            if not match or item["draft"] or item.get("prerelease"):
                 continue
             number = int(match[1])
             if newest is None or number > newest[0]:
-                newest = number, tag, item["assets"]
+                newest = number, tag, item
         if len(releases) < 100:
             break
         page += 1
     if newest is None:
         return None
-    number, tag, assets = newest
+    number, tag, item = newest
+    title = re.fullmatch(r"Windows launcher ([0-9]+\.[0-9]+(?:\.[0-9]+)?)", item.get("name") or "")
     url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{ASSET}"
-    for asset in assets:
+    for asset in item["assets"]:
         if asset["name"] != ASSET or asset["browser_download_url"] != url:
             continue
         digest = re.fullmatch(r"sha256:([a-f0-9]{64})", asset.get("digest") or "")
         if asset["state"] == "uploaded" and digest and 0 < asset["size"] <= LIMIT:
-            return Release(number, url, asset["size"], digest[1])
+            return Release(number, url, asset["size"], digest[1], title[1] if title else None)
     raise ValueError(f"GitHub has no verified Windows package for build {number}. Try again later.")
 
 
@@ -73,6 +80,13 @@ def installed_build(package):
     return int((package / STAMP).read_text(encoding="ascii").strip())
 
 
+def installed_label(package):
+    version = package / VERSION_STAMP
+    if version.is_file():
+        return f"Version {version.read_text(encoding='ascii').strip()}"
+    return f"Build {installed_build(package)}"
+
+
 def download(release, path, report):
     digest = hashlib.sha256()
     received = 0
@@ -83,7 +97,7 @@ def download(release, path, report):
                 raise ValueError("The download exceeds its published size.")
             digest.update(chunk)
             target.write(chunk)
-            report(f"Downloading build {release.build}… {100 * received // release.size}%")
+            report(f"Downloading {release.label.lower()}… {100 * received // release.size}%")
     if received != release.size or digest.hexdigest() != release.sha256:
         raise ValueError("The download failed its SHA-256 or size check. Please try again.")
 

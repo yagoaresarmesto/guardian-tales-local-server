@@ -159,9 +159,9 @@ class Launcher:
         version = "Development build"
         if packaged:
             try:
-                version = f"Build {updates.installed_build(self.package)}"
+                version = updates.installed_label(self.package)
             except (OSError, ValueError):
-                version = "Windows preview"
+                version = "Windows launcher"
         self.text(footer, version, 10, MUTED).pack(side="left")
         folder = self.button(
             footer, "Open data folder", lambda: os.startfile(profile), style="Link", icon="open"
@@ -848,10 +848,10 @@ class Launcher:
             if release is None:
                 self.feedback.set("No Windows launcher release has been published yet.")
             elif release.build <= current:
-                self.feedback.set(f"You're up to date (build {current}).")
+                self.feedback.set(f"You're up to date ({updates.installed_label(self.package)}).")
             elif messagebox.askyesno(
                 "Launcher update",
-                f"Download build {release.build} ({release.size / (1024 * 1024):.1f} MB) and restart? "
+                f"Download {release.label.lower()} ({release.size / (1024 * 1024):.1f} MB) and restart? "
                 "Your account, game files and emulator settings will be kept.",
                 parent=self.root,
             ):
@@ -862,7 +862,7 @@ class Launcher:
                     notice=self.update_status,
                 )
             else:
-                self.feedback.set(f"Build {release.build} is available.")
+                self.feedback.set(f"{release.label} is available.")
 
         self.task(
             "Checking GitHub for updates…",

@@ -38,7 +38,7 @@ def bundle_modules(target):
                 pending.append(req.name)
 
 
-def build(output, git_prefix, build_number=0):
+def build(output, git_prefix, build_number=0, release_version=None):
     if output.exists():
         raise ValueError(
             "Choose a new output directory; an existing preview may contain player data."
@@ -49,6 +49,8 @@ def build(output, git_prefix, build_number=0):
     rt = output / "Application"
     rt.mkdir()
     (rt / "launcher-build.txt").write_text(str(build_number), encoding="ascii")
+    if release_version:
+        (rt / "launcher-version.txt").write_text(release_version, encoding="ascii")
     base = Path(sys.base_prefix)
     for name in ("python.exe", "pythonw.exe", "LICENSE.txt"):
         shutil.copy2(base / name, rt / name)
@@ -129,9 +131,8 @@ def build(output, git_prefix, build_number=0):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument(
-        "--build-number", type=int, default=0, help="Windows preview release number"
-    )
+    parser.add_argument("--build-number", type=int, default=0, help="Internal update sequence")
+    parser.add_argument("--release-version", help="Public release version, for example 1.0")
     parser.add_argument(
         "--git-prefix", type=Path, help="Override the Git for Windows architecture prefix"
     )
@@ -140,4 +141,4 @@ if __name__ == "__main__":
         args.git_prefix
         or Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[1]
     )
-    print(build(args.output.resolve(), prefix, args.build_number))
+    print(build(args.output.resolve(), prefix, args.build_number, args.release_version))
