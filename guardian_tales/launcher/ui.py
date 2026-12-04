@@ -28,9 +28,9 @@ from guardian_tales.launcher.appearance import (
     Appearance,
 )
 from guardian_tales.launcher.session import (
-    DEFAULT_CLI,
     Session,
     SessionIssue,
+    find_mumu_cli,
     install_apks,
     instances,
 )
@@ -118,7 +118,7 @@ class Launcher:
         self.settings = (
             json.loads(self.settings_path.read_text()) if self.settings_path.exists() else {}
         )
-        self.cli = Path(self.settings.get("cli", DEFAULT_CLI))
+        self.cli = find_mumu_cli(self.settings.get("cli"))
         self.choices = {HOST: None}
         self.events = queue.Queue()
         self.busy = False
@@ -727,6 +727,7 @@ class Launcher:
         )
 
     def detect(self, notice=None):
+        self.cli = find_mumu_cli(self.settings.get("cli"))
         if notice is None:
             notice = (
                 self.mumu_status if self.tabs.select() == str(self.setup_page) else self.play_status
@@ -775,7 +776,6 @@ class Launcher:
             title="Locate MuMu's instance tool", filetypes=[("MuMu CLI", "mumu-cli.exe")]
         )
         if path:
-            self.cli = Path(path)
             self.settings["cli"] = path
             self.remember()
             self.detect()
