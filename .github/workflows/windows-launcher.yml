@@ -15,6 +15,10 @@ on:
         description: "Version to publish from main (e.g. 1.0 or 1.0.1)"
         required: true
         type: string
+      rebuild:
+        description: "Publish a new build of the same public version"
+        default: false
+        type: boolean
 
 concurrency:
   group: windows-launcher-${{ github.event_name == 'workflow_dispatch' && 'release' || github.run_id }}
@@ -45,6 +49,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          REBUILD: ${{ inputs.rebuild }}
         with:
           script: |
             const version = process.env.RELEASE_VERSION;
@@ -58,9 +63,11 @@ jobs:
               if (!tag) continue;
               build = Math.max(build, Number(tag[1]));
               const previous = (release.name || "").replace(/^Windows launcher /, "");
-              if (!release.draft && !release.prerelease && valid.test(previous) &&
-                  normalize(previous).localeCompare(normalize(version), "en", {numeric: true}) >= 0)
-                throw Error("Choose a newer version than " + previous);
+              if (release.draft || release.prerelease || !valid.test(previous)) continue;
+              const comparison = normalize(previous).localeCompare(normalize(version), "en", {numeric: true});
+              const rebuilding = process.env.REBUILD === "true" && previous === version;
+              if (comparison > 0 || (comparison === 0 && !rebuilding))
+                throw Error("Choose a newer version or enable a rebuild of " + previous);
             }
             core.setOutput("build", String(build + 1));
             core.setOutput("version", version);

@@ -116,6 +116,30 @@ class LauncherViewTests(unittest.TestCase):
                 root.after_cancel(event)
 
 
+class MuMuDiscoveryTests(unittest.TestCase):
+    def test_find_cli_across_installations_and_saved_paths(self):
+        with (
+            tempfile.TemporaryDirectory() as temp,
+            patch.dict(sessions.os.environ, {"ProgramFiles": temp}),
+        ):
+            vendor = Path(temp) / "Netease"
+            legacy = vendor / "MuMuPlayerGlobal-12.0/nx_main/mumu-cli.exe"
+            current = vendor / "MuMuPlayer/nx_main/mumu-cli.exe"
+            custom = Path(temp) / "custom/mumu-cli.exe"
+            self.assertFalse(sessions.find_mumu_cli().is_file())
+            current.parent.mkdir(parents=True)
+            current.touch()
+            self.assertEqual(sessions.find_mumu_cli(), current)
+            self.assertEqual(sessions.find_mumu_cli(str(custom)), current)
+            legacy.parent.mkdir(parents=True)
+            legacy.touch()
+            self.assertEqual(sessions.find_mumu_cli(), legacy)
+            self.assertEqual(sessions.find_mumu_cli(str(current)), current)
+            custom.parent.mkdir()
+            custom.touch()
+            self.assertEqual(sessions.find_mumu_cli(str(custom)), custom)
+
+
 class LauncherUpdateTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -19,11 +19,6 @@ from guardian_tales.runtime.android_bridge import PACKAGE, Device, preflight, se
 from guardian_tales.runtime.client_cert import generate
 from guardian_tales.runtime.service_control import active_services
 
-DEFAULT_CLI = (
-    Path(os.environ.get("ProgramFiles", "C:/Program Files"))
-    / "Netease/MuMuPlayerGlobal-12.0/nx_main/mumu-cli.exe"
-)
-
 
 class SessionIssue(RuntimeError):
     """A session failure with a recovery action the launcher can offer."""
@@ -50,6 +45,14 @@ def hidden_console():
     info = subprocess.STARTUPINFO()
     info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     return {"startupinfo": info, "creationflags": subprocess.CREATE_NEW_CONSOLE}
+
+
+def find_mumu_cli(preferred=None):
+    root = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Netease"
+    candidates = [Path(preferred)] if preferred else []
+    for folder in ("MuMuPlayerGlobal-12.0", "MuMuPlayer"):
+        candidates.append(root / folder / "nx_main" / "mumu-cli.exe")
+    return next((path for path in candidates if path.is_file()), candidates[0])
 
 
 def instances(cli):
