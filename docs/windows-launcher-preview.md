@@ -22,6 +22,8 @@ On startup and when you choose **Refresh MuMu**, the launcher looks for `nx_main
 
 **Update the portable launcher.** Stop your local session, choose **Check for updates** at the bottom of the window and confirm the download. The launcher checks the published size and SHA-256 from GitHub, tests the new runtime and restarts into it. Continue to open the original **Launcher.exe**. The account, resources, certificates and selected instance stay in the same **Player data** folder. An interrupted download can be retried from the same button.
 
+**If an older launcher reports `CERTIFICATE_VERIFY_FAILED` during an update.** Download the [latest Windows ZIP](https://github.com/yagoaresarmesto/guardian-tales-local-server/releases/latest/download/Guardian-Tales-Launcher-Windows-x64.zip) in your browser and extract it to a new folder. Stop the session and close the old launcher. Copy its **Player data** folder next to the new **Launcher.exe**, then open that executable. Copying just the profile keeps your progress and starts the freshly downloaded runtime. The updated launcher uses the system trust store plus the public certificate authorities bundled with certifi for GitHub release checks and downloads.
+
 **Launcher icon on older installations.** Checking for updates also updates the window icon. If the original **Launcher.exe** still shows the old icon in File Explorer, close the launcher and copy just **Launcher.exe** from the new ZIP over the original file.
 
 **Updating a preview.** Build 10 can install version 1.0 using **Check for updates**. Its confirmation shows the internal build number. After restarting, the footer shows the public version. For older previews that lack the button, close the launcher and copy **Launcher.exe** and **Application** from the new ZIP into the existing folder. Keep **Player data**.
@@ -36,7 +38,7 @@ The one-click launch was also checked in a running dedicated MuMu instance using
 
 ## Building and publishing
 
-Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), and the .NET Framework C# compiler. In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it.
+Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), and the .NET Framework C# compiler. In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging` and `certifi`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it.
 
 To publish a Windows update, open the [Windows launcher workflow](https://github.com/yagoaresarmesto/guardian-tales-local-server/actions/workflows/windows-launcher.yml), select **Run workflow**, choose **main** and enter a new version such as `1.1` or `1.0.1`. The workflow packages the launcher and backend at that commit, checks the Windows runtime and publishes the ZIP to [Releases](https://github.com/yagoaresarmesto/guardian-tales-local-server/releases). This also delivers changes confined to the backend or web panel. Ordinary pushes run the project tests. Pull requests affecting the launcher or its packaging also build a test ZIP.
 

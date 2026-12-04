@@ -6,12 +6,18 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from urllib.request import Request, urlopen
+
+try:
+    import certifi
+except ImportError:  # Source checkouts can run with only the standard library.
+    certifi = None
 
 REPOSITORY = "yagoaresarmesto/guardian-tales-local-server"
 API = f"https://api.github.com/repos/{REPOSITORY}/releases"
@@ -35,15 +41,24 @@ class Release:
         return f"Version {self.version}" if self.version else f"Build {self.build}"
 
 
+def update_tls_context():
+    context = ssl.create_default_context()
+    if certifi is not None:
+        context.load_verify_locations(cafile=certifi.where())
+    context.set_alpn_protocols(["http/1.1"])
+    return context
+
+
 def latest_release():
     page = 1
     newest = None
+    context = update_tls_context()
     while True:
         request = Request(
             f"{API}?per_page=100&page={page}",
             headers={"Accept": "application/vnd.github+json", "User-Agent": "GT-local-launcher"},
         )
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=20, context=context) as response:
             releases = json.load(response)
         for item in releases:
             tag = item["tag_name"]
@@ -90,7 +105,10 @@ def installed_label(package):
 def download(release, path, report):
     digest = hashlib.sha256()
     received = 0
-    with urlopen(release.url, timeout=30) as source, path.open("xb") as target:
+    with (
+        urlopen(release.url, timeout=30, context=update_tls_context()) as source,
+        path.open("xb") as target,
+    ):
         while chunk := source.read(1024 * 1024):
             received += len(chunk)
             if received > release.size:

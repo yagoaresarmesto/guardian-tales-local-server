@@ -13,7 +13,7 @@ from pathlib import Path
 from packaging.requirements import Requirement
 
 ROOT = Path(__file__).resolve().parents[1]
-EXTRAS = ("Pillow", "UnityPy", "xxhash", "lz4", "cryptography")
+EXTRAS = ("Pillow", "UnityPy", "xxhash", "lz4", "cryptography", "certifi")
 
 
 def bundle_modules(target):

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import sqlite3
+import ssl
 import sys
 import tempfile
 import unittest
@@ -173,6 +174,32 @@ class LauncherUpdateTests(unittest.TestCase):
             patch.object(updates, "check_runtime", side_effect=runtime_error),
         ):
             updates.install(source, release, lambda _: None)
+
+    def test_update_tls_adds_packaged_roots_to_the_default_context(self):
+        context = ssl.create_default_context()
+        with (
+            patch.object(updates.ssl, "create_default_context", return_value=context),
+            patch.object(updates, "certifi", Mock(where=Mock(return_value="roots.pem"))),
+            patch.object(context, "load_verify_locations") as load,
+        ):
+            self.assertIs(updates.update_tls_context(), context)
+        load.assert_called_once_with(cafile="roots.pem")
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+
+    def test_release_lookup_and_download_use_the_update_context(self):
+        blob, release = self.package(2)
+        with (
+            patch.object(updates, "update_tls_context") as tls,
+            patch.object(
+                updates, "urlopen", side_effect=[io.BytesIO(b"[]"), io.BytesIO(blob)]
+            ) as get,
+        ):
+            self.assertIsNone(updates.latest_release())
+            updates.download(release, self.root / "update.zip", lambda _: None)
+        self.assertEqual(
+            [call.kwargs["context"] for call in get.call_args_list], [tls.return_value] * 2
+        )
 
     def test_rotation_keeps_profile_and_original_while_updating_three_times(self):
         store = self.root / updates.STORE
