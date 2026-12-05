@@ -43,3 +43,15 @@ main Shop's category and sales-window fields. Village purchases use the same
 currency mapping to charge the displayed balance. Host checks covered the
 compressed main Shop response, a Battle Medal purchase, the Local Supply Pack,
 and all four village offers on a copy of the imported save.
+
+The EU 3.57.0 client reads each offer's `SortNum` and `PurchasableLimitCount`
+from a platform map. The local offers supply a nonnegative `Default` sort
+position and an unlimited purchase count of `-1`. The Local Supply Pack also
+supplies the two button coordinates required by the package parser. Purple
+Coin offers identify the world by its chapter code and charge its wallet
+asset. The seasonal tabs start at worlds 1, 12 and 19.
+
+An isolated check using the Android client's sort routine confirmed that the
+old scalar sort value hid an offer and the platform map passes that filter.
+Backend checks bought and retried all 36 offers in the 13 stocked categories
+on a funded copy of the test save. In-game rendering still needs a player check.

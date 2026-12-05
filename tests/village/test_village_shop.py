@@ -4,7 +4,6 @@
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
 
 from guardian_tales.accounts.snapshots import preserved_read, validate_snapshot
 from guardian_tales.lobby_ui import lobby_shop
@@ -82,22 +81,58 @@ class VillageShopTests(VillageFixture, unittest.TestCase):
                 self.call(body, BUY, seq)
         self.assertEqual(self.asset(self.store.account.profile(), 70012)["Amount"], 45)
 
-    def test_main_shop_packet_contains_native_enums_and_category_ids(self):
-        ids = (70001, 70004, 70005, 70009, 70032, 100040, 120004, 71001)
-        with patch.object(lobby_shop, "catalog", return_value={"items": dict.fromkeys(ids)}):
-            self.stock()
-            response = self.session.handle(request("/shop/get-sales-lobbyshop"))
+    def main_shop_rows(self):
+        goods = (70001, 70004, 70005, 70009, 70024, 70032, 71001, 71012, 71019)
+        items = [{"Id": ident, "Type": "goods"} for ident in goods]
+        items.extend({"Id": ident, "Type": "enhancehammer"} for ident in (100040, 100041))
+        items.append({"Id": 120004, "Type": "gachaitem"})
+        items = json.dumps(items)
+        source = f"items\n{items}\n1\n{digest(items.encode())}\n"
+        (self.references / "static_data_get.bin").write_bytes(compress(source.encode()))
+        response = self.session.handle(request("/shop/get-sales-lobbyshop"))
         self.assertEqual(response.body_type, 2)
-        rows = json.loads(decode(response.body))
+        return json.loads(decode(response.body))
+
+    def test_main_shop_offers_have_visible_sort_keys_and_unlimited_stock(self):
+        rows = self.main_shop_rows()
+        # A scalar or missing SortNum resolves to -1 and the Android Shop skips the offer.
+        self.assertEqual({row["Category"] for row in rows}, set(lobby_shop.GROUPS))
+        for row in rows:
+            with self.subTest(offer=row["Id"]):
+                self.assertGreaterEqual(row["SortNum"]["Default"], 0)
+                self.assertEqual(row["PurchasableLimitCount"]["Default"], -1)
         medal = next(row for row in rows if row["Category"] == "BattleMedal")
         self.assertEqual(
             (medal["Currency"], medal["GroupId"], medal["PurchasablePeriod"]), (11, 12, 0)
         )
-        purple = next(row for row in rows if row["Category"] == "PurpleCoin")
-        self.assertEqual((purple["Currency"], purple["PurpleCoinId"]), (4, 71001))
+        relic = next(row for row in rows if row["Category"] == "Relic")
+        self.assertEqual((relic["Currency"], relic["ItemId"], relic["Prices"]), (18, 70024, [10]))
+        purple = [row for row in rows if row["Category"] == "PurpleCoin"]
+        self.assertEqual(
+            [(row["SubCategory"], row["Currency"], row["PurpleCoinId"]) for row in purple],
+            [("PurpleCoinS1", 4, 10001), ("PurpleCoinS2", 4, 10012), ("PurpleCoinS3", 4, 10019)],
+        )
         bundle = next(row for row in rows if row["Category"] == "Package")
         self.assertEqual((bundle["Currency"], bundle["GroupId"], bundle["Prices"]), (1, 1, [300]))
+        self.assertEqual(bundle["Package"]["ButtonPosition"], [0.0, 0.0])
         self.assertTrue(all(row["SalesTimeTo"]["KakaoGlobal"] for row in rows))
+
+    def test_main_shop_uses_chapter_wallet_and_accepts_signed_spending_history(self):
+        rows = self.main_shop_rows()
+        world19 = next(row for row in rows if row.get("PurpleCoinId") == 10019)
+        profile = self.store.account.profile()
+        self.asset(profile, 71019)["Amount"] = 35
+        self.asset(profile, 70001).update(Amount=30_000, Spent=-50_000)
+        self.save_profile(profile)
+        order = {"ShopItemId": world19["Id"], "Amount": 2}
+        result = self.call(order, lobby_shop.BUY)
+        self.assertEqual(self.asset(result, 71019)["Amount"], 15)
+        self.assertEqual(result["AddedItems"], [{"Id": 0, "ItemId": 70032, "Amount": 60}])
+        self.assertEqual(self.call(order, lobby_shop.BUY), result)
+        equipment = next(row for row in rows if row["Category"] == "Equipment")
+        result = self.call({"ShopItemId": equipment["Id"], "Amount": 1}, lobby_shop.BUY, 52)
+        gold = self.asset(result, 70001)
+        self.assertEqual((gold["Amount"], gold["Spent"]), (0, -20_000))
 
     def test_daily_counter_rolls_over_and_gems_buy_a_stack(self):
         self.stock(currency="Gem", item=84001, expired=True)

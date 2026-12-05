@@ -14,6 +14,8 @@ from .shop_currency import wire_offer
 
 BUY = "/shop/buy-lobbyshop-item"
 FIRST_LOCAL_ID = 2_002_000_000
+STORY_CHAPTER_BASE = 10_000
+PURPLE_COIN_ASSET_BASE = 71_000
 CURRENCIES = {
     "Gold": 70001,
     "StarPiece": 70005,
@@ -72,15 +74,16 @@ def offers(references):
     stock.extend(
         (
             "PurpleCoin",
-            "PurpleCoinS1" if chapter < 12 else "PurpleCoinS2",
+            f"PurpleCoinS{season}",
             "PurpleCoin",
             10,
             70032,
             30,
-            71000 + chapter,
+            STORY_CHAPTER_BASE + chapter,
         )
-        for chapter in range(1, 23)
-        if 71000 + chapter in items
+        for season, chapters in enumerate((range(1, 12), range(12, 19), range(19, 23)), start=1)
+        for chapter in chapters
+        if PURPLE_COIN_ASSET_BASE + chapter in items
     )
     result = []
     for index, (category, subcategory, currency, price, item, amount, purple) in enumerate(stock):
@@ -117,19 +120,26 @@ def offers(references):
             "Prices": [300],
             "Amount": 1,
             "PackageId": bundle_id,
-            "Package": {"Id": bundle_id, "Items": rewards, "BannerItemsPreview": True},
+            "Package": {
+                "Id": bundle_id,
+                "Items": rewards,
+                "BannerItemsPreview": True,
+                "ButtonPosition": [0.0, 0.0],
+            },
         }
     )
     return result
 
 
 def client_offers(references):
-    # ShopItem.Parse reads Currency and PurchasablePeriod as integers. Dates use
-    # the standard per-service fields used by the native Shop offer parser.
+    # Android skips offers whose platform sort value resolves to -1. It also
+    # reads the purchase limit per platform, with -1 meaning unlimited.
     return [
         dict(
             wire_offer(offer),
             GroupId=GROUPS[offer["Category"]],
+            SortNum={"Default": offer["SortNum"]},
+            PurchasableLimitCount={"Default": -1},
             PurchasablePeriod=0,
             SalesTimeFrom={"KakaoGlobal": "2000-01-01T00:00:00+00:00"},
             SalesTimeTo={"KakaoGlobal": "2099-12-31T23:59:59+00:00"},
@@ -184,12 +194,14 @@ def handle(account, route, body, operation_id):
             spend_gems(user, cost)
         else:
             asset_id = (
-                purchase["PurpleCoinId"] if currency == "PurpleCoin" else CURRENCIES[currency]
+                PURPLE_COIN_ASSET_BASE + (purchase["PurpleCoinId"] - STORY_CHAPTER_BASE)
+                if currency == "PurpleCoin"
+                else CURRENCIES[currency]
             )
             asset = next((row for row in user["Assets"] if row["Id"] == asset_id), None)
             if not asset or not integer(asset.get("Amount"), minimum=cost):
                 raise ValueError("Insufficient shop currency")
-            if not integer(asset.get("Spent", 0), MAX_REVISION - cost):
+            if not integer(asset.get("Spent", 0), MAX_REVISION - cost, -MAX_REVISION - 1):
                 raise ValueError("Shop currency spending counter overflow")
             asset["Amount"] -= cost
             asset["Spent"] = asset.get("Spent", 0) + cost
