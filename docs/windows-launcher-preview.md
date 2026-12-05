@@ -38,7 +38,9 @@ The one-click launch was also checked in a running dedicated MuMu instance using
 
 ## Building and publishing
 
-Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), and the .NET Framework C# compiler. In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging` and `certifi`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it.
+Use Windows x64 CPython 3.11+ with Tcl/Tk, Git for Windows (OpenSSL 3), the .NET Framework C# compiler and the Visual Studio C++ x64 build tools. The packager locates Microsoft's x64 redistributable CRT with `vswhere`. For a custom build environment, pass its `x64/Microsoft.VC*.CRT` directory with `--vc-crt-dir`. The launcher includes the C++ DLLs used for web panel textures beside its Python executable.
+
+In the build environment install the project's `panel-art`, `static-data`, `lobby-notice` and `hero-trials` extras, plus `packaging` and `certifi`. Run `python scripts/build_windows_launcher.py <new-output-folder>`. The output is a portable directory and a ZIP beside it.
 
 To publish a Windows update, open the [Windows launcher workflow](https://github.com/yagoaresarmesto/guardian-tales-local-server/actions/workflows/windows-launcher.yml), select **Run workflow**, choose **main** and enter a new version such as `1.1` or `1.0.1`. The workflow packages the launcher and backend at that commit, checks the Windows runtime and publishes the ZIP to [Releases](https://github.com/yagoaresarmesto/guardian-tales-local-server/releases). This also delivers changes confined to the backend or web panel. Ordinary pushes run the project tests. Pull requests affecting the launcher or its packaging also build a test ZIP.
 
