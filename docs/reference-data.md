@@ -2428,8 +2428,11 @@ one claim each day using the installed reward pool. Weapon summons use owned
 equipment and the Equipment Book to distinguish genuinely new weapon designs.
 A repeated design in the same batch gets the New badge once.
 
-The Awakening Dungeon ad recharge restores one used ticket per UTC day
-without using a gem refill. Adventure Radar supports two daily activations
+With the offline Ad Pass, the Awakening Dungeon recharge restores one used
+ticket per tap, up to the normal ticket capacity. It costs no gems and can
+be used again whenever another ticket is spent. The account response clears
+the dungeon's previous daily watch count so existing saves can use the button.
+Adventure Radar supports two daily activations
 on eligible stages. The original Heavenhold and the village share three
 daily ad reductions for eligible building timers. Each reduction removes
 ten minutes, using the client table's configured duration. These operations

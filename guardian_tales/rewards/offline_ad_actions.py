@@ -14,11 +14,12 @@ from guardian_tales.settlement import legacy_heavenhold
 from guardian_tales.settlement.village import MAX_REVISION, MAX_TIME, current_village, integer
 
 GARAGE = "/ad/garage-refill-playcount"
+GARAGE_AD_COUNTER = 22
 RADAR = "/ad/enable-radar"
 LEGACY = "/ad/upgrade-accelerate-heavenhold"
 VILLAGE = "/ad/upgrade-accelerate-lobby-village"
 ACTIONS = {
-    GARAGE: (22, "AdGarageTicket"),
+    GARAGE: (GARAGE_AD_COUNTER, "AdGarageTicket"),
     LEGACY: (23, "AdBuildingUpgrade"),
     VILLAGE: (23, "AdBuildingUpgrade"),
     RADAR: (24, "AdEnableStageRadar"),
@@ -57,6 +58,10 @@ def counter(claimed, kind, now):
     ticket = counters.setdefault(str(kind), {})
     deadline = ticket.get("NextDailyReset")
     if deadline and datetime.fromisoformat(deadline) > now:
+        # The dungeon cards check this counter before sending a refill request.
+        # An imported or previously used offline pass can have today's watch recorded.
+        if kind == GARAGE_AD_COUNTER:
+            ticket["PlayCount"] = 0
         return ticket
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     ticket.update(
@@ -195,7 +200,8 @@ def handle(account, route, body, operation_id, now=None):
             ):
                 raise AdUnavailable("The daily allowance for this ad action has been used")
             if apply(account, profile, route, ident, now, constants, specs, result):
-                ticket["PlayCount"] += 1
+                if route != GARAGE:
+                    ticket["PlayCount"] += 1
                 if "Cas" in claimed:
                     claimed["Cas"] += 1
                 save_profile(account, profile)

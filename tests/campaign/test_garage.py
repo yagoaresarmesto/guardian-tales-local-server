@@ -81,24 +81,34 @@ class GarageTests(unittest.TestCase):
         packet["sequence_id"] = seq
         return json.loads(self.session.handle(packet).body)
 
-    def test_ad_refill_restores_one_ticket_once_without_spending_gems(self):
+    def test_offline_pass_refills_each_used_ticket_after_previous_daily_watch(self):
         profile = self.store.account.profile()
         ticket = profile["User"]["GarageTicket"]
         ticket.update(PlayCount=3, RefillCount=1, NextDailyReset="2099-12-31T00:00:00+00:00")
+        counters = profile["UserClaimedReward"]["Ad"]["Counters"]
+        counters["22"] = dict(ticket, Type=22, RefillCount=0, PlayCount=1)
         with self.db:
             self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
 
+        lobby = json.loads(self.session.handle(request("/auth/fetch-account")).body)
+        # A client with the old exhausted counter blocks the request at the button.
+        self.assertEqual(lobby["UserClaimedReward"]["Ad"]["Counters"]["22"]["PlayCount"], 0)
         result = self.call(ads.GARAGE, 200)
         self.assertEqual(result["User"]["GarageTicket"]["PlayCount"], 2)
         self.assertEqual(result["User"]["GarageTicket"]["RefillCount"], 1)
         self.assertEqual(result["User"]["Assets"], profile["User"]["Assets"])
-        self.assertEqual(result["UserClaimedReward"]["Ad"]["Counters"]["22"]["PlayCount"], 1)
+        self.assertEqual(result["UserClaimedReward"]["Ad"]["Counters"]["22"]["PlayCount"], 0)
         self.assertEqual(self.call(ads.GARAGE, 200), result)
+        for seq, used in ((201, 1), (202, 0)):
+            result = self.call(ads.GARAGE, seq)
+            self.assertEqual(result["User"]["GarageTicket"]["PlayCount"], used)
+            self.assertEqual(result["User"]["GarageTicket"]["RefillCount"], 1)
+            self.assertEqual(result["User"]["Assets"], profile["User"]["Assets"])
         packet = request(ads.GARAGE)
-        packet["sequence_id"] = 201
+        packet["sequence_id"] = 203
         self.assertEqual(self.session.handle(packet).result_type, 1)
-        self.assertEqual(self.store.account.profile()["User"]["GarageTicket"]["PlayCount"], 2)
-        self.assertIn("NormalRewardItems", self.call(garage.OPEN, 202))
+        self.assertEqual(self.store.account.profile()["User"]["GarageTicket"]["PlayCount"], 0)
+        self.assertIn("NormalRewardItems", self.call(garage.OPEN, 204))
 
     def test_failed_requests_resume_and_gold_clear_then_sweep_with_gem_refill(self):
         with self.assertRaises(PacketError):
