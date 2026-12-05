@@ -159,9 +159,17 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
         self.assertEqual(saved["Cas"], self.initial_group["Cas"] + 3)
         self.assertEqual(self.store.account.profile(), expected)
 
+        for ident, mode in ((800, "SingleRaid"), (1300, "GuildPunchKing")):
+            with self.subTest(preset_id=ident):
+                result = self.call(self.new_body(ident), sequence=ident)
+                selected = result["User"]["SelectedPresetId"]
+                self.assertEqual(selected[mode], ident)
+                self.assertEqual(selected["GuildRaidAndConquest"], 729)
+
     def test_new_raid_preset_enforces_slot_order_and_ownership(self):
-        for ident in (699, 730, 799, 800, 1300):
-            self.reject_without_writes(self.new_body(ident))
+        for ident in (699, 730, 799, 810, 1307):
+            with self.subTest(preset_id=ident):
+                self.reject_without_writes(self.new_body(ident))
         body = self.new_body(705, selected=False)
         body["PartyPreset"]["Order"] = 0
         self.reject_without_writes(body)
