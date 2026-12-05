@@ -32,6 +32,27 @@ The original import and the checked databases contained purchase counters and of
 
 The purchase handler accepts documented, unconditional, unlimited direct item sales with a single price in a supported game currency. The catalog can display additional offers with their original terms. Timed, gated, limited, package, subscription and billing purchases require further settlement support. The other shop routes below use separate stock.
 
+### Record the original Shop response
+
+`shop-capture` reads a Guardian Tales 3.57.0 connection using TShark. It matches the outgoing `/shop/get-sales-lobbyshop` request to the incoming reply by sequence number and saves the decoded offer array. The live recorder writes only the catalog. Keep any TLS key log and original capture private.
+
+**Prerequisite.** The client or server must already support exporting TLS session keys for the connection being recorded. A saved pcapng can instead contain those keys. The stock EU MuMu build has no confirmed key export. Opening the Shop on that build alone cannot supply this prerequisite.
+
+**From an existing capture**, run this command from the project directory with a capture that starts before the game connects. Substitute your own files. Omit `--key-log` if the pcapng contains the corresponding TLS keys.
+
+```powershell
+.\.venv\Scripts\python.exe -m guardian_tales shop-capture --pcap ".\local\shop-session.pcapng" --key-log ".\local\shop-session.keys"
+```
+
+**For a live session with a key-exporting client or server**, close the game. List the capture interfaces, then start the recorder on the interface carrying that instance’s game traffic. Replace `4` with that interface’s number and use the key-log path configured on the cooperating endpoint.
+
+```powershell
+& "$env:ProgramFiles\Wireshark\dumpcap.exe" -D
+.\.venv\Scripts\python.exe -m guardian_tales shop-capture --interface 4 --key-log ".\local\shop-session.keys" --seconds 180
+```
+
+Launch the game and open **Shop** before the timer expires. The recorder exits after the first valid catalog. Its default output is `local/client-data/reference/lobby_shop_sales.json`. To keep a second capture, specify a different file with `--output`. The command preserves any existing destination. Once the catalog is in the reference directory, reopen the offline game.
+
 | Shop | Stock source |
 |---|---|
 | Modern Heavenhold village Secret Shop | The original `LobbyVillageShopItems` from `/lobby-village/enter-shop` or the imported village entry provide the sale definitions. The village's `SaleProductIds` select its slots. Saves with the retired four-slot rotation use the original imported slots again. [Village shop reference](reference-data.md#external-bootstrap-directory) |

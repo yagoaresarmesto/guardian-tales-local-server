@@ -52,6 +52,7 @@ COMMANDS = {
     "demo": ("runtime.demo", "Run a temporary synthetic loopback demonstration"),
     "validate": ("runtime.validation", "Run the repository regression suite"),
     "read-packet": ("runtime.packet_reader", "Decode a local packet file"),
+    "shop-capture": ("runtime.shop_capture", "Record the original Shop catalog from a TLS trace"),
     "campaign": (
         "campaigns.campaign_cli",
         "Prepare or preview a fully completed local story test save",

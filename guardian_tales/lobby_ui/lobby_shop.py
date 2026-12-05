@@ -33,7 +33,10 @@ CURRENCIES = {
 def client_offers(references):
     if references is None or not (references.directory / SALES_FILE).is_file():
         return []
-    rows = references.json(SALES_FILE)
+    return validate_offers(references.json(SALES_FILE))
+
+
+def validate_offers(rows):
     if not isinstance(rows, list):
         raise ValueError(f"{SALES_FILE} must contain the decoded Shop offer array")
     ids = set()
