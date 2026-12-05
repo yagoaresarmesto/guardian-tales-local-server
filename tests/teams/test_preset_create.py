@@ -160,14 +160,24 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
         self.assertEqual(self.store.account.profile(), expected)
 
     def test_new_raid_preset_enforces_slot_order_and_ownership(self):
-        for ident in (699, 730, 799, 800, 1300):
-            self.reject_without_writes(self.new_body(ident))
+        for ident in (699, 730, 799, 810, 1307):
+            with self.subTest(preset_id=ident):
+                self.reject_without_writes(self.new_body(ident))
         body = self.new_body(705, selected=False)
         body["PartyPreset"]["Order"] = 0
         self.reject_without_writes(body)
         body["PartyPreset"]["Order"] = 999
         body["PartyPreset"]["Characters"][0]["Relic"] = 999
         self.reject_without_writes(body)
+
+    def test_first_single_raid_and_dka_slots_select_their_own_modes(self):
+        selected = self.store.account.profile()["User"]["SelectedPresetId"].copy()
+        for ident, mode in ((800, "SingleRaid"), (1300, "GuildPunchKing")):
+            with self.subTest(preset_id=ident):
+                response = self.call(self.new_body(ident), sequence=ident)
+                selected[mode] = ident
+                self.assertEqual(response["User"]["SelectedPresetId"], selected)
+                self.assertEqual(response["UserPartyPreset2"]["Presets"][-1]["Id"], ident)
 
     def test_catalog_is_needed_only_for_new_slots_and_not_receipt_replays(self):
         body = self.new_body()
