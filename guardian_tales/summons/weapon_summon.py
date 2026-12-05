@@ -8,6 +8,7 @@ from functools import lru_cache
 
 from guardian_tales.inventory.items import inventory_item
 from guardian_tales.modes.guild.raid_static import decode, records
+from guardian_tales.rewards.equipment_book import initial as initial_equipment_book
 from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, integer
 
 from . import summon_festival
@@ -174,6 +175,11 @@ def draw(account, body, operation_id, regular=False):
     if not regular:
         pools["Unique"] = selected
     weights = policy["category_weights"]
+    stored_book = account.db.execute("SELECT value FROM equipment_book WHERE id=1").fetchone()
+    book = json.loads(stored_book[0]) if stored_book else initial_equipment_book(account.db)
+    discovered = {int(spec) for spec, level in book["ItemCollections"].items() if level >= 0} | {
+        item["ItemId"] for item in user["ItemWeapons"] if item["Amount"] > 0
+    }
     results = []
     for _ in range(count):
         roll = secrets.randbelow(sum(weights.values()))
@@ -192,12 +198,13 @@ def draw(account, body, operation_id, regular=False):
                 "Type": 0,
                 "ItemId": item["Id"],
                 "SpecId": spec,
-                "State": 1,
+                "State": int(spec not in discovered),
                 "StateValue": 0,
                 "Level": level,
                 "Rank": weapons[spec],
             }
         )
+        discovered.add(spec)
     assets[MAGIC_METAL]["Amount"] += metal * count
     assets[mileage]["Amount"] += count
     user["Cas"] += 1

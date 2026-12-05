@@ -224,7 +224,7 @@ class WeaponSummonTests(unittest.TestCase):
                         "Type": 0,
                         "ItemId": i,
                         "SpecId": 101,
-                        "State": 1,
+                        "State": 0,
                         "StateValue": 0,
                         "Level": 19,
                         "Rank": 0,
@@ -255,6 +255,7 @@ class WeaponSummonTests(unittest.TestCase):
         self.assertEqual({r["SpecId"] for r in results}, {505})
         self.assertEqual(len({r["ItemId"] for r in results}), 11)
         self.assertTrue(all(r["Type"] == 0 and r["StateValue"] == 0 for r in results))
+        self.assertEqual([r["State"] for r in results], [1] + [0] * 10)
         user = self.store.account.profile()["User"]
         self.assertEqual(next(i for i in user["ItemStackables"] if i["Id"] == 12)["Amount"], 9)
         self.assertEqual(next(a for a in user["Assets"] if a["Id"] == 70009)["Amount"], 0)
@@ -263,9 +264,27 @@ class WeaponSummonTests(unittest.TestCase):
         with patch(RANDOM, side_effect=[75, 0]):
             response = self.call({"Count": 1, "SummonCostType": 0})
         self.assertEqual(response["Summons"][0]["SpecId"], 201)
+        self.assertEqual(response["Summons"][0]["State"], 1)
         self.assertEqual(
             next(a for a in response["User"]["Assets"] if a["Id"] == 70003)["Amount"], 9700
         )
+
+    def test_registered_weapon_without_inventory_copy_is_already_known(self):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO equipment_book VALUES(1,?)",
+                (json.dumps({"ItemCollections": {"201": 0}}),),
+            )
+        self.assertFalse(
+            any(
+                item["ItemId"] == 201
+                for item in self.store.account.profile()["User"]["ItemWeapons"]
+            )
+        )
+        with patch(RANDOM, side_effect=[75, 0]):
+            response = self.call({"Count": 1, "SummonCostType": 0})
+        self.assertEqual(response["Summons"][0]["SpecId"], 201)
+        self.assertEqual(response["Summons"][0]["State"], 0)
 
     def test_saved_results_survive_reopening_without_payment_reroll_or_stale_profile_restore(self):
         with patch(RANDOM, return_value=0):
