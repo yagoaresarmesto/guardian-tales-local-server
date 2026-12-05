@@ -121,6 +121,54 @@ class PresetCreateTests(PresetFixture, unittest.TestCase):
         self.assertEqual(current_group(self.db)["Presets"][-1]["Characters"], [])
         self.reject_without_writes({"PresetId": 403}, "/preset/set-selected-preset")
 
+    def test_raid_create_edit_apply_and_replay_preserve_other_teams(self):
+        self.catalog.unlink()
+        profile = self.store.account.profile()
+        profile["User"]["SelectedPresetId"]["GuildRaidAndConquest"] = 0
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=? WHERE id=1", (json.dumps(profile),))
+
+        first = self.new_body(700, selected=False)
+        self.call(first)
+        self.assertEqual(self.store.account.profile(), profile)
+        last = self.new_body(729, selected=True)
+        response = self.call(last, sequence=32)
+        expected = copy.deepcopy(profile)
+        expected["User"]["SelectedPresetId"]["GuildRaidAndConquest"] = 729
+        expected["User"]["Cas"] += 1
+        self.assertEqual(self.store.account.profile(), expected)
+        self.assertEqual(response["User"]["SelectedPresetId"], expected["User"]["SelectedPresetId"])
+        group = response["UserPartyPreset2"]
+        self.assertEqual(group["Presets"][:-2], self.initial_group["Presets"])
+        self.assertEqual(
+            [(r["Id"], r["Order"]) for r in group["Presets"][-2:]], [(700, 0), (729, 1)]
+        )
+
+        edited = self.body(729)
+        edited["PartyPreset"]["Name"] = "Updated raid team"
+        self.call(edited, sequence=33)
+        self.db.close()
+        self.db = sqlite3.connect(self.state / "server.sqlite3")
+        self.open_session(True)
+        before_retry = list(self.db.iterdump())
+        replay = self.call(last, sequence=32)
+        self.assertEqual(list(self.db.iterdump()), before_retry)
+        saved = self.call(None, "/preset/get-presets")["UserPartyPreset2"]
+        self.assertEqual(replay["UserPartyPreset2"], saved)
+        self.assertEqual(saved["Presets"][-1]["Name"], "Updated raid team")
+        self.assertEqual(saved["Cas"], self.initial_group["Cas"] + 3)
+        self.assertEqual(self.store.account.profile(), expected)
+
+    def test_new_raid_preset_enforces_slot_order_and_ownership(self):
+        for ident in (699, 730, 799, 800, 1300):
+            self.reject_without_writes(self.new_body(ident))
+        body = self.new_body(705, selected=False)
+        body["PartyPreset"]["Order"] = 0
+        self.reject_without_writes(body)
+        body["PartyPreset"]["Order"] = 999
+        body["PartyPreset"]["Characters"][0]["Relic"] = 999
+        self.reject_without_writes(body)
+
     def test_catalog_is_needed_only_for_new_slots_and_not_receipt_replays(self):
         body = self.new_body()
         self.catalog.unlink()
