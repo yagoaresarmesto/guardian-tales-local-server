@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from guardian_tales.lobby_ui import lobby_notice
+from guardian_tales.lobby_ui import clash_fonts, lobby_notice, missing_media
 from guardian_tales.lobby_ui.recommended_art import missing_recommended
 from guardian_tales.modes.tetis.tetis_art import missing_tetis_media
 from guardian_tales.runtime.service_control import register, restart_worker
@@ -51,6 +51,12 @@ class ResourceLibrary:
                 path = (root / relative).resolve()
                 if path.is_relative_to(root) and path.is_file():
                     self.files[relative] = (path, row["sha256"])
+        if roots and clash_fonts.INDEX in self.files:
+            overlay = roots[0].parents[1] / clash_fonts.OVERLAY
+            try:
+                self.files.update(clash_fonts.installed(overlay, self.files[clash_fonts.INDEX][1]))
+            except (KeyError, OSError, ValueError):
+                pass
 
     def lookup(self, url):
         return self.files.get(resource_path(url))
@@ -105,6 +111,8 @@ def handler_for(library, journal=None, reference_dir=None):
                 entry, override = missing_recommended(library, relative)
             if entry is None and override is None:
                 override = missing_tetis_media(library, relative)
+            if entry is None and override is None:
+                entry, override = missing_media.find(library, relative)
             if entry is None and override is None and banner_reference is not None:
                 try:
                     override = lobby_notice.image(banner_reference, relative)

@@ -693,3 +693,14 @@ restart or change to the saved Guild War activation is required for this handler
 
 Two additional atomic-file regressions cover transient Windows sharing locks,
 bounded retries, preserved old output and immediate propagation of access denial.
+
+## Clash information text
+
+The Fortress Info and Reward Information popups contain the English strings
+and reference a separate Korean font bundle for their labels. Their numeric
+reward rows already use a shared font bundle. The local patch binds the text
+labels to a font in that shared bundle. The CDN only loads a prepared
+`clash-fonts` patch when its source index matches the one being served. The
+rebuilt asset index, standalone UI bundle and on-demand ZIP are loaded together.
+The host verified both patched prefabs and their index hashes. The in-game
+render still needs a check after the client reloads the assets.
