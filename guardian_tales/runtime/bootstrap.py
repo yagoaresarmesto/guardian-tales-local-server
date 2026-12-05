@@ -151,6 +151,7 @@ from guardian_tales.modes.tetis import tetis, tetis_map_trial, tetis_presets
 from guardian_tales.rewards import (
     achievement_claims,
     achievements,
+    attendance,
     coffee_grinders,
     daily_compass,
     daily_progress,
@@ -595,8 +596,10 @@ class BootstrapSession:
         response = self._handle(request)
         if data:
             payload = json.loads(response.body)
-            # Guild attendance advertises a verified check-in in its event mission response.
-            check_in = route == "/guild/claim-guild-daily-attendance" and "UserMission" in payload
+            check_in = route == attendance.GUILD_ROUTE and (
+                attendance.guild_attended_today(payload.get("GuildMember"))
+                or "UserMission" in payload
+            )
             payload["UserMission"] = daily_progress.read(
                 self.store.account, attendance=check_in, data=data
             )
@@ -1314,16 +1317,17 @@ class BootstrapSession:
                     )
                 except ValueError as exc:
                     raise PacketError(str(exc)) from exc
-            if route == "/user/claim-daily-attendance":
+            if route in (attendance.ROUTE, attendance.GUILD_ROUTE):
                 try:
                     epoch = self.request_epoch or self.store.request_epoch(True)
                     operation_id = epoch + ":" + str(request["sequence_id"])
-                    return json_response(
-                        request,
-                        self.store.account.claim_attendance(
-                            request=body, operation_id=operation_id
-                        ),
+                    account = self.store.account
+                    result = (
+                        account.claim_guild_attendance(body, operation_id)
+                        if route == attendance.GUILD_ROUTE
+                        else account.claim_attendance(request=body, operation_id=operation_id)
                     )
+                    return json_response(request, result)
                 except ValueError as exc:
                     raise PacketError(str(exc)) from exc
             if route in story_world_pass.ROUTES:

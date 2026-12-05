@@ -9,7 +9,6 @@ Campaign battle results and most reward-changing operations remain unimplemented
 
 import hashlib
 import json
-from datetime import datetime, timezone
 
 from guardian_tales.campaigns import story_interactions, story_loot, story_rewards, story_world_pass
 from guardian_tales.campaigns.campaign import (
@@ -155,9 +154,7 @@ from guardian_tales.modes.guild.punchking import create_tables as create_punchki
 from guardian_tales.modes.guild.scarecrow import create_tables as create_scarecrow_tables
 from guardian_tales.modes.orbital.orbital import create_tables as create_orbital_tables
 from guardian_tales.modes.tetis import tetis_presets
-from guardian_tales.rewards import equipment_book, festival_missions
-from guardian_tales.rewards.attendance import claim as claim_imported_attendance
-from guardian_tales.rewards.attendance import create_tables as create_attendance_tables
+from guardian_tales.rewards import attendance, equipment_book, festival_missions
 from guardian_tales.rewards.beginner import claim_beginner
 from guardian_tales.rewards.challenges import claim_challenges
 from guardian_tales.rewards.challenges import create_tables as create_challenge_tables
@@ -266,6 +263,7 @@ ACCOUNT_ROUTES = (
     hero_myth.ROUTE,
     "/guild/list-item-request",
     *GUILD_MENU_ROUTES,
+    attendance.GUILD_ROUTE,
     METEOR_ENTRY,
     GUILD_WAR_ENTRY,
     GUILD_WAR_ABANDON,
@@ -425,7 +423,7 @@ class AccountStore:
         create_basecamp_tables(db)
         create_mastery_tables(db)
         create_mastery_reset_tables(db)
-        create_attendance_tables(db)
+        attendance.create_tables(db)
         create_village_gift_tables(db)
         create_village_obstacle_tables(db)
         create_weapon_enhance_tables(db)
@@ -618,59 +616,14 @@ class AccountStore:
         return profile
 
     def claim_attendance(self, now=None, request=None, operation_id=None):
-        """Claim fresh-account assets or explicitly mock the imported account's day."""
-        if request not in (None, {}):
-            raise ValueError("Daily attendance accepts no parameters")
-        if is_imported(self.db):
-            return claim_imported_attendance(self, request, operation_id, now)
-        now = now or datetime.now(timezone.utc)
-        if now.tzinfo is None:
-            raise ValueError("Attendance clock must have a timezone")
-        now = now.astimezone(timezone.utc)
-        day = now.date().isoformat()
-        if self.db.execute("SELECT 1 FROM attendance_claims WHERE day=?", (day,)).fetchone():
-            return {"User": self.profile()["User"], "UserRecord": self.profile()["UserRecord"]}
-        profile = self.profile()
-        user = profile["User"]
-        previous = user["MonthlyLoginCount"]
-        catalog = self.references.json("attendance_catalog.json")
-        group = (
-            (previous // 100 if previous >= 100 else catalog["origin_group"])
-            if previous
-            else catalog["active_group"]
-        )
-        ordinal = previous % 100 + 1
-        if ordinal > 28:
-            group = catalog["active_group"]
-            ordinal = 1
-        row = next((r for r in catalog["groups"][str(group)] if r["Day"] == ordinal), None)
-        if not row:
-            raise ValueError("Attendance reward is not in the preserved catalog")
-        assets = {a["Id"]: a for a in user["Assets"]}
-        if any(r["ItemId"] not in assets for r in row["Rewards"]):
-            raise ValueError("Attendance inventory/random-item rewards are not implemented yet")
-        # Validate the entire reward before mutating or recording the claim.
-        for reward in row["Rewards"]:
-            amount = reward["Amount"]
-            if type(amount) is not int or not 0 < amount <= 0x7FFFFFFF:
-                raise ValueError("Invalid catalog reward")
-            if assets[reward["ItemId"]]["Amount"] + amount > 0x7FFFFFFF:
-                raise ValueError("Asset balance overflow")
-        for reward in row["Rewards"]:
-            assets[reward["ItemId"]]["Amount"] += reward["Amount"]
-        user["MonthlyLoginCount"] = group * 100 + ordinal
-        user["LastAttendanceDate"] = now.isoformat(timespec="microseconds")
-        user["Cas"] += 1
-        profile["UserRecord"]["LoginDayCount"] += 1
-        with self.db:
-            self.db.execute(
-                "INSERT INTO attendance_claims VALUES(?,?)", (day, user["MonthlyLoginCount"])
-            )
-            self.db.execute(
-                "UPDATE local_account SET profile=? WHERE id=1",
-                (json.dumps(profile, separators=(",", ":")),),
-            )
-        return {"User": user, "UserRecord": profile["UserRecord"]}
+        return attendance.claim_daily(self, request, operation_id, now)
+
+    def claim_guild_attendance(self, request, operation_id):
+        result = attendance.claim_guild(self, request, operation_id)
+        # A retry can recover a mission update that failed after the claim committed.
+        if "GuildMember" not in result or attendance.guild_attended_today(result["GuildMember"]):
+            result.update(guild_meteor.attendance(self))
+        return result
 
     def start_stage(self, request):
         """Enter a configured story stage, retaining the original first-phase fallback."""
@@ -1451,10 +1404,7 @@ class AccountStore:
         if route == "/guild-raid2/enter":
             return enter_guild_raid(self, request)
         if route in GUILD_MENU_ROUTES:
-            result = read_guild_menu(self, route, request)
-            if route == "/guild/claim-guild-daily-attendance":
-                result.update(guild_meteor.attendance(self))
-            return result
+            return read_guild_menu(self, route, request)
         if route == "/user/get-user-profile-card":
             return read_profile_card(self, request)
         if route == PROFILE_BADGE_ROUTE:
@@ -1466,7 +1416,8 @@ class AccountStore:
         if route == WEAPON_SELECTION_ROUTE:
             return select_summon_weapons(self, request)
         if route == "/auth/fetch-account":
-            return enroll_attendance(self, self.profile())
+            profile = enroll_attendance(self, self.profile())
+            return attendance.calendar_profile(self, profile)
         if route == "/mission/get-user-mission":
             return {"UserMission": self.profile()["UserMission"]}
         if route == "/guardian-pass/enter":

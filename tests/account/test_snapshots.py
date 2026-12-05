@@ -111,6 +111,7 @@ class SnapshotTests(unittest.TestCase):
                 "/colosseum/set-defense-party-preset",
                 "/festival-pass/claim-missions",
                 "/festival-pass/redeem-point-rewards",
+                "/guild/claim-guild-daily-attendance",
                 "/item/apply-options",
                 "/item/apply-relic-options",
                 "/item/attach-jewel",

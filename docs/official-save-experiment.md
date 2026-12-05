@@ -1394,6 +1394,10 @@ captured seed hashes were unchanged, and SQLite quick-check returned ok.
 
 ## Explicit daily attendance mock
 
+The matching static table now enables real daily rewards. This section records
+the earlier mock and the behavior of imported installations using its fallback.
+[Daily Login and Guild Attendance](reference-data.md#daily-login-and-guild-attendance)
+
 The imported account's `/user/claim-daily-attendance` request was rejected by its
 mutation guard. Its next catalog reward was an inventory material, beyond the
 existing fresh-account asset-only delivery. The owner explicitly selected a
@@ -2787,6 +2791,10 @@ families, current snapshot calendar findings and practical next steps, including
 the extra web dependency of Yutnori. Game content and account data remain private.
 
 ## Empty guild attendance reward mock
+
+The matching static table now enables real guild rewards and saved check-ins.
+This section records the earlier mock.
+[Daily Login and Guild Attendance](reference-data.md#daily-login-and-guild-attendance)
 
 The next unsupported and pending request was
 `/guild/claim-guild-daily-attendance`. The user explicitly requested an empty

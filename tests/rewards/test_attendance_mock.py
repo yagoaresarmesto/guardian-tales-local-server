@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""A skipped daily reward changes attendance state once without touching inventory."""
+"""Attendance claims, including the legacy mock and native reward calendars."""
 
 import copy
 import json
@@ -8,13 +8,128 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.snapshots import CLIENT
-from guardian_tales.rewards.attendance import ROUTE
+from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards.attendance import GUILD_ROUTE, ROUTE
 from guardian_tales.runtime.bootstrap import BootstrapSession
 from guardian_tales.settlement.village import INT_MAX, MAX_REVISION, current_village
 from tests.village.test_village_harvest import NOW, VillageFixture
 
 DAY = 86400
 TODAY = datetime.fromtimestamp(NOW, timezone.utc)
+
+
+class AttendanceRewardTests(VillageFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        tables = {
+            "attendance": {
+                kind: [
+                    {
+                        "GroupId": group,
+                        "Day": day,
+                        "Rewards": [{"ItemId": last_item if day == length else 70001, "Amount": 2}],
+                    }
+                    for day in range(1, length + 1)
+                ]
+                for kind, group, length, last_item in (
+                    ("Monthly", 3, 28, 60001),
+                    ("Guild", 2, 7, 270002),
+                )
+            },
+            "items": [
+                {"Id": 70001, "Type": "goods"},
+                {"Id": 60001, "Type": "material"},
+                {"Id": 270002, "Type": "merchenhance"},
+            ],
+        }
+        records = []
+        for name, table in tables.items():
+            data = json.dumps(table)
+            records.extend((name, data, "1", digest(data.encode())))
+        (self.references / "static_data_get.bin").write_bytes(
+            compress(("\n".join(records) + "\n").encode())
+        )
+        (self.references / "attendance_mock_catalog.json").write_text("unused legacy catalog")
+        previous = (TODAY - timedelta(days=1)).isoformat()
+        profile = self.store.account.profile()
+        profile["User"].update(MonthlyLoginCount=327, LastAttendanceDate=previous)
+        profile["GuildMember"] = {
+            "GuildId": 7,
+            "UserId": profile["User"]["Id"],
+            "AttendanceCount": 206,
+            "LastAttendanceAt": previous,
+            "Cas": 3,
+        }
+        self.save_profile(profile)
+
+    def test_native_rewards_cycle_and_claims_stay_independent(self):
+        old = self.store.account.profile()
+        monthly = self.call(route=ROUTE, sequence=12)
+        guild = self.call(route=GUILD_ROUTE, sequence=13)
+        self.assertEqual(monthly["User"]["MonthlyLoginCount"], 328)
+        self.assertEqual(
+            monthly["UserRecord"]["LoginDayCount"], old["UserRecord"]["LoginDayCount"] + 1
+        )
+        self.assertEqual(guild["GuildMember"]["AttendanceCount"], 200)
+        saved = self.store.account.profile()
+        self.assertEqual(saved["GuildMember"]["AttendanceCount"], 207)
+        for response, item_id in ((monthly, 60001), (guild, 270002)):
+            (reward,) = response["AddedItems"]
+            self.assertEqual((reward["ItemId"], reward["Amount"]), (item_id, 2))
+            self.assertIn(reward["Id"], {row["Id"] for row in saved["User"]["ItemStackables"]})
+        fetched = self.call(route="/auth/fetch-account", sequence=15, now=NOW + DAY)
+        self.assertEqual(fetched["User"]["MonthlyLoginCount"], 300)
+        member = self.call(route="/guild/get-my-guild", sequence=16)["GuildMember"]
+        self.assertEqual(member["AttendanceCount"], 200)
+        self.assertEqual(member["LastAttendanceAt"], guild["GuildMember"]["LastAttendanceAt"])
+        self.assertEqual(self.store.account.profile(), saved)
+        for route, seq, first in ((ROUTE, 12, monthly), (GUILD_ROUTE, 13, guild)):
+            self.assertEqual(
+                self.call(route=route, sequence=seq)["AddedItems"], first["AddedItems"]
+            )
+            self.assertEqual(self.call(route=route, sequence=seq + 10)["AddedItems"], [])
+        self.assertEqual(self.store.account.profile(), saved)
+
+        self.db.close()
+        self.db = sqlite3.connect(self.state / "server.sqlite3")
+        self.open_session(True)
+        for route, seq in ((ROUTE, 12), (GUILD_ROUTE, 13)):
+            self.assertEqual(self.call(route=route, sequence=seq, now=NOW + DAY)["AddedItems"], [])
+        self.assertEqual(self.store.account.profile(), saved)
+        monthly = self.call(route=ROUTE, sequence=30, now=NOW + DAY)
+        guild = self.call(route=GUILD_ROUTE, sequence=31, now=NOW + DAY)
+        self.assertEqual(monthly["User"]["MonthlyLoginCount"], 301)
+        self.assertEqual(guild["GuildMember"]["AttendanceCount"], 201)
+        for response in (monthly, guild):
+            self.assertEqual(response["AddedItems"], [{"Id": 0, "ItemId": 70001, "Amount": 2}])
+
+    def test_failed_inventory_delivery_keeps_both_calendar_and_reward_unclaimed(self):
+        self.db.execute(
+            "CREATE TRIGGER reject_reward BEFORE INSERT ON attendance_reward_requests "
+            "BEGIN SELECT RAISE(ABORT,'synthetic failure'); END"
+        )
+        self.db.commit()
+        before = list(self.db.iterdump())
+        for route, seq in ((ROUTE, 12), (GUILD_ROUTE, 13)):
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.call(route=route, sequence=seq)
+        self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_existing_mock_claim_keeps_its_day_and_request_receipt(self):
+        day = TODAY.date().isoformat()
+        with self.db:
+            self.db.execute("INSERT INTO attendance_claims VALUES(?,327)", (day,))
+            self.db.execute(
+                "INSERT INTO attendance_mock_requests VALUES(?,?)",
+                (self.session.request_epoch + ":12", day),
+            )
+        before = self.store.account.profile()
+        self.assertEqual(self.call(route=ROUTE, sequence=13)["AddedItems"], [])
+        self.assertEqual(self.call(route=ROUTE, sequence=12, now=NOW + DAY)["AddedItems"], [])
+        self.assertEqual(self.store.account.profile(), before)
+        claim = self.call(route=ROUTE, sequence=14, now=NOW + DAY)
+        self.assertEqual(claim["User"]["MonthlyLoginCount"], 328)
+        self.assertEqual(claim["AddedItems"][0]["ItemId"], 60001)
 
 
 class AttendanceMockTests(VillageFixture, unittest.TestCase):

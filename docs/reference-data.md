@@ -2455,6 +2455,31 @@ storage ceiling rather than truncating it. Exact official overflow behavior is
 unverified. Paid gems, automatic stamina regeneration and counter upgrades are
 outside this operation's scope.
 
+## Daily Login and Guild Attendance
+
+The local backend uses the matching client's `attendance` table for both
+calendars. Daily Login advances through 28 claims and Guild Attendance through
+seven. Each calendar starts again at Day 1 of its active reward group on the
+next eligible day. The two calendars can both be claimed on the same day.
+They reset at midnight UTC, the same time advertised to the client.
+
+Claim through the normal Daily Login calendar and the guild's Attendance button.
+The responses include the actual items for the native reward popup. Currency,
+inventory rewards and the calendar date commit together. Retrying a claim
+cannot deliver the reward a second time. A saved claim from the original client
+or the earlier local mock still counts for its recorded day. Guild attendance
+also credits eligible daily and Meteor missions.
+
+The native guild lobby reads a preview for the next day even after the final
+claim. Its response shows the upcoming Day 1 preview at that point and keeps
+the current day marked used. The recorded Day 7 claim remains in the save.
+Monthly reward boxes use a local draw among eligible equipment in the
+published weapon type and rarity.
+
+Signed backend checks covered all three monthly groups and both guild groups
+on a copied imported save, including every reward, daily limits and rollover.
+The reward popups still need an Android check.
+
 ## Festival Pass mission claims
 
 The missions tab sends `/festival-pass/claim-missions` with a `missionIds`

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Local guild views, entry prerequisites and an explicit no-reward attendance mock."""
+"""Local guild views and entry prerequisites."""
 
 import hashlib
 import json
@@ -7,6 +7,7 @@ import json
 from guardian_tales.heroes.characters import owned_character
 from guardian_tales.inventory.item_lock import INVENTORIES
 from guardian_tales.inventory.item_sell import gear_references
+from guardian_tales.rewards.attendance import guild_member_view
 from guardian_tales.settlement.village import integer
 
 CASTLE_ENTER = "/guild-castle/enter"
@@ -31,7 +32,6 @@ GUILD_MENU_ROUTES = (
     "/guild/get-my-guild",
     "/guild/red-dot",
     "/guild-raid2/reset",
-    "/guild/claim-guild-daily-attendance",
     GUILD_NAME,
     GUILD_CARD,
     GUILD_ONLINE,
@@ -78,6 +78,7 @@ def own_guild(account, request):
     if member is None:
         return {"Hash": 0, "Guild": None, "GuildMember": None, "GuildMembers": []}
     guild = local_guild(member, account.db)
+    member = guild_member_view(account, member)
     result = {
         "Guild": guild,
         "GuildMember": member,
@@ -191,12 +192,6 @@ def read(account, route, request):
             return _scarecrow_rankings(None)
         visitor = _castle_visitor(profile["User"])
         return {"CastleUsers": [visitor], "HostUserId": visitor["Id"]}
-    if route == "/guild/claim-guild-daily-attendance":
-        if request is not None and (not isinstance(request, dict) or request):
-            raise ValueError("Guild attendance mock accepts no parameters")
-        # Native callbacks consume AddedItems. The explicitly requested mock
-        # returns an empty list without claiming attendance or changing state.
-        return {"AddedItems": []}
     if route == "/guild/get-my-guild":
         return own_guild(account, request)
     if route in (GUILD_NAME, GUILD_CARD):

@@ -44,6 +44,7 @@ earlier checks. The new route totals measure backend dispatch coverage.
 
 | Area | What works on the local backend | Limits relevant to playing |
 |---|---|---|
+| Daily Login and Guild Attendance | Both routes deliver the installed rewards. Daily Login loops after 28 claims and Guild Attendance loops after seven. All five reward calendars passed signed tests through rollover. | Existing mock and imported claims count for their original day. Native popups still need Android verification. [Attendance rules](../reference-data.md#daily-login-and-guild-attendance) |
 | Standalone stories | The existing stage routes accept all 95 stages across Side Stories, Bridge Story, Short Stories, Memorials and Side Story challenges. Signed tests exercised chapter reads, every stage entry and clear, quest checkpoints, map pickups, and chapter claims. | Matching tilemaps and the standalone map index are required. Menu visibility and playthroughs still need Android checks. [Standalone stories](../reference-data.md#standalone-stories) |
 | Tower, Rift and Awakening Dungeon | Start and finish battles, sweep eligible stages and handle the supported refills. The installed Tower catalog has 505 floors in 14 groups. | Stage unlocks, party requirements, tickets and costs still apply. |
 | Expedition | Solo Expedition progression, district and stage operations, rankings and practice now have handlers for all 13 known paths. | Solo Expedition, Unexplored Expedition and Co-op Expedition use different protocols. |
