@@ -10,6 +10,8 @@ from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.summons.summon_payment import spend_gems
 
+from .shop_currency import wire_offer
+
 BUY = "/shop/buy-lobbyshop-item"
 FIRST_LOCAL_ID = 2_002_000_000
 CURRENCIES = {
@@ -23,6 +25,21 @@ CURRENCIES = {
     "BossRushToken": 70026,
     "CoopExpeditionHelpCoin": 70029,
     "GoodsCoin": 70031,
+}
+GROUPS = {
+    "Package": 1,
+    "Resource": 2,
+    "HeroGrowth": 3,
+    "Equipment": 4,
+    "PurpleCoin": 8,
+    "Mileage": 9,
+    "BattleMedal": 12,
+    "Mirror": 13,
+    "BottleCap": 15,
+    "Relic": 18,
+    "BossRushToken": 23,
+    "CoopExpedition": 27,
+    "RogueChess": 29,
 }
 # Category, subcategory, currency, price, reward ID, reward amount.
 STOCK = (
@@ -81,7 +98,6 @@ def offers(references):
                 "Amount": amount,
                 "Level": 0,
                 "PurpleCoinId": purple,
-                "PurchasablePeriod": "None",
             }
         )
     bundle_id = FIRST_LOCAL_ID + len(stock)
@@ -102,10 +118,25 @@ def offers(references):
             "Amount": 1,
             "PackageId": bundle_id,
             "Package": {"Id": bundle_id, "Items": rewards, "BannerItemsPreview": True},
-            "PurchasablePeriod": "None",
         }
     )
     return result
+
+
+def client_offers(references):
+    # ShopItem.Parse reads Currency and PurchasablePeriod as integers. Dates use
+    # the standard per-service fields used by the native Shop offer parser.
+    return [
+        dict(
+            wire_offer(offer),
+            GroupId=GROUPS[offer["Category"]],
+            PurchasablePeriod=0,
+            SalesTimeFrom={"KakaoGlobal": "2000-01-01T00:00:00+00:00"},
+            SalesTimeTo={"KakaoGlobal": "2099-12-31T23:59:59+00:00"},
+            HideTimer=True,
+        )
+        for offer in offers(references)
+    ]
 
 
 def handle(account, route, body, operation_id):
@@ -116,7 +147,7 @@ def handle(account, route, body, operation_id):
         or not isinstance(body, dict)
         or not {"ShopItemId", "Amount"} <= body.keys()
         or body.keys() - {"ShopItemId", "Amount", "SelectedCustomPackageIds"}
-        or body.get("SelectedCustomPackageIds") not in (None, [])
+        or body.get("SelectedCustomPackageIds") not in (None, [], {})
         or not integer(body["ShopItemId"], minimum=1)
         or not integer(body["Amount"], 100, 1)
     ):

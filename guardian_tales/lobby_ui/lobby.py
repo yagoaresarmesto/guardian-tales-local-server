@@ -14,6 +14,8 @@ from guardian_tales.summons.weapon_selection import (
 )
 from guardian_tales.summons.weapon_selection import selection_checksum
 
+from .shop_currency import wire_offer
+
 ROOT = TEMPLATES
 READ_RESPONSES = json.loads((ROOT / "empty_lobby.json").read_text())
 LOBBY_ROUTES = tuple(READ_RESPONSES)
@@ -68,7 +70,10 @@ def village_shop(db, body, now, references=None):
         village["NextShopRefreshTime"] = midnight.isoformat()
         if offers:
             village["PurchasedShopItemCount"] = {}
-    return {"LobbyVillageShopItems": offers, "UserLobbyVillage": village}
+    return {
+        "LobbyVillageShopItems": [wire_offer(row) for row in offers],
+        "UserLobbyVillage": village,
+    }
 
 
 def respond(request, references=None, db=None, request_body=None):
@@ -113,9 +118,9 @@ def respond(request, references=None, db=None, request_body=None):
         assert template["value"] == []
         offers = []
         if request["api"] == "/shop/get-sales-lobbyshop":
-            from .lobby_shop import offers as local_offers
+            from .lobby_shop import client_offers
 
-            offers = local_offers(references)
+            offers = client_offers(references)
         body = (
             compress(json.dumps(offers, separators=(",", ":")).encode())
             if offers

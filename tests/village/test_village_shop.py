@@ -4,12 +4,15 @@
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 from guardian_tales.accounts.snapshots import preserved_read, validate_snapshot
+from guardian_tales.lobby_ui import lobby_shop
 from guardian_tales.lobby_ui.lobby import village_shop
-from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.modes.guild.raid_static import compress, decode, digest
 from guardian_tales.runtime.protocol import PacketError
 from guardian_tales.settlement.village_purchase import ROUTE as BUY
+from tests.account.test_snapshots import request
 from tests.village.test_village_harvest import VillageFixture
 
 SHOP = "/lobby-village/enter-shop"
@@ -63,6 +66,7 @@ class VillageShopTests(VillageFixture, unittest.TestCase):
 
     def test_price_steps_give_items_and_retries_replay_the_same_order(self):
         self.stock()
+        self.assertEqual(self.call(None, SHOP, 49)["LobbyVillageShopItems"][0]["Currency"], 7)
         order = {"shopItemId": 12, "amount": 3}
         response = self.call(order, BUY)
         self.assertEqual(response["usedPrice"], 55)
@@ -77,6 +81,23 @@ class VillageShopTests(VillageFixture, unittest.TestCase):
             with self.assertRaises(PacketError):
                 self.call(body, BUY, seq)
         self.assertEqual(self.asset(self.store.account.profile(), 70012)["Amount"], 45)
+
+    def test_main_shop_packet_contains_native_enums_and_category_ids(self):
+        ids = (70001, 70004, 70005, 70009, 70032, 100040, 120004, 71001)
+        with patch.object(lobby_shop, "catalog", return_value={"items": dict.fromkeys(ids)}):
+            self.stock()
+            response = self.session.handle(request("/shop/get-sales-lobbyshop"))
+        self.assertEqual(response.body_type, 2)
+        rows = json.loads(decode(response.body))
+        medal = next(row for row in rows if row["Category"] == "BattleMedal")
+        self.assertEqual(
+            (medal["Currency"], medal["GroupId"], medal["PurchasablePeriod"]), (11, 12, 0)
+        )
+        purple = next(row for row in rows if row["Category"] == "PurpleCoin")
+        self.assertEqual((purple["Currency"], purple["PurpleCoinId"]), (4, 71001))
+        bundle = next(row for row in rows if row["Category"] == "Package")
+        self.assertEqual((bundle["Currency"], bundle["GroupId"], bundle["Prices"]), (1, 1, [300]))
+        self.assertTrue(all(row["SalesTimeTo"]["KakaoGlobal"] for row in rows))
 
     def test_daily_counter_rolls_over_and_gems_buy_a_stack(self):
         self.stock(currency="Gem", item=84001, expired=True)

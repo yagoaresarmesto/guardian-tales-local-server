@@ -36,3 +36,10 @@ matching captured stock list takes precedence. With the installed item tables,
 the local lineup fills up to four slots according to the building's existing
 level. Those offers use Soul Points and refresh their limits at UTC midnight.
 [Village shop reference](reference-data.md#external-bootstrap-directory)
+
+The Android Shop parser expects numeric currency IDs in both interfaces.
+The local catalog sends the game's IDs for each currency and includes the
+main Shop's category and sales-window fields. Village purchases use the same
+currency mapping to charge the displayed balance. Host checks covered the
+compressed main Shop response, a Battle Medal purchase, the Local Supply Pack,
+and all four village offers on a copy of the imported save.

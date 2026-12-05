@@ -9,6 +9,7 @@ from guardian_tales.campaigns.story_loot import grant_item
 from guardian_tales.campaigns.story_quests import save_profile
 from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.lobby_ui.lobby import village_shop
+from guardian_tales.lobby_ui.shop_currency import name as currency_name
 from guardian_tales.summons.summon_payment import spend_gems
 
 from .village import MAX_REVISION, integer
@@ -24,6 +25,7 @@ def buy(account, user, shop, ident, quantity):
     if not isinstance(product_ids, list) or product_ids.count(ident) != 1 or len(matches) != 1:
         raise ValueError("This Secret Shop offer is absent from the saved stock")
     offer = matches[0]
+    currency = currency_name(offer.get("Currency"))
     prices = offer.get("Prices")
     limit = offer.get("DailyPurchasableCount")
     if (
@@ -34,7 +36,7 @@ def buy(account, user, shop, ident, quantity):
         or not integer(offer.get("ItemId"), minimum=1)
         or not integer(offer.get("Amount"), minimum=1)
         or not integer(offer.get("Level", 0))
-        or offer.get("Currency") not in ("Gem", "SoulPoint")
+        or currency not in ("Gem", "SoulPoint")
         or any(offer.get(k) for k in ("CharacterId", "ClearedStageId", "OpenedChapterId"))
     ):
         raise ValueError("Incomplete or unsupported Secret Shop offer")
@@ -71,7 +73,7 @@ def buy(account, user, shop, ident, quantity):
         amount != 1 or any(row["ItemId"] == spec_id for row in user["ItemMiscs"])
     ):
         raise ValueError("A unique village shop item can only be acquired once")
-    if offer["Currency"] == "Gem":
+    if currency == "Gem":
         spend_gems(user, cost)
     else:
         spend_sp(user, cost)
