@@ -96,7 +96,7 @@ def handle(account, route, body, operation_id):
     with hero_transaction(db):
         profile = account.profile()
         user = profile["User"]
-        shop = village_shop(db, None, datetime.now(timezone.utc), account.references)
+        shop = village_shop(db, None, datetime.now(timezone.utc))
         village = shop["UserLobbyVillage"]
         if village.get("UserId") != user["Id"]:
             raise ValueError("The shop belongs to a different village")

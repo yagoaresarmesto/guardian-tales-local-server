@@ -22,36 +22,19 @@ The two static shop-category tables describe the tabs. They contain no retail of
 
 Supported direct payments include gems, gold, soul points, fishing coins and pasture coins. Direct items use the local inventory grant rules, including stackable farm materials, seeds, food, fishing tools and blueprints. The server rejects ambiguous unlock requirements, character offers, unresolved currencies, unknown rewards, and orders beyond the balance, quantity or slot limit.
 
-## Other shops
+## Main Kamazon Shop
 
-| Purchase | What the client still needs |
+The Resource, Purple Coin, Battle Medal, Relic and other main Shop tabs share the sale list returned by `/shop/get-sales-lobbyshop`. The client supplies the tab names, currencies, items and artwork. The sale list associates an offer ID with a tab, reward, quantity, currency, price, purchase limit and any availability conditions.
+
+To display original offers, place the decoded JSON array from this request for the Global/EU Android 3.57.0 client in `local/client-data/reference/lobby_shop_sales.json` (or the configured reference directory). The array may contain just the original regular exchange rows. Preserve the fields, IDs and values as received, including the per-platform maps. The backend reads the file on the Shop request. Reopen the game if it has cached an earlier list.
+
+The original import and the checked databases contained purchase counters and offer IDs. The project’s November 16 [packet schema](reference/api-contracts.json) records field names and types. Neither source supplies the actual listings. The backend returns an empty list when there is no sale catalog. The previously generated offers and their IDs are retired.
+
+The purchase handler accepts documented, unconditional, unlimited direct item sales with a single price in a supported game currency. The catalog can display additional offers with their original terms. Timed, gated, limited, package, subscription and billing purchases require further settlement support. The other shop routes below use separate stock.
+
+| Shop | Stock source |
 |---|---|
-| Lobby Shop | The local catalog supplies offers for the in-game currency tabs, including Equipment, Mileage and Purple Coins. It includes a Local Supply Pack for 300 gems. The original retail offer catalog and live store billing remain unavailable offline. |
+| Modern Heavenhold village Secret Shop | The original `LobbyVillageShopItems` from `/lobby-village/enter-shop` or the imported village entry provide the sale definitions. The village's `SaleProductIds` select its slots. Saves with the retired four-slot rotation use the original imported slots again. [Village shop reference](reference-data.md#external-bootstrap-directory) |
 | Random costume set | The sale response from `/shop/get-random-set-costume` and the matching active `BuyId` identify the set and its price. |
 | Costume collection | The sale response from `/shop/get-sales-costume-collection-items` supplies the product, its knowledge collection, prices and sales window. The account's owned costumes affect the purchase. |
 | Fortress Skirmish Exchange Center | The source table contains five priced products. The client also loads currency item 21644 for every product row. Its item definition is missing. The existing trial suppresses those rows and awards no Guild War coins. [Fortress shop investigation](guild-war.md) |
-
-The modern village Secret Shop uses separate routes, stock and counters. A
-matching captured stock list takes precedence. With the installed item tables,
-the local lineup fills up to four slots according to the building's existing
-level. Those offers use Soul Points and refresh their limits at UTC midnight.
-[Village shop reference](reference-data.md#external-bootstrap-directory)
-
-The Android Shop parser expects numeric currency IDs in both interfaces.
-The local catalog sends the game's IDs for each currency and includes the
-main Shop's category and sales-window fields. Village purchases use the same
-currency mapping to charge the displayed balance. Host checks covered the
-compressed main Shop response, a Battle Medal purchase, the Local Supply Pack,
-and all four village offers on a copy of the imported save.
-
-The EU 3.57.0 client reads each offer's `SortNum` and `PurchasableLimitCount`
-from a platform map. The local offers supply a nonnegative `Default` sort
-position and an unlimited purchase count of `-1`. The Local Supply Pack also
-supplies the two button coordinates required by the package parser. Purple
-Coin offers identify the world by its chapter code and charge its wallet
-asset. The seasonal tabs start at worlds 1, 12 and 19.
-
-An isolated check using the Android client's sort routine confirmed that the
-old scalar sort value hid an offer and the platform map passes that filter.
-Backend checks bought and retried all 36 offers in the 13 stocked categories
-on a funded copy of the test save. In-game rendering still needs a player check.

@@ -586,7 +586,7 @@
 /shop/buy-costume-collection,shop,Open,Shops,local-gameplay-candidate,BuyCostumeCollection,<BuySetCostumeItem>d__5.MoveNext,,
 /shop/buy-heavenholdfarmshop-item,shop,"Implemented, needs data",Shops,local-gameplay-candidate,SendBuyHeavenHoldFarmShopItem,<ItemPurchaseRoutine>d__65.MoveNext,,
 /shop/buy-heavenholdshop-item,shop,"Implemented, needs data",Shops,local-gameplay-candidate,SendBuyHeavenHoldShopItem,<ItemPurchaseRoutine>d__60.MoveNext,,
-/shop/buy-lobbyshop-item,shop,Added and tested,Shops,local-gameplay-candidate,SendBuyLobbyShopItem,<BuyItem>d__4.MoveNext,,
+/shop/buy-lobbyshop-item,shop,"Implemented, needs data",Shops,local-gameplay-candidate,SendBuyLobbyShopItem,<BuyItem>d__4.MoveNext,,
 /shop/buy-random-set-costume,shop,Open,Shops,local-gameplay-candidate,SendBuyRandomSetCostume,<BuySetCostumeItem>d__5.MoveNext,,
 /shop/claim-subscribe,shop,Open,Services and external integrations,platform-or-service,SendClaimSubscribe,<SendClaimRoutine>d__0.MoveNext,,
 /shop/enter,shop,Previously registered,,local-gameplay-candidate,SendEnterShop,<EnterShopProgress>d__45.MoveNext,Yes,

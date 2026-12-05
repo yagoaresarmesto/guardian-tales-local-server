@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Stock and purchase supported local-currency offers for the main Shop."""
+"""Display preserved main Shop offers and settle supported direct exchanges."""
 
 import json
 
@@ -10,10 +10,10 @@ from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.settlement.village import MAX_REVISION, integer
 from guardian_tales.summons.summon_payment import spend_gems
 
-from .shop_currency import wire_offer
+from .shop_currency import name as currency_name
 
 BUY = "/shop/buy-lobbyshop-item"
-FIRST_LOCAL_ID = 2_002_000_000
+SALES_FILE = "lobby_shop_sales.json"
 STORY_CHAPTER_BASE = 10_000
 PURPLE_COIN_ASSET_BASE = 71_000
 CURRENCIES = {
@@ -28,125 +28,76 @@ CURRENCIES = {
     "CoopExpeditionHelpCoin": 70029,
     "GoodsCoin": 70031,
 }
-GROUPS = {
-    "Package": 1,
-    "Resource": 2,
-    "HeroGrowth": 3,
-    "Equipment": 4,
-    "PurpleCoin": 8,
-    "Mileage": 9,
-    "BattleMedal": 12,
-    "Mirror": 13,
-    "BottleCap": 15,
-    "Relic": 18,
-    "BossRushToken": 23,
-    "CoopExpedition": 27,
-    "RogueChess": 29,
-}
-# Category, subcategory, currency, price, reward ID, reward amount.
-STOCK = (
-    ("Resource", "", "StarPiece", 1, 70004, 25_000),
-    ("Resource", "", "StarPiece", 1, 70001, 20_000),
-    ("HeroGrowth", "", "StarPiece", 4, 70009, 3),
-    ("Equipment", "Equipment", "Gold", 30_000, 100040, 1),
-    ("Equipment", "Equipment", "Gold", 100_000, 100041, 1),
-    ("Mileage", "MileageGeneral", "MagicMetal", 300, 120004, 1),
-    ("BattleMedal", "", "BattleMedal", 20, 70001, 20_000),
-    ("Mirror", "", "Shard", 30, 70004, 20_000),
-    ("BottleCap", "", "BottleCap", 25, 100040, 1),
-    ("Relic", "", "ArcaneStone", 10, 70024, 1),
-    ("BossRushToken", "", "BossRushToken", 20, 100040, 1),
-    ("CoopExpedition", "CoopExNormal", "CoopExpeditionHelpCoin", 5, 70032, 30),
-    ("RogueChess", "RogueChessGoods", "GoodsCoin", 5, 70001, 10_000),
-)
-
-
-def offers(references):
-    if references is None or not (references.directory / "static_data_get.bin").is_file():
-        return []
-    items = catalog(references).get("items", {})
-    if not {70001, 70005, 70032, 100040} <= items.keys():
-        return []
-    stock = [
-        (category, subcategory, currency, price, item, amount, 0)
-        for category, subcategory, currency, price, item, amount in STOCK
-    ]
-    stock.extend(
-        (
-            "PurpleCoin",
-            f"PurpleCoinS{season}",
-            "PurpleCoin",
-            10,
-            70032,
-            30,
-            STORY_CHAPTER_BASE + chapter,
-        )
-        for season, chapters in enumerate((range(1, 12), range(12, 19), range(19, 23)), start=1)
-        for chapter in chapters
-        if PURPLE_COIN_ASSET_BASE + chapter in items
-    )
-    result = []
-    for index, (category, subcategory, currency, price, item, amount, purple) in enumerate(stock):
-        if item not in items:
-            continue
-        result.append(
-            {
-                "Id": FIRST_LOCAL_ID + index,
-                "Category": category,
-                "SubCategory": subcategory,
-                "SortNum": index,
-                "Currency": currency,
-                "Prices": [price],
-                "ItemId": item,
-                "Amount": amount,
-                "Level": 0,
-                "PurpleCoinId": purple,
-            }
-        )
-    bundle_id = FIRST_LOCAL_ID + len(stock)
-    rewards = [
-        {"ItemId": 70032, "Amount": 100, "Level": 0},
-        {"ItemId": 100040, "Amount": 2, "Level": 0},
-    ]
-    result.append(
-        {
-            "Id": bundle_id,
-            "Name": "Local Supply Pack",
-            "DisplayName": "Local Supply Pack",
-            "Category": "Package",
-            "SubCategory": "Always-onPackage",
-            "SortNum": 0,
-            "Currency": "Gem",
-            "Prices": [300],
-            "Amount": 1,
-            "PackageId": bundle_id,
-            "Package": {
-                "Id": bundle_id,
-                "Items": rewards,
-                "BannerItemsPreview": True,
-                "ButtonPosition": [0.0, 0.0],
-            },
-        }
-    )
-    return result
 
 
 def client_offers(references):
-    # Android skips offers whose platform sort value resolves to -1. It also
-    # reads the purchase limit per platform, with -1 meaning unlimited.
-    return [
-        dict(
-            wire_offer(offer),
-            GroupId=GROUPS[offer["Category"]],
-            SortNum={"Default": offer["SortNum"]},
-            PurchasableLimitCount={"Default": -1},
-            PurchasablePeriod=0,
-            SalesTimeFrom={"KakaoGlobal": "2000-01-01T00:00:00+00:00"},
-            SalesTimeTo={"KakaoGlobal": "2099-12-31T23:59:59+00:00"},
-            HideTimer=True,
+    if references is None or not (references.directory / SALES_FILE).is_file():
+        return []
+    rows = references.json(SALES_FILE)
+    if not isinstance(rows, list):
+        raise ValueError(f"{SALES_FILE} must contain the decoded Shop offer array")
+    ids = set()
+    for row in rows:
+        if (
+            not isinstance(row, dict)
+            or not integer(row.get("Id"), minimum=1)
+            or row["Id"] in ids
+            or not isinstance(row.get("Category"), str)
+            or not isinstance(row.get("SortNum"), dict)
+        ):
+            raise ValueError(f"Invalid or duplicate Shop offer in {SALES_FILE}")
+        ids.add(row["Id"])
+    # Older local servers allocated these IDs for their generated inventory.
+    return [row for row in rows if row["Id"] not in range(2_002_000_000, 2_002_000_036)]
+
+
+def direct_price(offer):
+    """Only settle unconditional, unlimited offers with a single item and flat price."""
+    prices = offer.get("Prices")
+    limit = offer.get("PurchasableLimitCount")
+    if (
+        not isinstance(prices, list)
+        or len(prices) != 1
+        or not integer(prices[0], minimum=1)
+        or not isinstance(limit, dict)
+        or limit.get("Default") != -1
+        or not integer(offer["SortNum"].get("Default"))
+        or offer.get("PurchasablePeriod") != 0
+        or not integer(offer.get("ItemId"), minimum=1)
+        or not integer(offer.get("Level"))
+        or not integer(offer.get("Amount"), minimum=1)
+    ):
+        raise ValueError("This Shop offer has unsupported purchase terms")
+    for key in ("VersionFrom", "SalesTimeFrom", "SalesTimeTo"):
+        platforms = offer.get(key) or {}
+        if (
+            not isinstance(platforms, dict)
+            or platforms.get("KakaoGlobal")
+            or platforms.get("Default")
+        ):
+            raise ValueError("This Shop offer has version or time restrictions")
+    if any(
+        offer.get(key)
+        for key in (
+            "Package",
+            "PackageId",
+            "SubscribeId",
+            "SubscribeItems",
+            "CharacterId",
+            "RequirementId",
+            "PurchaseGroup",
+            "StepFactor",
+            "ExpeditionGrades",
+            "DreamSpiritStoneBonus",
+            "SeasonCoinId",
+            "OpenedChapterId",
+            "ClearedStageId",
+            "CollaborationId",
+            "EventId",
         )
-        for offer in offers(references)
-    ]
+    ):
+        raise ValueError("This Shop offer requires additional purchase rules")
+    return prices[0]
 
 
 def handle(account, route, body, operation_id):
@@ -163,7 +114,7 @@ def handle(account, route, body, operation_id):
     ):
         raise ValueError("Invalid local shop order")
     purchase = next(
-        (row for row in offers(account.references) if row["Id"] == body["ShopItemId"]), None
+        (row for row in client_offers(account.references) if row["Id"] == body["ShopItemId"]), None
     )
     if purchase is None:
         raise ValueError("The shop offer is unavailable offline")
@@ -188,16 +139,34 @@ def handle(account, route, body, operation_id):
             return {"User": user, "UserShop": shop, "UserRecord": record, **json.loads(previous[1])}
         if not integer(user.get("Cas"), MAX_REVISION - 1):
             raise ValueError("The account revision is invalid")
-        currency = purchase["Currency"]
-        cost = purchase["Prices"][0] * quantity
+        cost = direct_price(purchase) * quantity
+        currency = currency_name(purchase.get("Currency"))
+        if not integer(cost) or not integer(purchase.get("Currency")):
+            raise ValueError("Invalid Shop currency or total")
+        kind = catalog(account.references)["items"].get(purchase["ItemId"], {}).get("Type")
+        if kind not in {
+            "goods",
+            "weapon",
+            "ticket",
+            "material",
+            "enhancehammer",
+            "limitbreakhammer",
+            "evolve_stone",
+            "merchenhance",
+        }:
+            raise ValueError("This Shop reward requires additional grant rules")
         if currency == "Gem":
             spend_gems(user, cost)
         else:
-            asset_id = (
-                PURPLE_COIN_ASSET_BASE + (purchase["PurpleCoinId"] - STORY_CHAPTER_BASE)
-                if currency == "PurpleCoin"
-                else CURRENCIES[currency]
-            )
+            if currency == "PurpleCoin":
+                chapter = purchase.get("PurpleCoinId")
+                if not integer(chapter, STORY_CHAPTER_BASE + 22, STORY_CHAPTER_BASE + 1):
+                    raise ValueError("Unknown Purple Coin chapter")
+                asset_id = PURPLE_COIN_ASSET_BASE + chapter - STORY_CHAPTER_BASE
+            elif currency in CURRENCIES:
+                asset_id = CURRENCIES[currency]
+            else:
+                raise ValueError("Unsupported Shop currency")
             asset = next((row for row in user["Assets"] if row["Id"] == asset_id), None)
             if not asset or not integer(asset.get("Amount"), minimum=cost):
                 raise ValueError("Insufficient shop currency")
@@ -205,14 +174,18 @@ def handle(account, route, body, operation_id):
                 raise ValueError("Shop currency spending counter overflow")
             asset["Amount"] -= cost
             asset["Spent"] = asset.get("Spent", 0) + cost
-        drops = purchase["Package"]["Items"] if "Package" in purchase else [purchase]
-        added = [
-            item
-            for drop in drops
-            for item in grant_item(account, user, drop["ItemId"], drop["Amount"] * quantity)
-        ]
+        added = grant_item(
+            account, user, purchase["ItemId"], purchase["Amount"] * quantity, purchase["Level"]
+        )
+        counts = shop.setdefault("Purchase", {})
+        key = str(purchase["Id"])
+        if not isinstance(counts, dict) or not integer(counts.get(key, 0), MAX_REVISION - quantity):
+            raise ValueError("The Shop item's purchase count is invalid")
+        counts[key] = counts.get(key, 0) + quantity
         user["Cas"] += 1
         if "Cas" in shop:
+            if not integer(shop["Cas"], MAX_REVISION - 1):
+                raise ValueError("The Shop revision is invalid")
             shop["Cas"] += 1
         count = record.get("BuyLobbyShopItemCount", 0)
         if not integer(count, MAX_REVISION - quantity) or not integer(

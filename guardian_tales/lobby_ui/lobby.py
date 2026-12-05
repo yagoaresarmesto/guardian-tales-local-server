@@ -21,7 +21,7 @@ READ_RESPONSES = json.loads((ROOT / "empty_lobby.json").read_text())
 LOBBY_ROUTES = tuple(READ_RESPONSES)
 
 
-def village_shop(db, body, now, references=None):
+def village_shop(db, body, now):
     if body not in (None, {}):
         raise ValueError("Village shop entry accepts no parameters")
     entry = preserved_read(db, "/lobby-village/enter") if db is not None else None
@@ -35,33 +35,27 @@ def village_shop(db, body, now, references=None):
     offers = (captured_shop or entry).get("LobbyVillageShopItems", [])
     if not isinstance(offers, list) or any(not isinstance(row, dict) for row in offers):
         raise ValueError("Invalid saved village shop offers")
-    if not offers and references and (references.directory / "static_data_get.bin").is_file():
-        from guardian_tales.campaigns.story_handles import catalog
-
-        data = catalog(references)
-        if {70001, 70005, 70008, 70032} <= data.get("items", {}).keys():
-            offers = [
-                {
-                    "Id": 2_001_000_000 + slot,
-                    "ItemId": item_id,
-                    "Amount": amount,
-                    "Currency": "SoulPoint",
-                    "Prices": [price],
-                    "DailyPurchasableCount": 1,
-                }
-                for slot, (item_id, amount, price) in enumerate(
-                    (
-                        (70001, 10_000, 10_000),
-                        (70005, 1, 25_000),
-                        (70032, 30, 30_000),
-                        (70008, 20, 50_000),
-                    ),
-                    start=1,
-                )
-            ]
-            product_ids = [offer["Id"] for offer in offers]
-            if village.get("SaleProductIds") != product_ids:
-                village.update(SaleProductIds=product_ids, PurchasedShopItemCount={})
+    withdrawn_ids = range(2_001_000_001, 2_001_000_005)
+    offers = [row for row in offers if row.get("Id") not in withdrawn_ids]
+    if village.get("SaleProductIds") == list(withdrawn_ids):
+        # A previous version saved its four generated slots over the imported rotation.
+        original = db.execute("SELECT startup_reads FROM imported_account WHERE id=1").fetchone()
+        original_village = json.loads(original[0])["/lobby-village/enter"]["value"][
+            "UserLobbyVillage"
+        ]
+        captured_village = (captured_shop or {}).get("UserLobbyVillage") or {}
+        if not isinstance(captured_village, dict) or captured_village.get(
+            "UserId", saved.get("UserId")
+        ) != saved.get("UserId"):
+            raise ValueError("The captured shop belongs to a different village")
+        for field, default in (
+            ("SaleProductIds", []),
+            ("PurchasedShopItemCount", {}),
+            ("NextShopRefreshTime", None),
+        ):
+            village[field] = captured_village.get(field, original_village.get(field, default))
+        if village["SaleProductIds"] == list(withdrawn_ids) or not village["SaleProductIds"]:
+            village.update(SaleProductIds=[], PurchasedShopItemCount={})
     refresh = village.get("NextShopRefreshTime")
     deadline = datetime.fromisoformat(refresh) if isinstance(refresh, str) else None
     if deadline is None or deadline.utcoffset() is None or deadline <= now:
@@ -80,7 +74,7 @@ def respond(request, references=None, db=None, request_body=None):
     template = READ_RESPONSES[request["api"]]
     value = template["value"]
     if request["api"] == "/lobby-village/enter-shop":
-        value = village_shop(db, request_body, datetime.now(timezone.utc), references)
+        value = village_shop(db, request_body, datetime.now(timezone.utc))
     if request["api"] == "/preset/get-presets" and db is not None:
         from guardian_tales.modes.expedition import coop_presets
         from guardian_tales.modes.tetis.tetis_presets import group
