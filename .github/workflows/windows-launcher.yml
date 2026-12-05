@@ -84,6 +84,25 @@ jobs:
           python -c "import sys; from pathlib import Path; from guardian_tales.launcher.updates import check_runtime; check_runtime(Path(sys.argv[1]))" "$package"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & "$package/Application/python.exe" -I -B -c "import certifi, ssl; assert ssl.create_default_context(cafile=certifi.where()).cert_store_stats()['x509_ca'] > 0"
+      - name: Decode a texture with the portable Windows runtime
+        run: |
+          @'
+          import ctypes
+          import sys
+          from pathlib import Path
+          from astc_encoder import _encoder_none
+          from UnityPy.export.Texture2DConverter import astc
+
+          # A constant opaque red ASTC block exercises the same lazy imports as panel sprites.
+          block = bytes.fromhex("fcfdffffffffffffffff00000000ffff")
+          assert astc(block, 4, 4, (4, 4)).getpixel((0, 0)) == (255, 0, 0, 255)
+          kernel = ctypes.windll.kernel32
+          kernel.GetModuleHandleW.restype = ctypes.c_void_p
+          handle = kernel.GetModuleHandleW("msvcp140.dll")
+          path = ctypes.create_unicode_buffer(32768)
+          assert handle and kernel.GetModuleFileNameW(ctypes.c_void_p(handle), path, len(path))
+          assert Path(path.value).samefile(Path(sys.executable).with_name("msvcp140.dll")), path.value
+          '@ | & './build/Guardian-Tales-Launcher-Windows-x64/Application/python.exe' -I -B -
       - uses: actions/upload-artifact@v4
         with:
           name: windows-launcher

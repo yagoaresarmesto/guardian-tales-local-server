@@ -11,9 +11,38 @@ from importlib.metadata import distribution
 from pathlib import Path
 
 from packaging.requirements import Requirement
+from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRAS = ("Pillow", "UnityPy", "xxhash", "lz4", "cryptography", "certifi")
+VC_RUNTIME = ("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+
+
+def find_vc_crt():
+    """Find the x64 redistributable CRT from the installed Visual Studio toolset."""
+    installer = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer"
+    vswhere = installer / "vswhere.exe"
+    if vswhere.is_file():
+        matches = subprocess.check_output(
+            [
+                vswhere,
+                "-latest",
+                "-products",
+                "*",
+                "-requires",
+                "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
+                "-find",
+                r"VC\Redist\MSVC\14.*\x64\Microsoft.VC*.CRT\msvcp140.dll",
+                "-utf8",
+            ],
+            encoding="utf-8-sig",
+        ).splitlines()
+        if matches:
+            return max(
+                (Path(match).parent for match in matches),
+                key=lambda path: Version(path.parents[1].name),
+            )
+    raise ValueError("Install Visual Studio C++ x64 build tools or specify --vc-crt-dir.")
 
 
 def bundle_modules(target):
@@ -38,13 +67,17 @@ def bundle_modules(target):
                 pending.append(req.name)
 
 
-def build(output, git_prefix, build_number=0, release_version=None):
+def build(output, git_prefix, build_number=0, release_version=None, vc_crt_dir=None):
     if output.exists():
         raise ValueError(
             "Choose a new output directory; an existing preview may contain player data."
         )
     if sys.platform != "win32" or sys.maxsize < 2**32:
         raise ValueError("Build with Windows x64 CPython.")
+    crt = vc_crt_dir or find_vc_crt()
+    for name in VC_RUNTIME:
+        if not (crt / name).is_file():
+            raise ValueError(f"Missing x64 Visual C++ redistributable file: {crt / name}")
     output.mkdir(parents=True)
     rt = output / "Application"
     rt.mkdir()
@@ -54,9 +87,10 @@ def build(output, git_prefix, build_number=0, release_version=None):
     base = Path(sys.base_prefix)
     for name in ("python.exe", "pythonw.exe", "LICENSE.txt"):
         shutil.copy2(base / name, rt / name)
-    for pattern in ("python*.dll", "vcruntime*.dll"):
-        for src in base.glob(pattern):
-            shutil.copy2(src, rt)
+    for src in base.glob("python*.dll"):
+        shutil.copy2(src, rt)
+    for name in VC_RUNTIME:
+        shutil.copy2(crt / name, rt / name)
     ignore = shutil.ignore_patterns(
         "__pycache__", "*.pyc", "*.pdb", "test", "tests", "site-packages", "idlelib", "ensurepip"
     )
@@ -136,9 +170,16 @@ if __name__ == "__main__":
     parser.add_argument(
         "--git-prefix", type=Path, help="Override the Git for Windows architecture prefix"
     )
+    parser.add_argument(
+        "--vc-crt-dir", type=Path, help="Path to the x64 Microsoft.VC*.CRT redist directory"
+    )
     args = parser.parse_args()
     prefix = (
         args.git_prefix
         or Path(subprocess.check_output(["git", "--exec-path"], text=True).strip()).parents[1]
     )
-    print(build(args.output.resolve(), prefix, args.build_number, args.release_version))
+    print(
+        build(
+            args.output.resolve(), prefix, args.build_number, args.release_version, args.vc_crt_dir
+        )
+    )
