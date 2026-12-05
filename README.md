@@ -134,6 +134,7 @@ On Apple Silicon, use the [Mac emulator connectivity check](docs/macos-bridge.md
 
 ## Current scope
 
+<<<<<<< Updated upstream
 | Evidence | What it covers |
 | --- | --- |
 | **Observed in the Android client** | A clean client loaded a restored account and displayed its heroes and equipment. Resource download and file checks completed. Tests also exercised hero summons, Raid and DKA combat, selected Guild War practice paths, and a battle in Old Kamazone rotation 40. |
@@ -141,6 +142,75 @@ On Apple Silicon, use the [Mac emulator connectivity check](docs/macos-bridge.md
 | **Standalone stories** | Signed backend checks covered all 95 stages across Side Stories, Bridge Story, Short Stories, Memorials and Side Story challenges. The Android episode menus and playthroughs still need verification. [Standalone story setup](docs/reference-data.md#standalone-stories) |
 | **Backend and save tools** | Supported operations include hero and equipment progression, free merch upgrades using mixed materials, presets, eligible hero costumes and weapon skins, and free equipment inventory expansion through the installed catalog’s steps. [Merch forge rules](docs/reference-data.md#free-merch-enhancement) |
 | **Practice and online services** | Raid, DKA, Guild War and Solo Expedition practice grant no battle rewards. Orbital Lift defeat and return were observed on Android. Its optional victory path saves progress without rewards and has host coverage. Some social and event screens show empty local data. Real multiplayer, purchases and official competitive settlement remain outside the local server. |
+=======
+| Component | State |
+|---|---|
+| TLS handshake, framing, checksum, LZ4, Ping/Pong | Implemented; protocol regression fixtures included |
+| Platform configuration and local guest credentials | Implemented for one local guest |
+| New account, prologue name/avatar/weapon selection | Persistent in SQLite; repeated completion is idempotent |
+| Lobby, collection, inbox and catalog reads | Initial empty responses; no social or purchase functionality |
+| World map and stage entry | Catalog prerequisites, one-time stamina and free reentry; prepared catalog covers Inn, the first passage, the second main phase and one discovered side stage |
+| Daily attendance | Fresh accounts: catalog asset rewards; imported accounts: explicit no-reward mock, once per UTC day |
+| Resource delivery | Read-only manifest allowlist; ETags, HEAD and single byte ranges |
+| Quest registration | Known chapter quests can be registered in Inn with an external catalog; early main-quest checkpoints persist; other progression pending |
+| Side-stage map discovery | Verified map targets persist as discovered; configured entry can require finding the map; side-stage gameplay remains pending |
+| First-phase collectibles | Purple coins, star pieces, three named items and glove-chest receipts persist without duplicate grants; mixed currency batches are atomic |
+| Monster reports | Inn handles plus external stage catalogs; atomic rewards once per stage/handle, provisional local rates, no battle validation |
+| Inn clear exit and first grade reward | Persistent completion, 50 free gems once, completion tutorial acknowledgment |
+| Configured later clear exits | External exit/encounter prerequisites, saved completion and earned openings; additional clear rewards pending |
+| Local currency administration | Audited gem and season-bound Festival point grants, idempotent operation IDs and exclusive offline writes |
+| Gem stamina purchases | Fresh/imported accounts: external price tiers, atomic free-gem costs and stored stamina, UTC quota and retry receipts |
+| Knight leveling | External catalog supplies level targets and story caps; single/multiple-level spending and reconnect receipts; limit breaks/blessings pending |
+| Imported hero leveling | Opt-in free experience for owned catalog heroes, including limit breaks, blessings and myth caps; atomic save/retry checks passed; APK retry pending |
+| Mission book | Inn, knight level 2, stamina and configured hero-draw milestones; atomic batches and persistent reward receipts; other missions pending |
+| Hero collection/draw challenges | Configured thresholds, next-step or all-earned-step batches, atomic asset rewards and persistent step/request receipts |
+| Imported achievements | Saved official steps form a nonpaying baseline; 15 verified progress rules, 13 available groups/1,190 catalog steps, atomic new rewards and retries; APK claim pending |
+| Hero collection knowledge | Fresh guests retain initial acquisition claims; imported accounts calculate all eight native hero-book objective types from saved progression, with official baselines and atomic retry receipts; imported APK verification pending |
+| Ad inbox initialization | Returns saved local ad state; ad playback and reward claims remain pending |
+| Summons screen entry | Optional local hero candidate catalog with matching checksums; empty fallback without external data |
+| Hero wishlist | Up to five distinct catalog heroes persist without spending currency or granting inventory |
+| Local hero draws | One/ten draws with configured probabilities, free gems or either controller type; new heroes, duplicate crystals, mileage and persistent retry receipts |
+| Pickup-ticket exchange check | Preserves imported event-coupon counters without conversion; empty fresh guests supported; redemption/expiration pending |
+| Play-menu prerequisites | Read-only cooperative placeholder with captured presets and saved rift settings; both APK reads succeeded after reconnect; mode gameplay unfinished |
+| Infinite-tower entry | Returns the saved floor and formation without changing progress; APK entry observed; battles and rewards unfinished |
+| Infinite-tower rankings | Empty local leaderboard list; APK query succeeded; no official rank or player entries inferred |
+| Orbital phase loading trial | APK loading and defeat return observed; guarded known-floor loading preserves saved state |
+| Orbital stage closing | Non-clear exits preserve all state; opt-in victories save highest floor without rewards; actual APK victory pending |
+| Orbital/Raid preset selection | Orbital verified in APK; saved Raid/Conquest selection host-tested with atomic choice and retry receipts |
+| Normal-party members | Ordered one-to-four owned heroes, leader changes and trailing-slot removal persist with compact responses and retry receipts; equipment and mode presets retained; APK save check pending |
+| Dungeon Kingdom Arena practice | Three rotations and days 1–7 selectable by command; entry/start/end and saved arena teams host-tested; no rewards or saved scores; APK combat pending |
+| Guild meteor entry | Fresh local meteor menu loads in the APK; native empty progress lists/maps, automatic season selection and no rewards; excavation actions pending |
+| Guild War season trial | Reversible phase/round/castle commands; cooperative and marked-target siege/selected-castle defense entry/result/return verified; unmarked-castle attack and selected-castle defense Prep Round practice work in APK; empty rankings/exchange; no saved battle progression or rewards |
+| Orbital preset editing | Existing team save verified in APK; captured seeds, heroes and inventory retained |
+| Raid/Conquest preset saving | Existing Raid saves verified from the Android client. Local tests cover new slots, Apply and retries. |
+| Orbital preset deletion | APK deletion verified; other teams and owned inventory retained |
+| Own profile card | Card request completed; empty friend prerequisite added; uncaptured decorations/social fields empty; APK rendering pending |
+| Friend menu reads | Empty friend/recommendation views; saved social settings, counts and gifts retained; social writes unavailable |
+| Orbital preset creation/application | Two APK creations persisted; current state matches save/delete history and selections |
+| Preset response performance | Compact selection resources avoid resending heroes/inventory; cloned-account responses shrink by 97–99.9%; APK latency check pending |
+| Village resource collection | APK gold collection verified; full soul points retained; saved clocks and retry receipts |
+| Guardian base-camp debug collection | Opt-in fixed mastery-point reward; four APK collections credited the requested 100 million each |
+| Princess gift | No-reward mock; one APK acknowledgment saved its timer/revision with other village fields preserved |
+| Regenerating village obstacle | Explicit no-reward/no-payment mock restarts the configured machine's regeneration; APK retry pending |
+| Free equipment enhancement | Opt-in experience from owned hammers; three APK upgrades saved with all hammer stacks retained; validated engraving bonus supported |
+| Source-preserving jewel decomposition | Catalog powder rewards for all 20 prepared jewel grades, with owned stacks retained and atomic retry receipts; APK result/retention check pending |
+| Guaranteed free jewel upgrades | Owned loose or relic-socket jewels advance one catalog grade with guaranteed success, retained gold/powder and atomic retry receipts; APK result check pending |
+| Free equipment limit breaks | Two APK operations reached 5 breaks with gold, hammers, experience and other profile fields retained |
+| Free equipment option values | Seven APK rolls and one accepted proposal saved with resources retained; existing identities/locks preserved |
+| Free first equipment engraving | One APK engraving saved; gold, hammers, experience and limit breaks retained; matching public attribute tier |
+| Free equipment option locks | Three APK locks saved with selected values retained through later rolls and resources intact |
+| Free relic option changes | Two APK rolls/discards observed with material inventory retained; acceptance tested in memory; public slot pools |
+| Guardian mastery skill upgrades | Catalog-backed spending and class limits; 34 APK upgrades matched saved skills and costs |
+| Guardian mastery reset | Refund, configured free-gem payment and cooldown saved atomically; one APK reset verified |
+| Natural stamina recharge | APK recharge verified against saved ticks and adjusted cap; reserve/gems intact |
+| Tutorial acknowledgments | Built-in help plus optional known-ID catalog; other UI markers require Inn cleared; no gameplay actions or rewards |
+| Guardian Pass | Entry returns saved state; season 58's free level-1 reward grants 30 reserve stamina once; other progression and claims pending |
+| Festival Pass | Initial free points, local shop availability and configured asset/stackable/individual item redemptions; sticker packs and other progression pending |
+| Temporal-event entry | Reads preserved `UserEvent` without season initialization or rewards; 14 catalog families reviewed; APK entry and individual event actions pending |
+| Guild menu | Saved own membership in a named local placeholder; inactive notices, empty no-reward attendance mock, no-op raid preparation and opt-in local season selection; raid combat and peer roster pending |
+| Later phase gameplay and remaining rewards | Unfinished; entry support alone does not implement a phase's interactions or clear rules |
+| Multiplayer, guild systems and purchases | Not implemented |
+>>>>>>> Stashed changes
 
 For repeatable campaign testing, `campaign preview` shows the changes in memory and `campaign complete` backs up and prepares a local test save. Use a separate empty state directory for a fresh guest. [Campaign coverage and commands](docs/reference-data.md#main-story-and-completed-campaign-testing) · [Clean-client observations](docs/official-save-experiment.md#restore-an-existing-local-account-into-a-clean-client) · [Verification log](docs/status.md)
 

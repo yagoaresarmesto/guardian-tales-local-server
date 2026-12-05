@@ -306,18 +306,22 @@ leave the revision intact; retries return current `User` without undoing later
 choices. Reusing a request identity for another ID rejects, and a failed receipt
 write rolls back the profile update. Preset definitions, current party, character
 progression/equipment, independent mode pointers and inventory remain unchanged.
-Other selection groups and formation/result writes are separate unsupported
-contracts; Orbital editing/creation/deletion
-are described below.
+Raid and Orbital definition writes are described below.
 The original response was not captured. The APK selection subsequently succeeded;
 its saved receipt, pointer and revision matched, with unrelated state preserved.
 Raid selection was tested through the protocol against an in-memory clone of
 the actual account; its first post-fix APK change remains unverified.
 
+<<<<<<< Updated upstream
 The native DKA preset type is 13 with seven slots (1300–1306) and an independent
 `GuildPunchKing` selection. Apply uses the shared party preset save transaction
 for both existing and new teams. The native seven-entry order array addresses
 these slots by ID. Deleting the selected team clears the DKA pointer.
+=======
+The native DKA preset type is 13, using `[1300,1400)` and the
+`GuildPunchKing` selected-mode field. Selection now also supports existing owned
+teams in this block.
+>>>>>>> Stashed changes
 
 All preset mutations and their receipt replays now return a compact `User`
 resource containing only `Id`, `Cas` and the complete `SelectedPresetId` map.
@@ -345,7 +349,7 @@ The original official response was not captured. The APK recharge subsequently
 succeeded; the saved balance/timer and later selection revisions matched their
 expected changes, with unrelated profile and captured reads preserved.
 
-`/preset/set-presets` edits one existing Orbital party with `PartyPreset` and a
+`/preset/set-presets` edits one existing Orbital or Raid/Conquest party with `PartyPreset` and a
 Boolean `SetSelected`. The native party serializer includes ID/name/order/members;
 nullable character equipment fields are omitted and normalize to unequipped
 slots. The handler validates the existing mode ID, preserved order, bounded name,
@@ -376,11 +380,20 @@ unchanged.
 
 The Apply button also sends `/preset/set-presets` with `SetSelected=true`. An
 observed pending request targeted an unsaved ID with `Order=999`, matching the
+<<<<<<< Updated upstream
 native empty-slot builder. The backend serves a 15-slot Orbital limit through
 `PresetCountS3[3]` in the matching static data. Creation and reordering use the
 same count. A derived `orbital_preset_catalog.json` still supplies a count for
 older installations. New teams are appended after the highest saved Orbital
 order. Creation, optional selection and the edit receipt commit together.
+=======
+native empty-slot builder. A missing Orbital definition requires a matching external
+`orbital_preset_catalog.json` and a valid unused slot within its count. Native
+`PresetCountS3` gives five Orbital slots and 30 Raid/Conquest slots in the
+pinned EU client. New Raid teams use IDs 700–729. The server appends each new
+team after the highest saved order in its mode. Applying a Raid team updates
+`GuildRaidAndConquest`. Creation, optional selection and the edit receipt commit together.
+>>>>>>> Stashed changes
 Old save retries cannot resurrect a deleted team; old delete retries cannot remove
 a recreated team. The APK subsequently persisted two creations and two deletions;
 their history reproduced the current group, selection and revisions with unrelated

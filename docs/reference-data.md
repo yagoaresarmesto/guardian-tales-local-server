@@ -1201,6 +1201,7 @@ gear references. Current definitions are kept in SQLite separately from the
 captured startup seed and are used by subsequent preserved reads and entry.
 It requires no additional public catalog and does not modify owned inventory.
 
+<<<<<<< Updated upstream
 `/preset/delete-preset` accepts exactly integer `PresetId` for an existing,
 unambiguous Orbital `[400,500)` or shared Raid/Conquest `[700,800)` definition.
 No additional catalog or save import is required. It removes only that definition,
@@ -1250,6 +1251,15 @@ Installations with only a derived catalog can still create slots using
 `count` in `[1,100]`. The file is limited to 4 KiB. The native list builds
 empty IDs within the configured range and assigns `Order=999`. A populated
 empty slot can be saved and selected together by the Apply button.
+=======
+Creating a missing Orbital definition through `/preset/set-presets` additionally requires
+`orbital_preset_catalog.json` with the same pinned `client` object and integer
+`count` in `[1,100]`. The file is limited to 4 KiB. The inspected `PresetCount`
+helper indexes `PresetCountS3` by mode minus one; the matching constants give
+Orbital five slots, IDs `[400,405)`. The native list builds missing IDs within
+that range and `CreateEmptyPartyPreset` assigns `Order=999`. A populated empty
+slot can be saved and selected together by the Apply button.
+>>>>>>> Stashed changes
 
 The handler accepts that native empty order for a new ID and appends its saved
 order after the highest existing Orbital order, preserving all other definitions.
@@ -1257,6 +1267,10 @@ That ordering is an explicit local policy; no official creation response was
 captured. Creation uses the existing name/member/equipment validation and atomic
 group/selection/receipt transaction. Retries use current state, even after delete
 and recreation. Existing edits and receipt replays work with older setups.
+
+Raid/Conquest saves use the same request and response. The pinned EU client's
+`PresetCountS3[6]` gives 30 Raid slots, numbered 700–729. The server uses this
+count directly and assigns the next order within the Raid group.
 
 The optional `stamina_regen_catalog.json` contains `client` with the same pinned
 version/code/region object, `base_max` and `interval_minutes`. The prepared
