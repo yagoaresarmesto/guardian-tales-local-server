@@ -3,12 +3,15 @@
 
 import json
 import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
 
 from guardian_tales.campaigns.campaign import STAGE_CLEARED
 from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards import offline_ad_actions as ads
 from guardian_tales.runtime.protocol import PacketError
 from guardian_tales.settlement import legacy_buildings as b
-from guardian_tales.settlement.legacy_heavenhold import ENTER, RESOURCE
+from guardian_tales.settlement.legacy_heavenhold import ENTER, RESOURCE, current, write
 from tests.village.test_village_harvest import NOW, VillageFixture
 
 
@@ -96,6 +99,37 @@ class LegacyBuildingTests(VillageFixture, unittest.TestCase):
         with self.assertRaises(PacketError):
             self.call(body, route, seq)
         self.assertEqual(list(self.db.iterdump()), before)
+
+    def test_legacy_ad_reduces_the_saved_timer_and_normal_completion_still_works(self):
+        self.call({"BuildingId": 2, "BuildingSpecId": 200}, b.START, 51)
+        account = self.store.account
+        state = current(account)
+        state["DeployData"][1]["EndTime"] = NOW + 1000
+        with self.db:
+            write(self.db, state)
+        settings = {"AdBuildingUpgrade": {"KakaoGlobal": True}, "AdBuildingUpgradeLimitSec": 600}
+        with patch.object(ads, "rules", return_value=(settings, {23: {"PlayLimit": 3}})):
+            result = ads.handle(
+                account,
+                ads.LEGACY,
+                {"BuildingId": 2},
+                "ad-legacy",
+                datetime.fromtimestamp(NOW, timezone.utc),
+            )
+        self.assertEqual(result[RESOURCE]["DeployData"][1]["EndTime"], NOW + 400)
+        self.assertEqual(result["UserClaimedReward"]["Ad"]["Counters"]["23"]["PlayCount"], 1)
+        completed = self.call(
+            {
+                "BuildingId": 2,
+                "EndTime": NOW + 400,
+                "ServerTime": NOW + 400,
+                "QuickComplete": False,
+            },
+            b.COMPLETE,
+            52,
+            now=NOW + 400,
+        )
+        self.assertEqual(completed["DeployData"]["SpecId"], 201)
 
     def test_removing_stock_obstacle_pays_once_and_rejects_insufficient_funds(self):
         body = {"DeployId": 6}

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from guardian_tales.modes import garage
 from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards import offline_ad_actions as ads
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore
 from guardian_tales.runtime.protocol import PacketError
 from tests.account.test_snapshots import request, synthetic_snapshot
@@ -47,10 +48,11 @@ class GarageTests(unittest.TestCase):
                         "RefillAmount": 1,
                         "RefillLimit": 30,
                         "RefillCost": [100],
-                    }
+                    },
+                    {"Id": 22, "PlayLimit": 1},
                 ]
             },
-            "constants": {"GarageGoldenCarChance": 0},
+            "constants": {"GarageGoldenCarChance": 0, "AdGarageTicket": {"KakaoGlobal": True}},
         }
         records = []
         for key, table in tables.items():
@@ -72,10 +74,31 @@ class GarageTests(unittest.TestCase):
             self.db.execute("INSERT INTO prologue_selection VALUES(1,'local','{}')")
 
     def call(self, operation, seq, stage=100, **fields):
-        body = {"StageId": stage, **fields} if operation != garage.REFILL else None
+        body = (
+            {"StageId": stage, **fields} if operation not in (garage.REFILL, ads.GARAGE) else None
+        )
         packet = request(operation, body)
         packet["sequence_id"] = seq
         return json.loads(self.session.handle(packet).body)
+
+    def test_ad_refill_restores_one_ticket_once_without_spending_gems(self):
+        profile = self.store.account.profile()
+        ticket = profile["User"]["GarageTicket"]
+        ticket.update(PlayCount=3, RefillCount=1, NextDailyReset="2099-12-31T00:00:00+00:00")
+        with self.db:
+            self.db.execute("UPDATE local_account SET profile=?", (json.dumps(profile),))
+
+        result = self.call(ads.GARAGE, 200)
+        self.assertEqual(result["User"]["GarageTicket"]["PlayCount"], 2)
+        self.assertEqual(result["User"]["GarageTicket"]["RefillCount"], 1)
+        self.assertEqual(result["User"]["Assets"], profile["User"]["Assets"])
+        self.assertEqual(result["UserClaimedReward"]["Ad"]["Counters"]["22"]["PlayCount"], 1)
+        self.assertEqual(self.call(ads.GARAGE, 200), result)
+        packet = request(ads.GARAGE)
+        packet["sequence_id"] = 201
+        self.assertEqual(self.session.handle(packet).result_type, 1)
+        self.assertEqual(self.store.account.profile()["User"]["GarageTicket"]["PlayCount"], 2)
+        self.assertIn("NormalRewardItems", self.call(garage.OPEN, 202))
 
     def test_failed_requests_resume_and_gold_clear_then_sweep_with_gem_refill(self):
         with self.assertRaises(PacketError):

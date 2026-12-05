@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from guardian_tales.rewards import offline_ad_actions as ads
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import PacketError, encode_packet
@@ -114,6 +115,21 @@ class VillageBuildingTests(unittest.TestCase):
         packet = request(route, body)
         packet["sequence_id"] = seq
         return read_json_body(parse_packet(encode_packet(self.session.handle(packet))))
+
+    def test_village_ad_shortens_active_job_and_preserves_costs(self):
+        self.data.buildings[31001]["Time"] = 1200
+        before = self.call(jobs.START, {"buildingId": 10, "buildingSpecId": 31001}, 60)
+        settings = {"AdBuildingUpgrade": {"KakaoGlobal": True}, "AdBuildingUpgradeLimitSec": 600}
+        with patch.object(ads, "rules", return_value=(settings, {23: {"PlayLimit": 3}})):
+            result = self.call(ads.VILLAGE, {"buildingId": 10}, 61)
+            self.assertEqual(self.call(ads.VILLAGE, {"buildingId": 10}, 61), result)
+        self.assertFalse(result["Completed"])
+        self.assertEqual(result["UserLobbyVillage"]["WorkerUsingCount"], 1)
+        self.assertEqual(
+            result["UserLobbyVillage"]["Buildings"][1]["EndTime"],
+            before["UserLobbyVillage"]["Buildings"][1]["EndTime"] - 600,
+        )
+        self.assertEqual(self.store.account.profile()["User"]["Assets"], before["User"]["Assets"])
 
     def test_deploy_saves_owned_people_and_enforces_portal_unlock(self):
         state = village.current_village(self.store.db)

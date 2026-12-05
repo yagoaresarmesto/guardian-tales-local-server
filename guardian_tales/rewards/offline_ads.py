@@ -17,7 +17,10 @@ CLAIM = "/ad/get-inbox-reward"
 
 @lru_cache(maxsize=2)
 def reward_pool(path, stamp):
-    row = source_tables(path.read_bytes()).get("constants")
+    try:
+        row = source_tables(path.read_bytes()).get("constants")
+    except (OSError, ValueError):
+        return None
     if row:
         settings = json.loads(row[1]).get("AdInboxRewardItems")
         if settings:

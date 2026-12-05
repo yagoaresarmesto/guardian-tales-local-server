@@ -8,6 +8,7 @@ from pathlib import Path
 
 from guardian_tales.campaigns import story_interactions as api
 from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.rewards import offline_ad_actions as ads
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import PacketError, encode_packet
@@ -51,8 +52,10 @@ class StoryInteractionTests(unittest.TestCase):
             "quests": [],
             "constants": {
                 "RadarPrices": [{"Id": self.stage, "Currency": "Gem", "Price": 3}],
+                "AdEnableStageRadar": {"KakaoGlobal": True},
                 "ReviveCosts": [5, 7],
             },
+            "counter": {"PlayCounter": [{"Id": 24, "PlayLimit": 2}]},
             "followers": {"Followers": [{"Id": 0, "StageId": self.stage}]},
             "items": [
                 {"Id": 20050, "Type": "quest_item", "Name": "board_stone_piece"},
@@ -111,6 +114,16 @@ class StoryInteractionTests(unittest.TestCase):
         return next(
             r["Amount"] for r in self.account.profile()["User"]["Assets"] if r["Id"] == spec
         )
+
+    def test_ad_radar_uses_existing_stage_unlock_without_charging_gems(self):
+        before = self.balance(70003)
+        result = self.call(ads.RADAR, {"stageId": self.stage})
+        self.assertTrue(result["UserProgress"]["StageStates"][str(self.stage)] & api.RADAR_FLAG)
+        self.assertEqual(result["UserClaimedReward"]["Ad"]["Counters"]["24"]["PlayCount"], 1)
+        self.assertEqual(self.call(ads.RADAR, {"stageId": self.stage}, retry=True), result)
+        self.assertEqual(self.balance(70003), before)
+        self.call(api.RADAR, {"id": self.stage})
+        self.assertEqual(self.balance(70003), before)
 
     def test_payments_rollback_puzzle_state_and_retry(self):
         state = {

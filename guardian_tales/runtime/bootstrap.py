@@ -170,6 +170,7 @@ from guardian_tales.rewards import (
     live_roulette,
     live_slime_juice,
     live_web,
+    offline_ad_actions,
     offline_ads,
     one_act_play,
     return_event,
@@ -222,6 +223,7 @@ HERO_MUTATION_HANDLERS = {
 }
 
 LOCAL_MODE_HANDLERS = {
+    **dict.fromkeys(offline_ad_actions.ACTIONS, offline_ad_actions.handle),
     lobby_shop.BUY: lobby_shop.handle,
     offline_ads.CLAIM: offline_ads.handle,
     profile_card.SUMMARY: profile_card.summary,
@@ -605,7 +607,13 @@ class BootstrapSession:
             and b'"AccountBuffs":' in response.body
             and offline_ads.rules(self.store.account)
         )
-        if not (data or ad_pass):
+        ad_counters = (
+            self.signed_in
+            and response.body_type == 1
+            and not response.result_type
+            and b'"UserClaimedReward":' in response.body
+        )
+        if not (data or ad_pass or ad_counters):
             return response
         payload = json.loads(response.body)
         if data:
@@ -618,6 +626,8 @@ class BootstrapSession:
             )
         if ad_pass:
             payload = offline_ads.account_view(payload)
+        if ad_counters:
+            offline_ad_actions.account_view(payload, self.store.account)
         return json_response(request, payload)
 
     def _handle(self, request):
@@ -701,6 +711,15 @@ class BootstrapSession:
                 handler = LOCAL_MODE_HANDLERS[route]
                 return json_response(
                     request, handler(self.store.account, route, body, operation_id)
+                )
+            except offline_ad_actions.AdUnavailable:
+                return Packet(
+                    packet_type=1,
+                    body_type=1,
+                    body=b"{}",
+                    result_type=1,
+                    error="ERROR_ROUTER_INVALID_PARAM",
+                    sequence_id=request["sequence_id"],
                 )
             except (ValueError, FileNotFoundError) as exc:
                 raise PacketError(str(exc)) from exc

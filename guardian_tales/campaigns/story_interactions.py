@@ -159,6 +159,25 @@ def change_party(user, index, character_id):
     user["Cas"] += 1
 
 
+def radar_state(account, profile, stage_id):
+    states = profile["UserProgress"]["StageStates"]
+    if not integer(stage_id, minimum=1) or str(stage_id) not in load(account.references)[1]:
+        raise ValueError("Unknown story stage")
+    if not states.get(str(stage_id), 0) & STAGE_OPENED:
+        raise ValueError("Open the story stage first")
+    prices = catalog(account.references).get("constants", {}).get("RadarPrices", [])
+    spec = next((r for r in prices if r["Id"] == stage_id), None)
+    if spec is None or spec.get("Currency") != "Gem":
+        raise ValueError("Radar is unavailable for this story stage")
+    return states, spec["Price"]
+
+
+def enable_radar(profile, stage_id):
+    progress = profile["UserProgress"]
+    progress["StageStates"][str(stage_id)] |= RADAR_FLAG
+    progress["Cas"] += 1
+
+
 def execute(account, profile, route, body):
     user, progress = profile["User"], profile["UserProgress"]
     tables = catalog(account.references)
@@ -172,9 +191,14 @@ def execute(account, profile, route, body):
         if len(body) != 1 or not set(body) <= {"StageId", "stageId", "Id", "id"}:
             raise ValueError("Expected a stage ID for radar")
         stage_id = next(iter(body.values()))
+        states, price = radar_state(account, profile, stage_id)
+        if not states[str(stage_id)] & RADAR_FLAG:
+            spend(user, (70003, 70002), price)
+            enable_radar(profile, stage_id)
+        return {}
     if not integer(stage_id, minimum=1) or str(stage_id) not in load(account.references)[1]:
         raise ValueError("Unknown story stage")
-    if route in (RANKINGS, RADAR):
+    if route == RANKINGS:
         if not progress["StageStates"].get(str(stage_id), 0) & STAGE_OPENED:
             raise ValueError("Open the story stage first")
     elif current != (stage_id,):
@@ -182,16 +206,6 @@ def execute(account, profile, route, body):
 
     if route == PARTY:
         change_party(user, body["Index"], body["CharacterId"])
-        return {}
-    if route == RADAR:
-        prices = tables.get("constants", {}).get("RadarPrices", [])
-        spec = next((r for r in prices if r["Id"] == stage_id), None)
-        if spec is None or spec.get("Currency") != "Gem":
-            raise ValueError("Radar is unavailable for this story stage")
-        if not progress["StageStates"][str(stage_id)] & RADAR_FLAG:
-            spend(user, (70003, 70002), spec["Price"])
-            progress["StageStates"][str(stage_id)] |= RADAR_FLAG
-            progress["Cas"] += 1
         return {}
     if route in (STONE, PAY_ITEMS, PAY_GOLD):
         value = {PAY_ITEMS: "UseItems", PAY_GOLD: "Gold", STONE: "StonePieceItemId"}[route]
