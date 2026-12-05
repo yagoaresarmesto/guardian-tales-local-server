@@ -1,0 +1,9 @@
+#meteor-editor {
+  padding: 1.25rem;
+}
+
+#meteor-editor select {
+  display: block;
+  margin: .5rem 0 1rem;
+  max-width: 100%;
+}

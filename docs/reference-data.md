@@ -2413,14 +2413,47 @@ request contains only the latter. Initial knowledge can therefore be saved
 without awarding gems. Book bonuses are evaluated by the client from its public
 knowledge data and saved flags; server-side battle/stat validation is unfinished.
 
+## Local rewards and menu media
+
+The modern Heavenhold Princess gift uses the installed `lobbyvillage` reward
+pool and cooldown. An eligible tap returns the reward in `AddedItems` and
+advances the timer in the same transaction. The Beginner Mission Book uses the
+installed mission definitions and the account's existing completion and claim
+flags. World, stage and other supported conditions are evaluated before
+rewarding. A repeated claim leaves the balance unchanged.
+
+The offline Ad Pass is projected into the account response as an active
+`AdBypass` buff. The local Inbox rotates its reward at UTC midnight and allows
+one claim each day using the installed reward pool. Weapon summons use owned
+equipment and the Equipment Book to distinguish genuinely new weapon designs.
+A repeated design in the same batch gets the New badge once.
+
+The CDN prefers the original Raid and story media supplied by the content pack.
+It can substitute a matching Raid banner from another locale and use preserved
+artwork when a story preview is missing. Individual preview fallbacks share
+scene artwork when the story-specific image is unavailable.
+
+## Meteor Excavation calendar
+
+In the dashboard, open **Meteor Excavation**, choose a season and select
+**Activate for 7 days**. Fully reopen Guardian Tales, then open **Guild →
+Meteor Excavation**. **Restore calendar** brings back the original dates.
+The selection applies to the Global Meteor schedule and composes with the
+existing Raid and Fortress Skirmish calendars. Excavation progress stays with
+its selected season.
+
 ## Gem stamina purchases
 
-`/user/charge-stamina-by-gem` requires an external
+`/user/charge-stamina-by-gem` uses the installed static tables or an external
 `stamina_purchase_catalog.json` with exactly four fields. The
 [synthetic fixture](../tests/fixtures/stamina_purchase_catalog.json) illustrates
 the shape: positive integer `amount_per_charge`, `max_storage` and `daily_limit`,
 plus a nonempty `gem_prices` list of positive integers. These inputs are public
 configuration, not account state.
+
+With the original purchase prices and daily counter, the offline purchase
+route allows up to 30,000 stored coffee so a batch can cross the original
+3,000 ceiling. A custom purchase catalog keeps its configured ceiling.
 
 The request is exactly `{"Count": positive_integer}`. Prices start at the saved
 type-9 `User.StaminaGemChargeTicket.PlayCount`; a batch sums consecutive price

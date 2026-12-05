@@ -91,6 +91,7 @@ IMPORTED_MUTATIONS = frozenset(
         "/user/bless-character-all",
         "/user/recall-character-growth/v2",
         "/mission/claim-challenge-all",
+        "/mission/claim-beginner-all",
         "/mission/claim-challenge-all-step",
         "/user/charge-stamina-by-gem",
         "/user/claim-daily-attendance",

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from guardian_tales.accounts.snapshots import preserved_read
 from guardian_tales.content.reference import TEMPLATES, compressed_empty_list
+from guardian_tales.modes.guild.raid_static import compress
 from guardian_tales.runtime.protocol import Packet
 from guardian_tales.summons.summon_selection import load_selection_catalog
 from guardian_tales.summons.weapon_selection import (
@@ -18,7 +19,7 @@ READ_RESPONSES = json.loads((ROOT / "empty_lobby.json").read_text())
 LOBBY_ROUTES = tuple(READ_RESPONSES)
 
 
-def village_shop(db, body, now):
+def village_shop(db, body, now, references=None):
     if body not in (None, {}):
         raise ValueError("Village shop entry accepts no parameters")
     entry = preserved_read(db, "/lobby-village/enter") if db is not None else None
@@ -32,6 +33,33 @@ def village_shop(db, body, now):
     offers = (captured_shop or entry).get("LobbyVillageShopItems", [])
     if not isinstance(offers, list) or any(not isinstance(row, dict) for row in offers):
         raise ValueError("Invalid saved village shop offers")
+    if not offers and references and (references.directory / "static_data_get.bin").is_file():
+        from guardian_tales.campaigns.story_handles import catalog
+
+        data = catalog(references)
+        if {70001, 70005, 70008, 70032} <= data.get("items", {}).keys():
+            offers = [
+                {
+                    "Id": 2_001_000_000 + slot,
+                    "ItemId": item_id,
+                    "Amount": amount,
+                    "Currency": "SoulPoint",
+                    "Prices": [price],
+                    "DailyPurchasableCount": 1,
+                }
+                for slot, (item_id, amount, price) in enumerate(
+                    (
+                        (70001, 10_000, 10_000),
+                        (70005, 1, 25_000),
+                        (70032, 30, 30_000),
+                        (70008, 20, 50_000),
+                    ),
+                    start=1,
+                )
+            ]
+            product_ids = [offer["Id"] for offer in offers]
+            if village.get("SaleProductIds") != product_ids:
+                village.update(SaleProductIds=product_ids, PurchasedShopItemCount={})
     refresh = village.get("NextShopRefreshTime")
     deadline = datetime.fromisoformat(refresh) if isinstance(refresh, str) else None
     if deadline is None or deadline.utcoffset() is None or deadline <= now:
@@ -47,7 +75,7 @@ def respond(request, references=None, db=None, request_body=None):
     template = READ_RESPONSES[request["api"]]
     value = template["value"]
     if request["api"] == "/lobby-village/enter-shop":
-        value = village_shop(db, request_body, datetime.now(timezone.utc))
+        value = village_shop(db, request_body, datetime.now(timezone.utc), references)
     if request["api"] == "/preset/get-presets" and db is not None:
         from guardian_tales.modes.expedition import coop_presets
         from guardian_tales.modes.tetis.tetis_presets import group
@@ -83,7 +111,16 @@ def respond(request, references=None, db=None, request_body=None):
                 value["SelectableWeapon"] = weapons
     if template["body_type"] == 2:
         assert template["value"] == []
-        body = compressed_empty_list()
+        offers = []
+        if request["api"] == "/shop/get-sales-lobbyshop":
+            from .lobby_shop import offers as local_offers
+
+            offers = local_offers(references)
+        body = (
+            compress(json.dumps(offers, separators=(",", ":")).encode())
+            if offers
+            else compressed_empty_list()
+        )
     else:
         body = json.dumps(value, separators=(",", ":")).encode()
     return Packet(

@@ -24,10 +24,16 @@ def catalog(data):
     tables = source_tables(data)
     if "lobbyvillage" not in tables or "heavenholddata" not in tables:
         raise ValueError("The original Princess gift catalog is missing")
-    rules = json.loads(tables["heavenholddata"][1])["Constants"]
+    return pool(
+        json.loads(tables["heavenholddata"][1])["Constants"],
+        json.loads(tables["lobbyvillage"][1])["Candidate"],
+    )
+
+
+def pool(rules, candidates):
     group = rules.get("PrincessPresentCandidate")
     minutes = rules.get("PrincessPresentInterval")
-    rows = [r for r in json.loads(tables["lobbyvillage"][1])["Candidate"] if r["GroupId"] == group]
+    rows = [r for r in candidates if r["GroupId"] == group]
     if (
         not integer(group, minimum=1)
         or not integer(minutes, 365 * 24 * 60, 1)

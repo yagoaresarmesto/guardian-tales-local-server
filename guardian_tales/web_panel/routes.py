@@ -9,6 +9,7 @@ from html import escape
 from pathlib import Path
 
 from guardian_tales.modes.expedition.expedition_levels import LevelSelectionChanged
+from guardian_tales.modes.guild import meteor_calendar
 from guardian_tales.modes.guild.guild_raid import RaidSelectionChanged
 from guardian_tales.modes.guild.guild_war_static import WarSelectionChanged
 from guardian_tales.modes.guild.punchking_static import ArenaSelectionChanged
@@ -83,6 +84,13 @@ MODES = (
         "Guild Wars",
         "Guild Wars",
         Editor(guild_war.state, guild_war.apply, WarSelectionChanged),
+    ),
+    Mode(
+        "meteor",
+        "/meteor",
+        "Meteor Excavation",
+        "Meteor Excavation",
+        Editor(meteor_calendar.state, meteor_calendar.apply, meteor_calendar.MeteorChanged),
     ),
     Mode(
         "kamazone",

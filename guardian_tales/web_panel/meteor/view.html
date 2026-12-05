@@ -1,0 +1,20 @@
+<main>
+  <section class="banner" aria-labelledby="page-title">
+    <div class="banner-copy"><h1 id="page-title">Meteor <em>Excavation</em></h1></div>
+  </section>
+  <section class="surface collection">
+    <header class="panel-heading"><h2>Season selection</h2></header>
+    <form id="meteor-editor">
+      <fieldset id="meteor-controls" disabled>
+        <label for="meteor-season">Season</label>
+        <select id="meteor-season"></select>
+        <div class="actions">
+          <button type="submit" class="primary">Activate for 7 days</button>
+          <button type="button" id="meteor-restore">Restore calendar</button>
+        </div>
+      </fieldset>
+      <p id="meteor-status" role="status"></p>
+      <p id="feedback" aria-live="polite" hidden></p>
+    </form>
+  </section>
+</main>

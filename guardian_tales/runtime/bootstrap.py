@@ -88,7 +88,7 @@ from guardian_tales.inventory.item_extract import ROUTE as ITEM_EXTRACT_ROUTE
 from guardian_tales.inventory.item_lock import ROUTES as ITEM_LOCK_ROUTES
 from guardian_tales.inventory.item_sell import ROUTE as ITEM_SELL_ROUTE
 from guardian_tales.inventory.jewel_upgrade import ROUTES as JEWEL_UPGRADE_ROUTES
-from guardian_tales.lobby_ui import lobby_notice
+from guardian_tales.lobby_ui import lobby_notice, lobby_shop
 from guardian_tales.lobby_ui.lobby import LOBBY_ROUTES
 from guardian_tales.lobby_ui.lobby import respond as lobby_response
 from guardian_tales.lobby_ui.play_menu import PLAY_MENU_ROUTES
@@ -118,6 +118,7 @@ from guardian_tales.modes.guild import (
     guild_meteor,
     guild_requests,
     guild_war_actions,
+    meteor_calendar,
     scarecrow,
 )
 from guardian_tales.modes.guild.guild_war_static import (
@@ -169,6 +170,7 @@ from guardian_tales.rewards import (
     live_roulette,
     live_slime_juice,
     live_web,
+    offline_ads,
     one_act_play,
     return_event,
 )
@@ -220,6 +222,8 @@ HERO_MUTATION_HANDLERS = {
 }
 
 LOCAL_MODE_HANDLERS = {
+    lobby_shop.BUY: lobby_shop.handle,
+    offline_ads.CLAIM: offline_ads.handle,
     profile_card.SUMMARY: profile_card.summary,
     **dict.fromkeys(profile_stickers.ROUTES, profile_stickers.handle),
     **dict.fromkeys(friend_preferences.ROUTES, friend_preferences.handle),
@@ -594,8 +598,17 @@ class BootstrapSession:
         if data:
             daily_progress.begin_day(self.store.account, datetime.now(timezone.utc))
         response = self._handle(request)
+        ad_pass = (
+            self.signed_in
+            and response.body_type == 1
+            and not response.result_type
+            and b'"AccountBuffs":' in response.body
+            and offline_ads.rules(self.store.account)
+        )
+        if not (data or ad_pass):
+            return response
+        payload = json.loads(response.body)
         if data:
-            payload = json.loads(response.body)
             check_in = route == attendance.GUILD_ROUTE and (
                 attendance.guild_attended_today(payload.get("GuildMember"))
                 or "UserMission" in payload
@@ -603,8 +616,9 @@ class BootstrapSession:
             payload["UserMission"] = daily_progress.read(
                 self.store.account, attendance=check_in, data=data
             )
-            return json_response(request, payload)
-        return response
+        if ad_pass:
+            payload = offline_ads.account_view(payload)
+        return json_response(request, payload)
 
     def _handle(self, request):
         if (
@@ -778,7 +792,9 @@ class BootstrapSession:
             # The Secret Shop overlays its saved offers with the current village's counters.
             preserved = (
                 None
-                if test_story or route == "/lobby-village/enter-shop"
+                if test_story
+                or route == "/lobby-village/enter-shop"
+                or (route == offline_ads.INIT and offline_ads.rules(self.store.account))
                 else preserved_read(self.store.db, route)
             )
             if preserved is not None:
@@ -1538,13 +1554,18 @@ class BootstrapSession:
                         lobby_notice.prepare,
                     )
 
-                seed = selected_static_seed(
-                    self.store.references,
-                    filename,
-                    body,
-                    notice_seed,
-                    orbital_levels.bootstrap_selection,
-                    orbital_levels.prepare_selection,
+                def orbital_seed(references, name, value):
+                    return selected_static_seed(
+                        references,
+                        name,
+                        value,
+                        notice_seed,
+                        orbital_levels.bootstrap_selection,
+                        orbital_levels.prepare_selection,
+                    )
+
+                seed = meteor_calendar.bootstrap_seed(
+                    self.store.references, filename, body, orbital_seed
                 )
             except ValueError as exc:
                 raise PacketError(str(exc)) from exc

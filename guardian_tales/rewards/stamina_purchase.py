@@ -3,20 +3,51 @@
 
 import json
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 from guardian_tales.campaigns.campaign import FREE_GEMS, RESERVE_STAMINA
+from guardian_tales.modes.guild.raid_static import source_tables
 
 from .stamina_regen import MAX_REVISION
+
+LOCAL_RESERVE_LIMIT = 30_000
 
 
 def integer(value, minimum, maximum=0x7FFFFFFF):
     return type(value) is int and minimum <= value <= maximum
 
 
+@lru_cache(maxsize=2)
+def native_policy(path, stamp):
+    tables = source_tables(path.read_bytes())
+    if not {"constants", "counter"} <= tables.keys():
+        return None
+    constants = json.loads(tables["constants"][1])
+    counter = next(
+        (row for row in json.loads(tables["counter"][1]).get("PlayCounter", ()) if row["Id"] == 9),
+        None,
+    )
+    if (
+        counter
+        and {"MaxStamina", "StaminaGemChargeAmount", "StaminaGemChargePrices"} <= constants.keys()
+    ):
+        return {
+            "amount_per_charge": constants["StaminaGemChargeAmount"],
+            "gem_prices": constants["StaminaGemChargePrices"],
+            "max_storage": constants["MaxStamina"],
+            "daily_limit": counter["PlayLimit"],
+        }
+    return None
+
+
 def load_purchase_catalog(references):
-    if not (references.directory / "stamina_purchase_catalog.json").is_file():
-        raise ValueError("A matching stamina-purchase catalog is required")
-    value = references.json("stamina_purchase_catalog.json")
+    path = references.directory / "static_data_get.bin"
+    native = native_policy(path, path.stat().st_mtime_ns) if path.is_file() else None
+    value = (
+        references.json("stamina_purchase_catalog.json")
+        if (references.directory / "stamina_purchase_catalog.json").is_file()
+        else native
+    )
     if (
         not isinstance(value, dict)
         or set(value) != {"amount_per_charge", "gem_prices", "max_storage", "daily_limit"}
@@ -29,6 +60,10 @@ def load_purchase_catalog(references):
         or any(not integer(v, 1, 1000000) for v in value["gem_prices"])
     ):
         raise ValueError("Invalid stamina-purchase catalog")
+    # The purchase picker uses gems and the daily counter. Give the matching
+    # offline catalog room for bulk buys when the reserve reaches the stock cap.
+    if native and value == native and value["max_storage"] < LOCAL_RESERVE_LIMIT:
+        return dict(value, max_storage=LOCAL_RESERVE_LIMIT)
     return value
 
 

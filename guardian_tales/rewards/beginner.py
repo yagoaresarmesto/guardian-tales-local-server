@@ -3,6 +3,7 @@
 
 import base64
 import json
+from functools import lru_cache
 
 from guardian_tales.campaigns.campaign import (
     CHARGED_STAMINA,
@@ -11,8 +12,15 @@ from guardian_tales.campaigns.campaign import (
     RESERVE_STAMINA,
     STAGE_CLEARED,
 )
+from guardian_tales.campaigns.story_data import load as native_story
+from guardian_tales.campaigns.story_loot import grant_item
+from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.heroes.characters import hero_transaction
 from guardian_tales.inventory.items import inventory_item
+from guardian_tales.modes.guild.raid_static import source_tables
+from guardian_tales.settlement.village import MAX_REVISION, integer
 
+from .challenge_progress import CONDITIONS, progress_value
 from .missions import BEGINNER_REWARDS, STAMINA_MISSION_SPEND
 
 
@@ -75,6 +83,12 @@ def eligible(account, profile, mission_id, catalog):
 
 
 def claim_beginner(account, request):
+    path = account.references.directory / "static_data_get.bin"
+    if path.is_file():
+        stat = path.stat()
+        specs = native_missions(path, stat.st_mtime_ns, stat.st_size)
+        if specs:
+            return claim_native(account, request, specs)
     catalog = load_beginner_catalog(account.references)
     if (
         not isinstance(request, dict)
@@ -169,3 +183,114 @@ def claim_beginner(account, request):
             )
     notices = [notice for i in ids for notice in (saved[i] if i in saved else new[i])]
     return {"User": user, "UserMission": mission, "AddedItems": notices}
+
+
+@lru_cache(maxsize=2)
+def native_missions(path, stamp, size):
+    table = source_tables(path.read_bytes()).get("missions")
+    if not table:
+        return {}
+    return {
+        row["Id"]: row
+        for row in json.loads(table[1]).get("BeginnerMission", [])
+        if row.get("TabId", 0) > 0 and row.get("VersionFrom", {}).get("KakaoGlobal") != "v9.99"
+    }
+
+
+def native_eligible(account, profile, spec):
+    kind, key, required = spec["Type"], spec.get("Key"), spec.get("Value", 1)
+    if kind in ("Stage", "StageNightmare", "WorldFullClear"):
+        progress = profile["UserProgress"]
+        flags = progress["StageStates"]
+        if kind != "WorldFullClear":
+            return bool(flags.get(str(key), 0) & STAGE_CLEARED)
+        world, _, quests = native_story(account.references)
+        cleared = {r["Id"] for r in progress["QuestProgresses"] if r["Grade"] >= 0}
+        return (
+            bool(world.get(key))
+            and all(flags.get(stage, 0) & STAGE_CLEARED for stage in world[key])
+            and all(q["Id"] in cleared for q in quests.values() if q.get("Chapter") == key - 10000)
+            and all(
+                profile[field].get(str(key), {}).get("Current", -1)
+                == profile[field].get(str(key), {}).get("Total")
+                for field in ("PurpleCoins", "StarPieces")
+            )
+        )
+    if kind in CONDITIONS:
+        return progress_value(profile, kind) >= required
+    record = profile["UserRecord"]
+    field = {
+        "AddExp": "AddCharacterExperienceAmount",
+        "BuildBuildings": "HeavenHoldBuildCount",
+        "EnhanceEquip": "EnhanceWeaponCount",
+        "EnhanceMerch": "EnhanceMerchCount",
+        "GarageClear": "GarageClearCount",
+        "UpgradeBuilding": "HeavenHoldUpgradeCount",
+    }.get(kind)
+    if field:
+        return record.get(field, 0) >= required
+    if kind == "GuildContentStart":
+        return sum(record.get("GuildContentStartCount", {}).values()) >= required
+    if kind == "GuildJoin":
+        from guardian_tales.modes.guild.guild_menu import saved_member
+
+        return saved_member(profile) is not None
+    if kind == "BuyShopItem":
+        return (
+            sum(
+                record.get(name, 0)
+                for name in (
+                    "BuyLobbyShopItemCount",
+                    "BuyHeavenHoldShopItemCount",
+                    "MarketPurchaseCount",
+                )
+            )
+            >= required
+        )
+    if kind in ("Evolve4Equips", "Evolve5Equips"):
+        return record.get("EvolveWeaponCount", {}).get(kind[6], 0) >= required
+    return False
+
+
+def claim_native(account, request, specs):
+    if (
+        not isinstance(request, dict)
+        or request.keys() != {"missionIds"}
+        or not isinstance(request["missionIds"], list)
+        or not 1 <= len(request["missionIds"]) <= 512
+        or any(type(i) is not int or i not in specs for i in request["missionIds"])
+        or account.needs_prologue()
+    ):
+        raise ValueError("Invalid native beginner mission batch")
+    db = account.db
+    with hero_transaction(db):
+        profile = account.profile()
+        user, mission = profile["User"], profile["UserMission"]
+        bits = bytearray(base64.b64decode(mission["GuideClaimed"], validate=True))
+        notices = []
+        changed = False
+        for ident in dict.fromkeys(request["missionIds"]):
+            index, bit = divmod(ident, 8)
+            if index < len(bits) and bits[index] & (1 << bit):
+                # Imported accounts already contain the claim flags for official rewards.
+                continue
+            spec = specs[ident]
+            if not native_eligible(account, profile, spec):
+                continue
+            for reward in spec["Rewards"]:
+                notices.extend(
+                    grant_item(
+                        account, user, reward["ItemId"], reward["Amount"], reward.get("Level", 0)
+                    )
+                )
+            bits.extend(bytes(max(0, index + 1 - len(bits))))
+            bits[index] |= 1 << bit
+            changed = True
+        if changed:
+            for resource in (mission, user):
+                if not integer(resource.get("Cas"), MAX_REVISION - 1):
+                    raise ValueError("Beginner mission resource revision exhausted")
+                resource["Cas"] += 1
+            mission["GuideClaimed"] = base64.b64encode(bits).decode()
+            save_profile(account, profile)
+        return {"User": user, "UserMission": mission, "AddedItems": notices}

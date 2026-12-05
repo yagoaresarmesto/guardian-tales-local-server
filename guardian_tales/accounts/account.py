@@ -154,7 +154,7 @@ from guardian_tales.modes.guild.punchking import create_tables as create_punchki
 from guardian_tales.modes.guild.scarecrow import create_tables as create_scarecrow_tables
 from guardian_tales.modes.orbital.orbital import create_tables as create_orbital_tables
 from guardian_tales.modes.tetis import tetis_presets
-from guardian_tales.rewards import attendance, equipment_book, festival_missions
+from guardian_tales.rewards import attendance, equipment_book, festival_missions, offline_ads
 from guardian_tales.rewards.beginner import claim_beginner
 from guardian_tales.rewards.challenges import claim_challenges
 from guardian_tales.rewards.challenges import create_tables as create_challenge_tables
@@ -1434,11 +1434,7 @@ class AccountStore:
         if route == "/live-event/enter":
             return enter_live_events(self, request)
         if route == "/ad/init-inbox":
-            if request is not None and request != {}:
-                raise ValueError("Ad inbox initialization accepts no parameters")
-            # Native callbacks open the inbox; global resource handling consumes
-            # UserRecord. Preserve the local ad state without creating rewards.
-            return {"UserRecord": self.profile()["UserRecord"]}
+            return offline_ads.handle(self, route, request)
         if route == "/user/exchange-summon-pickup-ticket":
             return check_pickup_exchange(self, request)
         if route == "/stage/get-stage-progresses":

@@ -141,6 +141,7 @@ class SnapshotTests(unittest.TestCase):
                 "/lobby-village/receive-gift",
                 "/lobby-village/remove-obstacle",
                 "/merch/enhance-merch/v2",
+                "/mission/claim-beginner-all",
                 "/mission/claim-challenge-all",
                 "/mission/claim-challenge-all-step",
                 "/preset/delete-character-list-preset",

@@ -26,9 +26,13 @@ Supported direct payments include gems, gold, soul points, fishing coins and pas
 
 | Purchase | What the client still needs |
 |---|---|
-| Lobby Shop | The matching downloaded `/shop/get-sales-lobbyshop` catalog supplies the offer and may also define packages, purchase periods, requirements, custom selections and subscriptions. |
+| Lobby Shop | The local catalog supplies offers for the in-game currency tabs, including Equipment, Mileage and Purple Coins. It includes a Local Supply Pack for 300 gems. The original retail offer catalog and live store billing remain unavailable offline. |
 | Random costume set | The sale response from `/shop/get-random-set-costume` and the matching active `BuyId` identify the set and its price. |
 | Costume collection | The sale response from `/shop/get-sales-costume-collection-items` supplies the product, its knowledge collection, prices and sales window. The account's owned costumes affect the purchase. |
 | Fortress Skirmish Exchange Center | The source table contains five priced products. The client also loads currency item 21644 for every product row. Its item definition is missing. The existing trial suppresses those rows and awards no Guild War coins. [Fortress shop investigation](guild-war.md) |
 
-The modern village Secret Shop uses separate routes, stock and counters. [Village shop reference](reference-data.md#external-bootstrap-directory)
+The modern village Secret Shop uses separate routes, stock and counters. A
+matching captured stock list takes precedence. With the installed item tables,
+the local lineup fills up to four slots according to the building's existing
+level. Those offers use Soul Points and refresh their limits at UTC midnight.
+[Village shop reference](reference-data.md#external-bootstrap-directory)

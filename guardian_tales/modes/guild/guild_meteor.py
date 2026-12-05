@@ -97,7 +97,18 @@ def rules(account):
     return _load_rules(path, stat.st_mtime_ns, stat.st_size)
 
 
+def current_season(references, now):
+    from .meteor_calendar import active
+
+    local = active(references, now)
+    if local is not None:
+        return local
+    return next((sid for stamp, sid in reversed(load_catalog(references)) if stamp <= now), None)
+
+
 def view(account):
+    from .meteor_calendar import active
+
     if account.needs_prologue():
         raise ValueError("Complete the prologue before entering the guild meteor menu")
     guild = own_guild(account, None)["Guild"]
@@ -108,13 +119,15 @@ def view(account):
     if not isinstance(saved, dict):
         raise ValueError("Invalid saved meteor progress")
     now = utc_now()
-    past = [(stamp, sid) for stamp, sid in load_catalog(account.references) if stamp <= now]
-    if not past:
+    season = current_season(account.references, now)
+    if season is None:
         raise ValueError("No local meteor season has started")
-    season = past[-1][1]
     guild_id = guild["Id"]
     previous_season = saved.get("MeteorSeasonId", 0)
-    if previous_season or saved.get("MeteorClaimed"):
+    opening_new_local_season = (
+        active(account.references, now) == season and previous_season != season
+    )
+    if not opening_new_local_season and (previous_season or saved.get("MeteorClaimed")):
         if not account.db.execute(
             "SELECT 1 FROM guild_meteor_progress WHERE guild_id=? AND season_id=?",
             (guild_id, previous_season),
@@ -135,8 +148,11 @@ def view(account):
         }
     )
     player = {"UserId": profile["User"]["Id"], "MeteorSeasonId": season, "MeteorClaimed": []}
-    if row or previous_season:
-        player["PickAxeCount"] = saved.get("PickAxeCount", 0) if previous_season == season else 0
+    local_pickaxes = raid.pop("LocalPickAxeCount", 0)
+    if row or previous_season or opening_new_local_season:
+        player["PickAxeCount"] = (
+            saved.get("PickAxeCount", 0) if previous_season == season else local_pickaxes
+        )
     return profile, {
         "UserRaid": player,
         "GuildRaid": raid,
@@ -182,11 +198,11 @@ def attendance(account):
     if account.needs_prologue() or own_guild(account, None)["Guild"] is None:
         return {}
     now = utc_now()
-    seasons = [sid for stamp, sid in load_catalog(account.references) if stamp <= now]
-    if not seasons:
+    season_id = current_season(account.references, now)
+    if season_id is None:
         return {}
     config = rules(account)
-    season = selected_season(config, {"MeteorSeasonId": seasons[-1]})
+    season = selected_season(config, {"MeteorSeasonId": season_id})
     with account.db:
         account.db.execute("BEGIN IMMEDIATE")
         profile = account.profile()
@@ -384,7 +400,7 @@ def handle(account, route, request, operation_id=None):
             db.execute(
                 "INSERT INTO guild_meteor_progress VALUES(?,?,?) ON CONFLICT(guild_id,season_id) "
                 "DO UPDATE SET guild_raid=excluded.guild_raid",
-                (guild_id, season_id, json.dumps(raid)),
+                (guild_id, season_id, json.dumps(dict(raid, LocalPickAxeCount=axes))),
             )
             db.execute(
                 "INSERT INTO guild_meteor_requests VALUES(?,?,?,?,?)",

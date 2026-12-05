@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Acknowledge an available princess gift without any reward or reward notice."""
+"""Collect the Little Princess's scheduled village gift."""
 
 import json
+import random
 import time
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 
 from guardian_tales.accounts.snapshots import CLIENT
+from guardian_tales.campaigns.story_quests import save_profile
+from guardian_tales.heroes.characters import hero_transaction
+from guardian_tales.modes.guild.raid_static import source_tables
 from guardian_tales.rewards.stamina_regen import TIMESTAMP
 
+from . import farm_state, legacy_gift
 from .village import MAX_REVISION, current_village, integer
 
 ROUTE = "/lobby-village/receive-gift"
@@ -35,6 +41,17 @@ def load_catalog(references):
     return catalog
 
 
+@lru_cache(maxsize=2)
+def native_pool(path, stamp, size):
+    row = source_tables(path.read_bytes()).get("lobbyvillage")
+    if row:
+        data = json.loads(row[1])
+        constants = data.get("Constants", {})
+        if "PrincessPresentCandidate" in constants:
+            return legacy_gift.pool(constants, data["Candidate"])
+    return None
+
+
 def receive(account, body, operation_id, now=None):
     if (
         body not in (None, {})
@@ -42,16 +59,32 @@ def receive(account, body, operation_id, now=None):
         or not 1 <= len(operation_id) <= 200
         or account.needs_prologue()
     ):
-        raise ValueError("Village gift mock accepts no parameters after the prologue")
+        raise ValueError("Village gift accepts no parameters after the prologue")
+    path = account.references.directory / "static_data_get.bin"
+    native = None
+    if path.is_file():
+        stat = path.stat()
+        native = native_pool(path, stat.st_mtime_ns, stat.st_size)
+    with hero_transaction(account.db):
+        return collect(account, operation_id, now, native)
+
+
+def collect(account, operation_id, now, native):
     village = current_village(account.db)
     if account.db.execute(
         "SELECT 1 FROM village_gift_mock_requests WHERE operation_id=?", (operation_id,)
     ).fetchone():
         return {"UserLobbyVillage": village}
-    catalog = load_catalog(account.references)
+    interval = (
+        native[0]
+        if native
+        else timedelta(seconds=load_catalog(account.references)["cooldown_seconds"])
+    )
+    profile = account.profile()
+    user = profile["User"]
     if (
         not integer(village.get("UserId"), MAX_REVISION, 1)
-        or village["UserId"] != account.profile()["User"].get("Id")
+        or village["UserId"] != user.get("Id")
         or "NextGiftTime" not in village
     ):
         raise ValueError("Invalid village gift owner or saved timer")
@@ -76,21 +109,29 @@ def receive(account, body, operation_id, now=None):
         if not integer(village.get("Cas"), MAX_REVISION - 1):
             raise ValueError("Invalid village gift revision")
         try:
-            next_time = now + timedelta(seconds=catalog["cooldown_seconds"])
+            next_time = now + interval
         except OverflowError as exc:
             raise ValueError("Village gift timer overflow") from exc
         village["NextGiftTime"] = next_time.isoformat(timespec="microseconds")
         village["Cas"] += 1
-    with account.db:
-        if changed:
-            account.db.execute(
-                "INSERT INTO village_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
-                (json.dumps(village, separators=(",", ":")),),
-            )
+    result = {"UserLobbyVillage": village}
+    if changed and native:
+        rows = native[1]
+        item = random.choices(rows, weights=[r["Probability"] for r in rows])[0]
+        if not integer(user.get("Cas"), MAX_REVISION - 1):
+            raise ValueError("Invalid Princess gift inventory revision")
+        added = farm_state.grant(user, [item], {item["ItemId"]})
+        user["Cas"] += 1
+        result.update(User=user, AddedItems=added)
+    if changed:
+        if native:
+            save_profile(account, profile)
         account.db.execute(
-            "INSERT INTO village_gift_mock_requests VALUES(?,?)",
-            (operation_id, village["NextGiftTime"]),
+            "INSERT INTO village_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+            (json.dumps(village, separators=(",", ":")),),
         )
-    # The native success callback skips its reward notice when AddedItems is
-    # absent. Do not manufacture a placeholder item or mutate the user profile.
-    return {"UserLobbyVillage": village}
+    account.db.execute(
+        "INSERT INTO village_gift_mock_requests VALUES(?,?)",
+        (operation_id, village["NextGiftTime"]),
+    )
+    return result

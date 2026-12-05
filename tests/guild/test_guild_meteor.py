@@ -12,8 +12,9 @@ from unittest.mock import patch
 
 from guardian_tales.accounts.snapshots import CLIENT
 from guardian_tales.modes.guild import guild_meteor as meteor
+from guardian_tales.modes.guild import meteor_calendar
 from guardian_tales.modes.guild.guild_meteor import CATALOG, ROUTE
-from guardian_tales.modes.guild.raid_static import compress, digest
+from guardian_tales.modes.guild.raid_static import compress, digest, source_tables
 from guardian_tales.runtime.bootstrap import BootstrapSession, GuestStore, read_json_body
 from guardian_tales.runtime.packet_reader import parse_packet
 from guardian_tales.runtime.protocol import PacketError, encode_packet
@@ -47,6 +48,53 @@ class GuildMeteorTests(unittest.TestCase):
 
     def write_catalog(self):
         (self.root / CATALOG).write_text(json.dumps(self.catalog))
+
+    def test_calendar_keeps_selected_season_and_bootstrap_checksum_in_sync(self):
+        periods = [
+            {
+                "Id": i + 100,
+                "From": {"KakaoGlobal": "2026-11-17 0:00:00"},
+                "To": {"KakaoGlobal": "2026-11-25 23:59:59"},
+                "forTest": i,
+            }
+            for i in (7, 8)
+        ]
+        rows = {
+            "guildmeteor": {"Seasons": [{"Id": i, "SeasonId": i + 100} for i in (7, 8)]},
+            "seasondate": {"EventPeriod": periods},
+            "__checksum__": "original",
+        }
+        rendered = [
+            f"{name}\n{text}\n1\n{digest(text.encode())}\n"
+            for name, value in rows.items()
+            for text in [value if isinstance(value, str) else json.dumps(value)]
+        ]
+        source = compress("".join(rendered).encode())
+        (self.root / "static_data_get.bin").write_bytes(source)
+        refs = self.store.references
+        start = datetime(2026, 11, 18, 12, tzinfo=timezone.utc)
+        with patch.object(meteor_calendar, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = start
+            meteor_calendar.apply(refs, {"season": 8, "revision": 0})
+        self.assertEqual(meteor.current_season(refs, start), 8)
+        self.assertEqual(meteor.current_season(refs, self.now.replace(day=17)), 7)
+        with self.assertRaises(meteor_calendar.MeteorChanged):
+            meteor_calendar.apply(refs, {"season": 7, "revision": 0})
+
+        def parent(refs, name, request):
+            self.assertEqual(name, "static_data_get.bin")
+            return source
+
+        updated = meteor_calendar.bootstrap_seed(refs, "static_data_get.bin", {}, parent)
+        table = source_tables(updated)
+        calendar = json.loads(table["seasondate"][1])["EventPeriod"]
+        self.assertEqual(calendar[0]["From"]["KakaoGlobal"], "2000-01-01T00:00:00+00:00")
+        self.assertEqual(calendar[1]["From"]["KakaoGlobal"], start.isoformat())
+        checksum = table["__checksum__"][1]
+        response = meteor_calendar.bootstrap_seed(
+            refs, "static_data_check.bin", {"Checksum": checksum}, parent
+        )
+        self.assertTrue(json.loads(response)["UpToDate"])
 
     def install(self, imported=True):
         profile = synthetic_snapshot()["profile"]
