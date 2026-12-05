@@ -140,16 +140,20 @@ def reward_response(account, profile, kind, added):
 def claim_rewards(account, body, operation_id, kind, schedule, now=None):
     from guardian_tales.modes.guild.guild_menu import saved_member
 
+    guild = kind == GUILD
+    guest_daily = not guild and not is_imported(account.db)
+    now = clock(now)
+    day = now.date().isoformat()
+    if guest_daily and operation_id is None:
+        # Direct guest claims use the UTC day as their retry identity.
+        operation_id = f"guest-daily:{day}"
     if (
         body not in (None, {})
         or not isinstance(operation_id, str)
         or not 1 <= len(operation_id) <= 200
-        or account.needs_prologue()
+        or (not guest_daily and account.needs_prologue())
     ):
-        raise ValueError("Attendance accepts no parameters after the prologue")
-    guild = kind == GUILD
-    now = clock(now)
-    day = now.date().isoformat()
+        raise ValueError("Invalid attendance request or account state")
     with account.db:
         account.db.execute("BEGIN IMMEDIATE")
         profile = account.profile()

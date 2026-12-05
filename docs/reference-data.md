@@ -1775,12 +1775,15 @@ erase newer skills. An older upgrade replay cannot restore reset skills. Catalog
 are unnecessary for an existing receipt. Ordinary camp production remains outside
 these operations.
 
-The fresh-account attendance reader expects `origin_group`, `active_group`, and `groups`, where
-each group maps to rows with `Day` and `Rewards`; a reward has `ItemId` and `Amount`.
+When the native monthly calendar is unavailable, the fresh-account attendance reader uses
+`origin_group`, `active_group` and `groups`. Each group contains rows with `Day` and
+`Rewards`, and each reward has an `ItemId` and `Amount`. Fresh guests can claim daily
+attendance before finishing the prologue. A direct claim without a request ID uses the
+UTC date to replay its receipt across restarts.
 `tests/fixtures/reference/attendance_catalog.json` illustrates that structure with
 synthetic test rows. It is intentionally not a complete monthly catalog.
 
-Imported accounts instead require an explicit `attendance_mock_catalog.json` to
+Imported accounts without a native monthly calendar require an explicit `attendance_mock_catalog.json` to
 skip an eligible daily reward. The file is limited to 4 KiB and contains exactly
 `client`, `origin_group`, `active_group` and `days`. Match the pinned client and
 its monthly group constants; positive group IDs must fit the encoded signed-32-bit
